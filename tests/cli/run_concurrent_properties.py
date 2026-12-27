@@ -159,9 +159,9 @@ endmodule
     assert "Preponed sampled input" in result.stderr, result.stderr
 
     bad = work / "unsupported.sv"
-    bad.write_text(error.read_text().replace("@(posedge clk) ok", "@(posedge (clk & ok)) ok"))
+    bad.write_text(error.read_text().replace("@(posedge clk) ok", "@(posedge clk) real'(ok) > 0"))
     result = run("--dump-sir=1", bad, code=2)
-    assert bad.name + ":3:" in result.stderr and "clocking source" in result.stderr, result.stderr
+    assert bad.name + ":3:" in result.stderr and "nonintegral sampled operand" in result.stderr, result.stderr
 
     # The clocks after the first stand at the end of the operands (SIR_SPEC.md
     # 5.12), and `clk` and `detecton` name them.

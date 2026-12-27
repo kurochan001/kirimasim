@@ -129,9 +129,23 @@ module top;
 endmodule""", None
     yield 'predicate_live_read', """
 module top;
-  bit clk, d, other;
+  bit clk, d, other; int n;
   function automatic bit live(bit value); return value ^ other; endfunction
   function automatic bit wrap(bit value); return live(value); endfunction
+  assert property (@(posedge clk) wrap(d)) n++; else $fatal(1, "live");
+  // The argument is the sample, what the body reads is not.
+  always @(posedge clk) begin d <= 1; other <= !d; end
+  initial begin
+    repeat (4) begin #1 clk=1; #1 clk=0; other = 0; end
+    if (n!=4) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    yield 'predicate_real_local', """
+module top;
+  bit clk, d;
+  function automatic bit half(bit value); real r = value; return r > 0.5; endfunction
+  function automatic bit wrap(bit value); return half(value); endfunction
   assert property (@(posedge clk) wrap(d));
 endmodule""", 'sampled function outside the pure integral subset'
 
@@ -326,15 +340,17 @@ module top;
     $display("ok");
   end
 endmodule""", None
-    for name, dims, expr in (("dynamic", "[]", "r[0].flag"), ("whole", "", "r === s"),
-                             ("real", "", "r.weight > 0")):
+    for name, dims, expr, reason in (
+            ("dynamic", "[]", "r[0].flag", "a sampled container of this type"),
+            ("whole", "", "r === s", "nonintegral sampled operand"),
+            ("real", "", "r.weight > 0", "nonintegral sampled operand")):
         yield f"member_refuse_{name}", f"""
 module top;
   typedef struct {{ bit flag; real weight; }} rec_t;
   rec_t r{dims}, s;
   bit clk;
   assert property (@(posedge clk) {expr});
-endmodule""", "nonintegral sampled operand"
+endmodule""", reason
 
 
 def cases():
@@ -451,14 +467,12 @@ interface iface; int d=11; task automatic check_old(); if ($sampled(d)!=11) $fat
 module top; iface link(); initial begin #1; p::a=32; link.d=13; fork link.check_old(); join
   if (p::read_sample()!=23) $fatal; $display("ok"); end endmodule""", None
     for body, reason in [
-        ("automatic int a=5; $display($sampled(a));", "without static packed storage"),
-        ("$display($sampled(d[idx]));", "runtime selection"),
+        ("static real a=5; $display($sampled(a > 1));", "nonintegral sampled operand"),
+        ("static string s[$]; $display($sampled(s.size()));", "a sampled container of this type"),
         ("$display($sampled(d++));", "effectful sampled operand"),
-        ("$display($sampled(next()));", "sampled operand of this form"),
         ("$display($past(d, 1025, , @(posedge clk)));", "$past of this number of clock ticks"),
     ]:
-        yield "unsupported", ("module top; int d,idx; bit clk,gate; "
-                              "function int next(); return d; endfunction initial begin "
+        yield "unsupported", ("module top; int d,idx; bit clk,gate; initial begin "
                               + body + " end endmodule"), reason
 
 
