@@ -60,10 +60,43 @@ struct Range {
     }
 };
 
-Range rangeOf(const std::vector<MemDim>& dims, std::optional<std::int64_t> start,
+/// The lowest and the highest address of a memory, the first above the last
+/// when it has none.
+struct Bounds {
+    std::int64_t lo = 0;
+    std::int64_t hi = 0;
+};
+
+Bounds boundsOf(const MemShape& memory) {
+    if (memory.empty) return {0, -1};
+    if (memory.key) {
+        constexpr auto top = std::numeric_limits<std::int64_t>::max();
+        const auto [width, isSigned] = *memory.key;
+        const auto magnitude = width - (isSigned ? 1U : 0U);
+        const auto hi = magnitude > 62 ? top : (std::int64_t{1} << magnitude) - 1;
+        return {isSigned ? -hi - 1 : 0, hi};
+    }
+    const auto [left, right] = memory.dims[0];
+    return {std::min(left, right), std::max(left, right)};
+}
+
+/// The address that the number after an @ is. The bits of an index that can
+/// be negative are those of its two's complement.
+std::optional<std::int64_t> addressOf(const MemShape& memory, std::uint64_t bits) {
+    if (memory.key && memory.key->isSigned) {
+        const auto width = memory.key->width;
+        if (width < 64 && (bits >> width) != 0) return std::nullopt;
+        if (width < 64 && ((bits >> (width - 1)) & 1U) != 0) bits |= ~std::uint64_t{0} << width;
+    }
+    return static_cast<std::int64_t>(bits);
+}
+
+Range rangeOf(const MemShape& memory, std::optional<std::int64_t> start,
               std::optional<std::int64_t> finish) {
-    const std::int64_t lo = std::min(dims[0].left, dims[0].right);
-    const std::int64_t hi = std::max(dims[0].left, dims[0].right);
+    auto [lo, hi] = boundsOf(memory);
+    // An associative array has no lowest address of its own: 0
+    // (SYSTEM_TASKS.md 7.1).
+    if (memory.key) lo = 0;
     if (!start) return {lo, hi, 1};
     if (!finish) return {*start, hi, 1};
     return {*start, *finish, *start <= *finish ? 1 : -1};
@@ -130,7 +163,7 @@ bool digitBits(char c, bool hex, W4& d) {
     return true;
 }
 
-std::string hexText(std::int64_t a) {
+std::string hexText(std::uint64_t a) {
     char buf[32];
     std::snprintf(buf, sizeof buf, "%llx", static_cast<unsigned long long>(a));
     return buf;
@@ -142,10 +175,16 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
                    std::uint32_t width, std::optional<std::int64_t> start,
                    std::optional<std::int64_t> finish, bool twoState,
                    std::span<const std::vector<W4>> items) {
+    return loadMemory(text, hex, MemShape{dims, false, {}}, width, start, finish, twoState, items);
+}
+
+MemLoad loadMemory(std::string_view text, bool hex, const MemShape& memory, std::uint32_t width,
+                   std::optional<std::int64_t> start, std::optional<std::int64_t> finish,
+                   bool twoState, std::span<const std::vector<W4>> items) {
     MemLoad out;
-    const Range range = rangeOf(dims, start, finish);
-    const std::int64_t lo = std::min(dims[0].left, dims[0].right);
-    const std::int64_t hi = std::max(dims[0].left, dims[0].right);
+    const auto& dims = memory.dims;
+    const Range range = rangeOf(memory, start, finish);
+    const auto [lo, hi] = boundsOf(memory);
     const std::uint64_t inner = innerSize(dims);
     const std::uint32_t chunks = wordsFor(width);
     std::int64_t at = range.from;
@@ -153,6 +192,7 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
     std::uint64_t numbers = 0;
     bool addressed = false;
     bool loading = true;  // false past the end of the range: words are counted, not loaded
+    bool left = false;    // whether a word was not loaded
     std::size_t line = 1;
     const auto stop = [&](std::string& why, std::string text) {
         why = std::move(text);
@@ -193,16 +233,16 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
             if (k == i + 1 || (k < text.size() && !isSpace(text[k]) && text[k] != '/'))
                 return stop(out.error, "line " + std::to_string(line) +
                                            ": an address is a hexadecimal number right after @");
-            const auto a = static_cast<std::int64_t>(bits);
-            if (tooLarge || !range.holds(a)) {
+            const auto a = tooLarge ? std::nullopt : addressOf(memory, bits);
+            if (!a || !range.holds(*a)) {
                 const std::string written =
-                    tooLarge ? std::string(text.substr(i + 1, k - i - 1)) : hexText(a);
+                    tooLarge ? std::string(text.substr(i + 1, k - i - 1)) : hexText(bits);
                 return stop(out.address,
                             "address @" + written + " in the file is outside the range " +
                                 std::to_string(range.from) + " to " + std::to_string(range.to));
             }
             addressed = true;
-            at = a;
+            at = *a;
             below = 0;
             loading = true;
             i = k;
@@ -219,13 +259,16 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
                                        "' is not part of a number, an address or a comment");
         ++numbers;
         if (loading && !range.holds(at)) loading = false;  // past the end of the range
+        left = left || !loading;
         if (loading && (at < lo || at > hi))
             return stop(out.range,
                         "address " + std::to_string(at) + " of the range is outside the memory");
         if (loading) {
             // The digits from the last one, each into its bits; more than
             // the width keep the low ones, fewer leave 0 above (SYSTEM_TASKS.md 7.1).
-            MemWord w{elementAt(dims, at, below), std::vector<W4>(chunks, W4{0, 0})};
+            MemWord w{memory.key ? elementAt(dims, dims[0].left, below)
+                                 : elementAt(dims, at, below),
+                      at, std::vector<W4>(chunks, W4{0, 0})};
             const std::uint32_t bits = hex ? 4 : 1;
             std::uint32_t pos = 0;
             for (std::size_t j = k; j-- > i && pos < width;) {
@@ -276,9 +319,14 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
         }
         i = k;
     }
-    if (!addressed) {
+    // An associative array has as many addresses as the file has words,
+    // unless the call gives a range or its index ends.
+    if (!addressed && (!memory.key || finish || left)) {
         const auto expected = range.missingCount(numbers, inner);
-        if (!expected.empty())
+        if (memory.empty && !start && numbers != 0)
+            out.count =
+                "the file has " + std::to_string(numbers) + " words for a memory without elements";
+        else if (!expected.empty())
             out.count = "the file has " + std::to_string(numbers) + " words for the " + expected +
                         " of the range " + std::to_string(range.from) + " to " +
                         std::to_string(range.to);
@@ -289,9 +337,14 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
 std::vector<std::uint32_t> dumpOrder(const std::vector<MemDim>& dims,
                                      std::optional<std::int64_t> start,
                                      std::optional<std::int64_t> finish) {
-    const Range range = rangeOf(dims, start, finish);
-    const std::int64_t lo = std::min(dims[0].left, dims[0].right);
-    const std::int64_t hi = std::max(dims[0].left, dims[0].right);
+    return dumpOrder(MemShape{dims, false, {}}, start, finish);
+}
+
+std::vector<std::uint32_t> dumpOrder(const MemShape& memory, std::optional<std::int64_t> start,
+                                     std::optional<std::int64_t> finish) {
+    const auto& dims = memory.dims;
+    const Range range = rangeOf(memory, start, finish);
+    const auto [lo, hi] = boundsOf(memory);
     const std::uint64_t inner = innerSize(dims);
     std::vector<std::uint32_t> out;
     if (!range.holds(range.from) || range.from < lo || range.from > hi) return out;
@@ -302,6 +355,23 @@ std::vector<std::uint32_t> dumpOrder(const std::vector<MemDim>& dims,
         if (a == last) break;
     }
     return out;
+}
+
+std::vector<std::uint32_t> dumpKeys(MemKey key, std::span<const std::int64_t> indices,
+                                    std::optional<std::int64_t> start,
+                                    std::optional<std::int64_t> finish) {
+    std::vector<std::uint32_t> out;
+    const Range range = rangeOf({{}, false, key}, start, finish);
+    for (std::uint32_t k = 0; k < indices.size(); ++k)
+        if (!start || range.holds(indices[k])) out.push_back(k);
+    if (range.step < 0) std::ranges::reverse(out);
+    return out;
+}
+
+std::string addressLine(MemKey key, std::int64_t index) {
+    auto bits = static_cast<std::uint64_t>(index);
+    if (key.width < 64) bits &= (std::uint64_t{1} << key.width) - 1;
+    return "@" + hexText(bits) + "\n";
 }
 
 std::optional<std::string> readFile(const std::string& name, bool* readError) {

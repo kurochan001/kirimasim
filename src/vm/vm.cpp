@@ -13947,119 +13947,8 @@ private:
         temp(in.result) = {static_cast<std::uint32_t>(status), 0};
     }
 
-    /// $readmemb, $readmemh, $writememb and $writememh (file, memory[,
-    /// start[, finish]]): the memory is a slot, an array frame variable,
-    /// or a ref to either, described by its formal's shape and target type,
-    /// and the kernel decides which of its elements get which words
-    /// (SIR_SPEC.md 8, SYSTEM_TASKS.md 7). A file that cannot be opened,
-    /// and one with text that is no word, are run-time errors of the
-    /// design; an address out of the range and a count of words that does
-    /// not match give warnings.
-    bool memoryFile(const sir::Process& p, const sir::Instr& in, bool load) {
-        const auto& ops = in.operands;
-        const std::string_view task = ops[0].text;
-        const bool hex = task.back() == 'h';
-        const std::string name(strings_.get(value(ops[1]).a));
-        const Operand& m = ops[2];
-        const bool slot = m.kind == Operand::Kind::Slot;
-        const sir::FrameVar* frame = slot ? nullptr : &bodyFrame(act_.body)[m.asFrame().index()];
-        const bool ref = frame != nullptr && frame->type.kind == sir::TypeKind::Ref;
-        const W4 reference = ref ? frameVar(m.asFrame()) : W4{};
-        if (load && ref && readonlyRef(reference)) {
-            frameStatus(kernel::ActivationError::ReadOnly);
-            return false;
-        }
-        const std::vector<sir::ArrayDim>& adims = slot ? d_.slot(m.asSlot()).dims : frame->dims;
-        const sir::Type et = slot ? d_.slot(m.asSlot()).type : ref ? frame->target : frame->type;
-        std::vector<kernel::MemDim> dims;
-        dims.reserve(adims.size());
-        for (const sir::ArrayDim& d : adims)
-            dims.push_back({d.left, d.right});
-        // A memory of an enumerated type: its row, then the addresses
-        // (SIR_SPEC.md 8).
-        const bool isEnum = ops.size() > 3 && ops[3].kind == Operand::Kind::Type;
-        const std::size_t first = isEnum ? 4 : 3;
-        std::optional<std::int64_t> address[2];
-        for (std::size_t k = 0; k < 2 && first + k < ops.size(); ++k) {
-            const W4 a = value(ops[first + k]);
-            if (a.b != 0) {
-                designErrorIn(p, in, std::string(task) + ": an address argument has x or z bits");
-                return true;
-            }
-            address[k] = static_cast<std::int64_t>(a.a);
-        }
-        const std::uint32_t c = chunksOf(et);
-        if (!load) {
-            // One word per line in hexadecimal or binary, every digit of
-            // the width (SYSTEM_TASKS.md 7.2).
-            std::string text;
-            std::vector<W4> v(c);
-            std::vector<std::uint64_t> words;
-            kernel::FormatSpec spec;
-            spec.conv = hex ? 'h' : 'b';
-            for (const std::uint32_t e : kernel::dumpOrder(dims, address[0], address[1])) {
-                if (slot)
-                    readSlotWide(m.asSlot(), e, 0, 0, v.data());
-                else if (ref && !isFrameRef(reference))
-                    readSlotWide(refSlot(reference), refElem(reference) + e, 0, 0, v.data());
-                else if (ref)
-                    frameStatus(refPlace(reference, std::uint64_t{e} * c, et.width).read(v));
-                else
-                    readFrame(m.asFrame(), e, v);
-                words = packed(v.data(), c, sir::isFourState(et));
-                text +=
-                    kernel::formatInt({words.data(), et.width, sir::isFourState(et), false}, spec);
-                text += '\n';
-            }
-            const auto outcome = kernel::writeMemoryFile(files_.path(name, true), text);
-            if (outcome == kernel::MemoryWrite::OpenError)
-                designErrorIn(p, in,
-                              std::string(task) + ": cannot open \"" + name + "\" for writing");
-            else if (outcome == kernel::MemoryWrite::WriteError)
-                designErrorIn(p, in, std::string(task) + ": cannot write \"" + name + "\"");
-            return true;
-        }
-        bool readError = false;
-        const auto text = kernel::readFile(files_.path(name, false), &readError);
-        if (!text) {
-            designErrorIn(p, in,
-                          std::string(task) +
-                              (readError ? ": cannot read \"" : ": cannot open \"") + name + "\"");
-            return true;
-        }
-        std::vector<std::vector<W4>> items;
-        if (isEnum)
-            for (const sir::EnumItem& item : d_.types[ops[3].id].items) {
-                const std::uint32_t o = constOff_[item.value.index()];
-                items.emplace_back(consts_.begin() + o, consts_.begin() + o + c);
-            }
-        const kernel::MemLoad l =
-            kernel::loadMemory(*text, hex, dims, et.width, address[0], address[1],
-                               options_.approximateTwoState || !sir::isFourState(et), items);
-        for (const kernel::MemWord& w : l.words) {
-            if (slot)
-                writeSlotWide(m.asSlot(), w.elem, 0, 0, w.value.data());
-            else if (ref && !isFrameRef(reference))
-                writeSlotWide(refSlot(reference), refElem(reference) + w.elem, 0, 0,
-                              w.value.data());
-            else if (ref)
-                frameStatus(
-                    refPlace(reference, std::uint64_t{w.elem} * c, et.width).write(w.value));
-            else
-                writeFrame(m.asFrame(), w.elem, w.value);
-        }
-        // An address in the file outside the range ends the load, which
-        // the standard makes an error (21.4, SYSTEM_TASKS.md 7.1).
-        if (!l.address.empty())
-            designErrorWithResultIn(p, in, std::string(task) + ": " + l.address);
-        if (!l.range.empty()) warnOnce(in, std::string(task) + ": " + l.range);
-        if (!l.count.empty()) warnOnce(in, std::string(task) + ": " + l.count);
-        if (!l.error.empty())
-            designErrorIn(p, in, std::string(task) + ": \"" + name + "\" " + l.error);
-        return true;
-    }
-
 #include "dpi_interpreter.inc"
+#include "memory_interpreter.inc"
 #include "sdf_interpreter.inc"
 #include "vpi_interpreter.inc"
 
@@ -14515,7 +14404,7 @@ private:
                 return true;
             }
             case SysTask::ReadMem:
-            case SysTask::WriteMem: return memoryFile(p, in, info.task == SysTask::ReadMem);
+            case SysTask::WriteMem: return memoryFile(f, p, in, info.task == SysTask::ReadMem);
             case SysTask::Random:
             case SysTask::Dist: {
                 // (frame variable of the seed, arguments...): the seed is

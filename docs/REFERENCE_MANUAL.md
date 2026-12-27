@@ -696,7 +696,7 @@ with no program origin it is ignored.
 | Scanning | `$fscanf`, `$sscanf` |
 | Binary input | `$fread` |
 | Position and status | `$ftell`, `$fseek`, `$rewind`, `$feof`, `$ferror` |
-| Memory files | `$readmemb`, `$readmemh`, `$writememb`, `$writememh` |
+| Memory files | `$readmemb`, `$readmemh`, `$writememb`, `$writememh`; also for dynamic arrays, queues, associative arrays with an integral index, and a row or slice of an array |
 
 File descriptors include supported standard-input/output forms. Relative
 filenames use the process's working directory. Append-mode output goes to

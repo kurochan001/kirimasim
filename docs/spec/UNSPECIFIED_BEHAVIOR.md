@@ -418,6 +418,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | P7 | Readings of the stochastic queues: the order in which `$q_initialize` checks its arguments; a statistic without a value is x with status 0; the mean wait covers the jobs in the queue up to now; an unknown statistic code gives x with a run-time warning | — | 20.15 | P16 | approved 2026-12-25 (SYSTEM_TASKS.md 17) |
 | P8 | Readings of the PLA tasks: x and z in the array format; the worst case of x in the plane format is x; an asynchronous array is evaluated at the call and then by one process for each statement and instance | — | 20.16 | P16 | approved 2026-12-25 (SYSTEM_TASKS.md 18) |
 | P9 | Readings of the extended VCD: calls that repeat a file or an instance, or come at a later time, are ignored with a warning; the drivers of a side are resolved before the sides are compared; a value that no driver gives has the state `0`, `1`, `?` or `F`; control tasks for an unknown file do nothing | — | 21.7.3, 21.7.4 | P16 | approved 2026-12-25 (WAVEFORM.md 9) |
+| P10 | Memory files of an associative array, which has no lowest or highest address: loading starts at 0 and ends with the values of the index type; the address of a negative index is its two's complement in the width of the index type | — | 21.4, 21.4.1, 21.5.3 | P16 | approved 2026-12-27 under the standing approval (SYSTEM_TASKS.md 7) |
 
 ### 6.17 Q: determinism and parallelism
 

@@ -1,0 +1,7 @@
+whole: -1=01,01 0=1f,zz 1=x5,80 2=0z,a2
+down: -1=01,01 0=1f,zz 1=x5,80 2=0z,a2 4=5b,1f 5=c4,39 6=xx,7e
+address: -1=01,01 0=zz,x5 1=x5,80 2=0z,a2 4=5b,1f 5=80,0z 6=a2,xx
+negative: -2=7e,c4 -1=39,5b 0=zz,x5 1=x5,80 2=0z,a2 4=5b,1f 5=80,0z 6=a2,xx
+from: -2=7e,c4 -1=39,5b 0=zz,x5 1=x5,80 2=0z,a2 4=5b,1f 5=1f,zz 6=x5,80
+saved: @fe 7e c4 @ff 39 5b @0 zz x5 @1 x5 80 @2 0z a2 @4 5b 1f @5 1f zz @6 x5 80
+saved down: @6 xxxx0101 10000000 @5 00011111 zzzzzzzz @4 01011011 00011111 @2 0000zzzz 10100010 @1 xxxx0101 10000000

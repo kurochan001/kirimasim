@@ -496,7 +496,8 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
     terminate(Op::Ret, {result.op}, sl);
 }
 
-Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl) {
+Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl,
+                   const std::optional<Val>& index) {
     // A random variable that a function in a constraint takes as const ref.
     if (const auto held = heldValues_.find(&actual); held != heldValues_.end()) {
         Place place;
@@ -504,15 +505,17 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
         std::tie(place.frame, place.type) = held->second;
         return referencePlace(place, isConst, sl);
     }
-    if (const auto* element = actual.as_if<ast::ElementSelectExpression>()) {
-        if (isDynamicContainer(*element->value().type) ||
-            element->value().type->isAssociativeArray())
-            return containerReference(actual, isConst, sl);
-        if (isRow(element->value())) {
+    const auto* element = actual.as_if<ast::ElementSelectExpression>();
+    if (element != nullptr && !index &&
+        (isDynamicContainer(*element->value().type) || element->value().type->isAssociativeArray()))
+        return containerReference(actual, isConst, sl);
+    if (element != nullptr || index) {
+        const auto* base = index ? &actual : &element->value();
+        if (isRow(*base)) {
             // Bind the cell once. Each prefix selects a subarray in
             // declaration order, just as for ordinary frame storage.
-            const auto* base = &element->value();
-            std::vector<const ast::Expression*> indices{&element->selector()};
+            std::vector<const ast::Expression*> indices;
+            if (!index) indices.push_back(&element->selector());
             while (isRowElement(*base)) {
                 const auto& select = base->as<ast::ElementSelectExpression>();
                 indices.push_back(&select.selector());
@@ -528,6 +531,7 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
             Storage bound{.frame = true, .var = local};
             for (auto it = indices.rbegin(); it != indices.rend(); ++it)
                 bound.elem.push_back(lowerExpr(**it).op);
+            if (index) bound.elem.push_back(index->op);
             return refTo(bound, isConst, sl);
         }
     }
@@ -553,6 +557,7 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
         if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
         st->elem.push_back(iv.op);
     }
+    if (index) st->elem.push_back(index->op);
     return refTo(*st, isConst, sl);
 }
 

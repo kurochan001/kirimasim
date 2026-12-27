@@ -461,7 +461,7 @@ frontから共通ヒープへ接続し、SystemVerilogから実行できるよ�
   呼び出し元が要素を削除したり配列のサイズを変えたりしても、タスクは元の要素を参照し続けます
   （7.10.3、13.5.2）。
 - キューと動的配列の行は、`ref` 引数に渡せます。引き続き未対応の形は、行に対する並べ替えの
-  メソッド・`$readmem`・`$fread` と、構造体のコンテナを返す関数です。
+  メソッド・`$fread` と、構造体のコンテナを返す関数です。
 - `q[low:high]`の読み取りは、キューを1回評価して境界式より前に値を捕捉します。
   境界は左から1回ずつ評価し、`$`は捕捉した長さを使います。負の下限・過大な上限は切り詰め、
   逆順・X/Z・範囲が重ならない場合は空を返します。広い符号なし境界は符号用の1ビットを確保します。
@@ -565,7 +565,7 @@ min/maxは独立した上限なしキューを返し、空入力なら0要素、
 | ファイル管理・出力 | `$fopen`、`$fclose`、`$fflush`、`$fdisplay`、`$fwrite`、`$fstrobe`、`$fmonitor` |
 | ファイル入力・位置 | `$fgetc`、`$ungetc`、`$fgets`、`$fscanf`、`$fread`、`$ftell`、`$fseek`、`$rewind`、`$feof`、`$ferror`。STDIN |
 | 文字列の入力 | `$sscanf` |
-| メモリファイル | アドレス範囲の指定を含む `$readmemb`、`$readmemh`、`$writememb`、`$writememh` |
+| メモリファイル | アドレス範囲の指定を含む `$readmemb`、`$readmemh`、`$writememb`、`$writememh`。メモリは、動的配列、キュー、添字が整数型の連想配列、配列の行やスライスでもよい |
 | 乱数 | `$random`、`$dist_uniform`、`$dist_normal`、`$dist_exponential`、`$dist_poisson`、`$dist_chi_square`、`$dist_t`、`$dist_erlang`。`--seed` を種とするプロセスごとの `$urandom`、`$urandom_range` |
 | VCD 制御 | `$dumpfile`、`$dumpvars`、`$dumpoff`、`$dumpon`、`$dumpall`、`$dumplimit`、`$dumpflush`。module、interface、program のインスタンスがスコープになる |
 

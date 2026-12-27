@@ -2010,8 +2010,16 @@ public:
     /// The value of a type option as the declaration gives it (19.7.1).
     Val declaredTypeOption(const CoverageOptionAccess& access);
     Val lowerCall(const ast::CallExpression& call);
-    /// A ref to the actual of a ref argument (SIR_SPEC.md 8).
-    Val refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl);
+    /// A ref to the actual of a ref argument (SIR_SPEC.md 8), or to the
+    /// element of it that `index` selects.
+    Val refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl,
+              const std::optional<Val>& index = {});
+    /// The memory operand of a memory file task whose address arguments are
+    /// `addresses` (SIR_SPEC.md 8).
+    sir::Operand memoryOperand(const ast::Expression& memory,
+                               std::span<const ast::Expression* const> addresses, bool loads,
+                               const std::string& task, slang::SourceLocation sl);
+    void lowerMemoryFile(const ast::CallExpression& call, slang::SourceLocation sl);
     /// The operand of a fixed-size unpacked array argument (SIR_SPEC.md 8).
     sir::Operand arrayArgument(const ast::Expression& actual, const sir::Param& prm,
                                const std::vector<sir::ArrayDim>& dims, sir::TypeId declared,

@@ -554,7 +554,7 @@ errors. Existing source bodies and expectations are unchanged.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).
 - A row of a queue or dynamic array can be a `ref` argument, and still not the
-  target of the ordering methods, `$readmem` or `$fread`. Functions returning
+  target of the ordering methods or `$fread`. Functions returning
   a container of structures remain unsupported.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
   value before the bounds. Bounds are evaluated once left to right; `$`
@@ -676,7 +676,7 @@ including the file-output forms and `$swrite`.
 | File management/output | `$fopen`, `$fclose`, `$fflush`, `$fdisplay`, `$fwrite`, `$fstrobe`, `$fmonitor` |
 | File input/position | `$fgetc`, `$ungetc`, `$fgets`, `$fscanf`, `$fread`, `$ftell`, `$fseek`, `$rewind`, `$feof`, `$ferror`; STDIN |
 | String input | `$sscanf` |
-| Memory files | `$readmemb`, `$readmemh`, `$writememb`, `$writememh`, including address ranges |
+| Memory files | `$readmemb`, `$readmemh`, `$writememb`, `$writememh`, including address ranges; the memory can be a dynamic array, a queue, an associative array with an integral index, or a row or slice of any array |
 | Random numbers | `$random`, `$dist_uniform`, `$dist_normal`, `$dist_exponential`, `$dist_poisson`, `$dist_chi_square`, `$dist_t`, `$dist_erlang`; `$urandom`, `$urandom_range` with per-process generators seeded by `--seed` |
 | VCD control | `$dumpfile`, `$dumpvars`, `$dumpoff`, `$dumpon`, `$dumpall`, `$dumplimit`, `$dumpflush`; module, interface and program instances are scopes |
 

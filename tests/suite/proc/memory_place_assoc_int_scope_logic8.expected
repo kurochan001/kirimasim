@@ -1,0 +1,7 @@
+whole: -3=01 0=1f 1=zz 2=x5 4=01
+down: -3=01 0=1f 1=zz 2=x5 4=a2 5=0z 6=80
+address: -3=01 0=xx 1=zz 2=x5 4=a2 5=7e 6=c4
+negative: -3=01 -2=39 -1=5b 0=xx 1=zz 2=x5 4=a2 5=7e 6=c4
+from: -3=01 -2=39 -1=5b 0=xx 1=zz 2=x5 4=a2 5=1f 6=zz
+saved: @fffffffd 01 @fffffffe 39 @ffffffff 5b @0 xx @1 zz @2 x5 @4 a2 @5 1f @6 zz
+saved down: @6 zzzzzzzz @5 00011111 @4 10100010 @2 xxxx0101 @1 zzzzzzzz

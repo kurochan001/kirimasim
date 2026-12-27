@@ -27,11 +27,32 @@ struct MemDim {
     std::int64_t right = 0;
 };
 
+/// The index of an associative array, by which its elements are addressed
+/// (21.4.1): at most 64 bits.
+struct MemKey {
+    std::uint32_t width = 0;
+    bool isSigned = false;
+};
+
+/// The elements that a memory file task can address.
+struct MemShape {
+    std::vector<MemDim> dims;  ///< The first is the one of the addresses.
+    /// A dynamic array or a queue without elements: no address has one, and
+    /// the bounds of the first dimension are not used.
+    bool empty = false;
+    /// An associative array: its addresses are the values of its index, each
+    /// of which has an element or gets one, and the bounds of the first
+    /// dimension are not used.
+    std::optional<MemKey> key;
+};
+
 /// A word put into a memory: the element, numbered as slots number them
 /// (row-major, each dimension counted from its left bound), and its value
-/// in chunks of the element's width.
+/// in chunks of the element's width. In an associative array `elem` counts
+/// within what the index `address` names.
 struct MemWord {
     std::uint32_t elem = 0;
+    std::int64_t address = 0;
     std::vector<W4> value;
 };
 
@@ -64,6 +85,9 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
                    std::uint32_t width, std::optional<std::int64_t> start,
                    std::optional<std::int64_t> finish, bool twoState,
                    std::span<const std::vector<W4>> items = {});
+MemLoad loadMemory(std::string_view text, bool hex, const MemShape& memory, std::uint32_t width,
+                   std::optional<std::int64_t> start, std::optional<std::int64_t> finish,
+                   bool twoState, std::span<const std::vector<W4>> items = {});
 
 /// The elements $writememb or $writememh writes, in order, for the same
 /// arguments: the range of $readmem, each dimension below the first from
@@ -71,6 +95,19 @@ MemLoad loadMemory(std::string_view text, bool hex, const std::vector<MemDim>& d
 std::vector<std::uint32_t> dumpOrder(const std::vector<MemDim>& dims,
                                      std::optional<std::int64_t> start,
                                      std::optional<std::int64_t> finish);
+std::vector<std::uint32_t> dumpOrder(const MemShape& memory, std::optional<std::int64_t> start,
+                                     std::optional<std::int64_t> finish);
+
+/// The same for an associative array: of its indices, which ascend, the
+/// numbers of those that are in the range, in the order of the range. An
+/// index above the largest signed 64-bit number is in the range of a call
+/// without addresses only.
+std::vector<std::uint32_t> dumpKeys(MemKey key, std::span<const std::int64_t> indices,
+                                    std::optional<std::int64_t> start,
+                                    std::optional<std::int64_t> finish);
+/// The line before the words of an index (21.5.3): @ and the bits of the
+/// index in hexadecimal, a negative one in two's complement.
+std::string addressLine(MemKey key, std::int64_t index);
 
 /// The whole content of a file, or nothing on failure. readError distinguishes
 /// a failed read after opening from a file that could not be opened.

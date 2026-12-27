@@ -602,7 +602,7 @@ OSの終了コードではありません。0は終了報告を抑止、1は既�
 | 書式付き入力 | `$fscanf`、`$sscanf` |
 | バイナリ入力 | `$fread` |
 | 位置と状態 | `$ftell`、`$fseek`、`$rewind`、`$feof`、`$ferror` |
-| メモリファイル | `$readmemb`、`$readmemh`、`$writememb`、`$writememh` |
+| メモリファイル | `$readmemb`、`$readmemh`、`$writememb`、`$writememh`。動的配列、キュー、添字が整数型の連想配列、配列の行やスライスにも使える |
 
 ファイル記述子には、対応する標準入力・標準出力の形式もあります。相対ファイル名は
 プロセスの作業ディレクトリが基準です。appendモードの出力はseek後もファイル末尾に書き、

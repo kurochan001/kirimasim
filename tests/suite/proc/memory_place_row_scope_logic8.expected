@@ -1,0 +1,6 @@
+whole: 1f zz x5 80 0z 01 01 01 01 01
+down: 1f 7e xx a2 0z 01 01 01 01 01
+address: c4 7e xx 39 5b 01 01 01 01 01
+from: c4 7e xx 1f zz 01 01 01 01 01
+saved: c4 7e xx 1f zz
+saved down: zzzzzzzz 00011111 xxxxxxxx

@@ -572,61 +572,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if ((name == "$readmemb" || name == "$readmemh" || name == "$writememb" ||
          name == "$writememh") &&
         args.size() >= 2 && args.size() <= 4) {
-        // (file, memory[, start[, finish]]): the memory is an operand of
-        // the syscall, which the kernel and the VM read or write element
-        // by element; $readmem counts as writing all of it (SIR_SPEC.md 8).
-        const ast::Expression* m = args[1];
-        if (m->kind == ast::ExpressionKind::Assignment &&
-            m->as<ast::AssignmentExpression>().isLValueArg())
-            m = &m->as<ast::AssignmentExpression>().left();
-        const std::optional<ArrayTarget> a = arrayTarget(*m);
-        if (!a || !a->indices.empty()) unsupported(sl, name + " of this memory");
-        if (!sir::isIntegral(elemTypeOf(baseOf(*a))))
-            unsupported(sl, name + " of a memory of this element type");
-        const bool loads = name.starts_with("$readmem");
-        std::vector<Operand> ops{
-            Operand::str(name), coerce(lowerExpr(*args[0]), Type{sir::TypeKind::String, 0}, sl).op};
-        std::vector<Operand> range;
-        for (std::size_t i = 2; i < args.size(); ++i)
-            range.push_back(coerce(lowerExpr(*args[i]), integral(true, true, 64), sl).op);
-        // The syscall takes a slot or a frame variable: for an array held by
-        // an object, a copy of it, given back after $readmem. The copy is
-        // made last, as the addresses can change the array.
-        ArrayBase memory = baseOf(*a);
-        if (a->object) {
-            const auto copy = newFrameVar(elemTypeOf(memory));
-            frameVar(copy).dims = dimsOf(memory);
-            frameVar(copy).declType =
-                design_.classes[a->field.declaring.index()].fields[a->field.index].declType;
-            Stores stores;
-            copyArray(ArrayBase{Place::Home::Frame, copy}, {}, memory, {}, stores, sl);
-            flushStores(stores, false, sl);
-            memory = ArrayBase{Place::Home::Frame, copy};
-        } else if (a->home == Place::Home::Ref) {
-            noteVirtual(a->frame, loads, sl);
-        }
-        ops.push_back(memory.home == Place::Home::Slot ? Operand::slot(memory.slot)
-                                                       : Operand::frame(memory.frame));
-        // $readmem of a memory of an enumerated type takes its items' values
-        // only (21.4.2): the enumeration's row follows the memory.
-        const auto declared = memory.home == Place::Home::Slot ? design_.slot(memory.slot).declType
-                                                               : frameVar(memory.frame).declType;
-        if (loads && declared != sir::kNone &&
-            design_.types[declared.index()].kind == sir::TypeEntryKind::Enum)
-            ops.push_back(Operand::typeRow(declared));
-        ops.insert(ops.end(), range.begin(), range.end());
-        if (a->home == Place::Home::Slot) {
-            if (loads)
-                noteWrite({a->slot, 0, 0, 0, 0});
-            else
-                noteRead({a->slot, 0, 0, 0, 0});
-        }
-        emitVoid(Op::Syscall, std::move(ops), sl);
-        if (a->object && loads) {
-            Stores stores;
-            copyArray(baseOf(*a), {}, memory, {}, stores, sl);
-            flushStores(stores, false, sl);
-        }
+        lowerMemoryFile(call, sl);
         return;
     }
     if (name.starts_with("$sync$") || name.starts_with("$async$")) return lowerLogicArray(call, sl);

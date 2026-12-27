@@ -1,0 +1,4 @@
+memory_file_sizes.sv:20:5: warning: $readmemh: the file has 5 words for a memory without elements
+memory_file_sizes.sv:21:5: warning: $readmemh: address 0 of the range is outside the memory
+memory_file_sizes.sv:23:5: warning: $readmemh: the file has 5 words for the 4 of the range 0 to 3
+memory_file_sizes.sv:27:5: warning: $readmemh: the file has 5 words for the 3 of the range 20 to 22

@@ -127,6 +127,24 @@ struct Operands {
             return d.slots[o.id].type;
         return voidType();
     }
+    /// The type of the container that a value refers to as the memory of a
+    /// memory file task: one of integral elements or of rows of them, whose
+    /// index, when associative, is one integral value of at most 64 bits.
+    const TypeEntry* memoryContainer(const Operand& o) const {
+        const auto type = value(o);
+        if (o.kind != Operand::Kind::Temp || type.kind != TypeKind::Ref || type.detail == kNone ||
+            type.detail.index() >= d.types.size())
+            return nullptr;
+        const auto& entry = d.types[type.detail.index()];
+        const bool keyed = entry.kind == TypeEntryKind::Assoc;
+        if (!keyed && entry.kind != TypeEntryKind::DynArray && entry.kind != TypeEntryKind::Queue)
+            return nullptr;
+        if (!isIntegral(entry.fixedRow ? entry.fixedRow->leaf : entry.value) ||
+            (keyed && (entry.keyParts.size() != 1 || !isIntegral(entry.keyParts[0]) ||
+                       entry.keyParts[0].width > 64)))
+            return nullptr;
+        return &entry;
+    }
     Type value(const Operand& o) const {
         if (o.kind == Operand::Kind::Temp && o.id < temps.size()) return temps[o.id];
         if (o.kind == Operand::Kind::Const && o.id < d.constants.size())
@@ -142,7 +160,8 @@ struct Operands {
             case Role::Printable:
                 return o.kind == Operand::Kind::Text || o.kind == Operand::Kind::Name ||
                        printable(value(o));
-            case Role::MemoryTarget: return isIntegral(memoryElement(o));
+            case Role::MemoryTarget:
+                return isIntegral(memoryElement(o)) || memoryContainer(o) != nullptr;
             case Role::FrameIntegral:
             case Role::FrameText:
             case Role::FrameScan:
@@ -297,6 +316,21 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
     const auto& target = args[1];
     const auto* field = operands.field(target);
     const auto& d = operands.d;
+    auto tail = args.subspan(2);
+    if (const auto* container = operands.memoryContainer(target)) {
+        // A container's type does not name the enumeration of its elements.
+        if (load && !tail.empty() && tail.front().kind == Operand::Kind::Type) {
+            const auto row = tail.front().id;
+            if (row >= d.types.size() || d.types[row].kind != TypeEntryKind::Enum ||
+                d.types[row].value !=
+                    (container->fixedRow ? container->fixedRow->leaf : container->value))
+                return false;
+            tail = tail.subspan(1);
+        }
+        return tail.size() <= 2 && std::ranges::all_of(tail, [&](const auto& o) {
+                   return operands.value(o) == s4(64);
+               });
+    }
     // The signature prefix has already checked the slot or frame ID.
     const auto declared = field ? field->declType : d.slots[target.id].declType;
     if (load && (field ? field->readonly || field->type.readOnlyRef
@@ -305,7 +339,6 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
     if (declared != kNone && declared.index() >= d.types.size()) return false;
     const bool enumeration =
         declared != kNone && d.types[declared.index()].kind == TypeEntryKind::Enum;
-    auto tail = args.subspan(2);
     if (load && enumeration) {
         if (tail.empty() || tail.front().kind != Operand::Kind::Type ||
             tail.front().id != declared.index())

@@ -1,0 +1,1 @@
+memory_file_enum_queue.sv:25: error: $readmemh: "in.mem" line 1: 7 is no value of the enumerated type [top @ 0ns]

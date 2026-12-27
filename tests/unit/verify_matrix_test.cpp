@@ -945,6 +945,78 @@ TEST(VerifyMatrix, NamedEventWaitRejectsAnEdge) {
               std::string::npos);
 }
 
+TEST(VerifyMatrix, MemoryTasksTakeAReferenceToAContainerOfIntegralElements) {
+    auto d = playground();
+    TypeEntry enumeration;
+    enumeration.kind = TypeEntryKind::Enum;
+    enumeration.value = u4(8);
+    enumeration.items = {{"five", ConstId{c5}}};
+    enumeration.name = "bytes";
+    d.types.push_back(enumeration);
+    enumeration.value = u4(16);
+    enumeration.items.clear();
+    enumeration.name = "words";
+    d.types.push_back(enumeration);
+    auto& p = d.processes[0];
+    // Whether the verifier refuses the operands of a task whose memory is a
+    // reference to a container. (The rows of the containers lack what only
+    // %p needs, which is another error.)
+    const auto refused = [&](std::string name, TypeEntry entry, TypeId row) {
+        const auto type = static_cast<TypeId>(d.types.size());
+        const Type container = entry.kind == TypeEntryKind::Queue      ? queueType(type)
+                               : entry.kind == TypeEntryKind::DynArray ? dynarrayType(type)
+                                                                       : assocType(type);
+        entry.name = "memory";
+        d.types.push_back(std::move(entry));
+        FrameVar held;
+        held.name = "held";
+        held.type = container;
+        const FrameVarId variable{static_cast<std::uint32_t>(p.frame.size())};
+        p.frame.push_back(held);
+        const auto temp = static_cast<std::uint32_t>(p.numTemps++);
+        std::vector<Operand> args{Operand::str(std::move(name)),
+                                  Operand::constant(ConstId{cString}), Operand::temp(TempId{temp})};
+        if (row != kNone) args.push_back(Operand::typeRow(row));
+        auto& code = p.blocks[0].instrs;
+        code.insert(code.end() - 1,
+                    make(Op::RefMake, refType(type), temp, {Operand::frame(variable)}));
+        code.insert(code.end() - 1, none(Op::Syscall, std::move(args)));
+        const auto errors = verify(d);
+        code.erase(code.end() - 3, code.end() - 1);
+        --p.numTemps;
+        p.frame.pop_back();
+        d.types.pop_back();
+        return std::ranges::any_of(errors, [](const auto& e) {
+            return e.message.find("operand differs") != std::string::npos ||
+                   e.message.find("invalid memory array") != std::string::npos;
+        });
+    };
+    const auto entry = [](TypeEntryKind kind, Type value, std::vector<Type> keys = {}) {
+        TypeEntry made;
+        made.kind = kind;
+        made.value = value;
+        made.keyParts = std::move(keys);
+        return made;
+    };
+    using K = TypeEntryKind;
+    for (const char* task : {"$readmemh", "$writememb"}) {
+        for (const auto& taken :
+             {entry(K::DynArray, u4(8)), entry(K::Queue, u2(65)), entry(K::Assoc, u4(8), {s2(32)}),
+              entry(K::Assoc, u4(8), {u2(64)})})
+            EXPECT_FALSE(refused(task, taken, kNone)) << task;
+        for (const auto& wrong :
+             {entry(K::Queue, Type{TypeKind::String}), entry(K::DynArray, Type{TypeKind::Real}),
+              entry(K::Assoc, u4(8), {Type{TypeKind::String}}), entry(K::Assoc, u4(8), {u2(65)}),
+              entry(K::Assoc, u4(8), {u2(8), u2(8)})})
+            EXPECT_TRUE(refused(task, wrong, kNone)) << task;
+    }
+    // The enumeration of the elements, whose base type is theirs.
+    EXPECT_FALSE(refused("$readmemh", entry(K::Queue, u4(8)), TypeId{1}));
+    for (const auto row : {TypeId{0}, TypeId{2}, TypeId{99}})
+        EXPECT_TRUE(refused("$readmemh", entry(K::Queue, u4(8)), row));
+    EXPECT_TRUE(refused("$writememh", entry(K::Queue, u4(8)), TypeId{1}));
+}
+
 TEST(VerifyMatrix, MemoryTasksRetainNominalElementAndWriteRights) {
     auto d = playground();
     TypeEntry row;
