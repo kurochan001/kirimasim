@@ -86,7 +86,14 @@ PLACES = {
     "inout argument": ("y", "", ""),
     "queue last": ("q[$]", "", "q = {z, z};"),
     "queue last property": ("o.q[$-1]", "", "o.q = {z, z};"),
+    "ref port": ("y", "", ""),
+    "ref port of an element": ("y", "", ""),
+    "ref port of a member": ("y", "", ""),
+    "ref port through another": ("y", "", ""),
 }
+# What the instance connects to the ref port y (23.3.3.2).
+CONNECTED = {"ref port": "m", "ref port of an element": "w[1]", "ref port of a member": "n.m",
+             "ref port through another": "w[2]"}
 
 
 def bits(of, low, width):
@@ -272,6 +279,8 @@ def design(place, cases):
              "endpackage", f"module sub; import types::*; {kind} m; endmodule",
              "package values; int i = 2, j = 1, k = 2, r; logic [3:0] r4; endpackage",
              "module top; import types::*; import values::*;", *helpers, head.format(T=kind)]
+    if place in CONNECTED:
+        lines[-len(helpers) - 2] = (f"module part import types::*, values::*; (ref {kind} y);")
     where = {}
     for c, text in methods:
         lines.append(text)
@@ -284,6 +293,12 @@ def design(place, cases):
         lines.append(text)
         where[len(lines)] = c
     lines += ["  initial begin os[1] = new;", *calls, "  end", "endmodule"]
+    if place in CONNECTED:
+        within = "outer" if place.endswith("another") else "part"
+        if within == "outer":
+            lines.append(f"module outer import types::*; (ref {kind} x); part p(x); endmodule")
+        lines += [f"module top; import types::*; {kind} m, w[3]; struct {{ int z; {kind} m; }} n; "
+                  f"{within} p({CONNECTED[place]}); endmodule"]
     return "\n".join(lines) + "\n", where
 
 

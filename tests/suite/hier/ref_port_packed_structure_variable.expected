@@ -1,0 +1,4 @@
+child reads 3,9
+parent wakes to 4,1
+child wakes to 3,9
+parent reads 4,1

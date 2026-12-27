@@ -1,0 +1,4 @@
+child reads 7,in
+parent wakes to 8,out
+child wakes to 7,in
+parent reads 8,out

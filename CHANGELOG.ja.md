@@ -11,6 +11,7 @@
 
 ### 追加
 
+- モジュール、インターフェース、プログラムに `ref` ポートを書けるようになりました。変数の型はどれでもよく、変数、配列の要素、構造体のメンバにつなげます（23.3.3.2）。ポートはつないだ相手の 2 つ目の名前であり、実行中に余分な手間はかかりません
 - `@h` のように、クラスのハンドルをイベント制御に書けるようになりました。`always_ff`、ノンブロッキング代入のイベント、カバーグループのイベントでも同じです。連続代入、`force`、`$monitor` では、`assign idle = h == null;` のようにハンドルを読めます（#274）。オブジェクトの中を読むときの制限は、これまでどおりです。
 - VPI で、外部言語インターフェースのためのタスクと関数の宣言が分かります（`vpiAccessType`、`vpiDPICStr`、`vpiDPICIdentifier`、`vpiDPIPure`、`vpiDPIContext`）。インポートしたものにも、io 宣言、サイズ、`vpiReturn` があります（37.41）。
 - VPI で、インスタンスの既定のネット型、接続のないポートの駆動、束縛されたライブラリ、セル、構成が分かります（`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode`、`vpiProtected`、`vpiTop`、`vpiLibrary`、`vpiCell`、`vpiConfig`）（37.10、33.7）。

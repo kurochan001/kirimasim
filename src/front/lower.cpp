@@ -503,6 +503,31 @@ const ast::Symbol* namedSymbol(const ast::Expression& e) {
     return s;
 }
 
+const ast::Expression* refConnection(const ast::Symbol& s) {
+    if (s.kind != ast::SymbolKind::Variable) return nullptr;
+    for (const auto* at = s.as<ast::VariableSymbol>().getFirstPortBackref(); at != nullptr;
+         at = at->getNextBackreference()) {
+        if (at->port->direction != ast::ArgumentDirection::Ref) continue;
+        const auto* instance =
+            at->port->getParentScope()->asSymbol().as<ast::InstanceBodySymbol>().parentInstance;
+        const auto* connection =
+            instance != nullptr ? instance->getPortConnection(*at->port) : nullptr;
+        return connection != nullptr ? connection->getExpression() : nullptr;
+    }
+    return nullptr;
+}
+
+const ast::Expression* refPart(const ast::Expression& e) {
+    // The connection can name the port of an instance around in turn.
+    const ast::Expression* at = &e;
+    for (const auto* symbol = namedSymbol(*at); symbol != nullptr; symbol = namedSymbol(*at)) {
+        const auto* outer = refConnection(*symbol);
+        if (outer == nullptr) return nullptr;
+        at = outer;
+    }
+    return at == &e ? nullptr : at;
+}
+
 const ast::Symbol* ownSymbol(const ast::Expression& e) {
     const auto* member = e.as_if<ast::MemberAccessExpression>();
     if (member == nullptr) return namedSymbol(e);
@@ -922,6 +947,8 @@ std::string Lowerer::hierarchicalName(const ast::Symbol& s) {
 
 sir::SlotId Lowerer::slotOf(const ast::ValueSymbol& v, slang::SourceLocation sl) {
     if (auto it = slots_.find(&v); it != slots_.end()) return it->second;
+    if (refConnection(v) != nullptr)
+        unsupported(sl, "this use of a ref port that is connected to a part of a variable");
     // A static variable of a subroutine belongs to it (SIR_SPEC.md 3.3),
     // whether the subroutine or a hierarchical name from outside it (13.3.1,
     // 23.6) is lowered first: the subroutine is lowered here, which makes
@@ -1068,6 +1095,8 @@ const ast::Expression* Lowerer::declaredInitializer(const ast::ValueSymbol& v) {
 sir::SlotId Lowerer::structSlots(const ast::ValueSymbol& v, slang::SourceLocation sl) {
     // One slot per innermost member, in declaration order (SIR_SPEC.md 4.2).
     if (auto it = structSlots_.find(&v); it != structSlots_.end()) return it->second;
+    if (refConnection(v) != nullptr)
+        unsupported(sl, "this use of a ref port that is connected to a part of a variable");
     // The coverage runtime holds the options of a covergroup. A read or an
     // assignment of one member goes there (coverageOptionAccess); slots made
     // here would hold values that it never sees.
@@ -2370,6 +2399,61 @@ const ast::NetSymbol* Lowerer::delayOf(const ast::NetSymbol& net) const {
     return netHasOwnDelay(net) ? &net : nullptr;
 }
 
+void Lowerer::joinReference(const ast::PortSymbol& port, const ast::ValueSymbol& inner,
+                            const ast::Expression& outer) {
+    const auto sl = outer.sourceRange.start();
+    if (portPart(port) != nullptr) unsupported(port.location, "ref port of a part of a variable");
+    const auto* named = namedSymbol(outer);
+    const auto* part = named == nullptr ? &outer : refPart(outer);
+    if (part != nullptr) {
+        for (const auto* at = part;;) {
+            if (const auto* further = refPart(*at)) at = further;
+            if (const auto* select = at->as_if<ast::ElementSelectExpression>()) {
+                if (!constInt(select->selector()))
+                    unsupported(sl, "ref port of an element that is chosen while the design runs");
+                at = &select->value();
+            } else if (const auto* member = at->as_if<ast::MemberAccessExpression>()) {
+                at = &member->value();
+            } else {
+                break;
+            }
+        }
+        // A member with a slot of its own shares it like a whole variable.
+        if (isUnpackedMember(*part) && inner.getType().isSingular())
+            if (const auto place = placeOf(*part, sl);
+                place.kind == Place::Kind::Slot && place.home == Place::Home::Slot) {
+                design_.names.push_back({inner.getHierarchicalPath(), place.slot});
+                slots_.emplace(&inner, place.slot);
+            }
+        return;
+    }
+    const auto& variable = named->as<ast::ValueSymbol>();
+    const auto path = inner.getHierarchicalPath();
+    // Equivalent arrays may have other bounds (6.22.2), and an index counts
+    // in those of its slot.
+    std::vector<sir::ArrayDim> dims, own;
+    arrayElement(variable.getType(), dims);
+    arrayElement(inner.getType(), own);
+    if (!std::ranges::equal(dims, own, [](sir::ArrayDim a, sir::ArrayDim b) {
+            return a.left == b.left && a.right == b.right;
+        }))
+        unsupported(sl, "ref port of an array whose bounds are not those of its variable");
+    const bool container = recordContainer(inner.getType()).has_value();
+    if (container || recordElement(inner.getType()).has_value()) {
+        const auto first =
+            container ? structContainerSlots(variable, sl) : structSlots(variable, sl);
+        std::vector<Leaf> leaves;
+        structLeaves(inner.getType(), "", leaves);
+        for (std::uint32_t k = 0; k < leaves.size(); ++k)
+            design_.names.push_back({path + leaves[k].path, sir::SlotId{first.index() + k}});
+        structSlots_.emplace(&inner, first);
+        return;
+    }
+    const auto slot = slotOf(variable, sl);
+    design_.names.push_back({path, slot});
+    slots_.emplace(&inner, slot);
+}
+
 void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
     // A port between whole nets of the same type is one net: the child's
     // net shares the parent's slot, whatever the direction (SIR_SPEC.md
@@ -2398,6 +2482,16 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
         if ((internal != nullptr && isInterconnect(*internal)) ||
             (ext != nullptr && namesInterconnect(*outputPlace(ext)))) {
             mergedPorts_.insert(conn);  // resolveInterconnects
+            continue;
+        }
+        if (ps.direction == ast::ArgumentDirection::Ref) {
+            mergedPorts_.insert(conn);  // no value goes through it
+            if (ext == nullptr || internal == nullptr) continue;
+            try {
+                joinReference(ps, internal->as<ast::ValueSymbol>(), *ext);
+            } catch (const Unsupported&) {
+                continue;  // already reported
+            }
             continue;
         }
         // A port of a part of a net stays a port of its own (lowerPorts).
@@ -2841,6 +2935,10 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                     return declaredInitializer(value) != nullptr ||
                            hasMemberDefaults(value.getType()) || isFreeVariable(value);
                 };
+                // A ref port that stands for an element or a member has no storage.
+                if (refConnection(v) != nullptr && !slots_.contains(&v) &&
+                    !structSlots_.contains(&v))
+                    break;
                 try {
                     if (isFreeVariable(v)) declareFreeVariable(v.as<ast::VariableSymbol>());
                     if (recordContainer(v.getType()).has_value()) {

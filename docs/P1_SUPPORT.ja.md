@@ -93,7 +93,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | 分野 | 対応する形 | 主な制限 |
 | --- | --- | --- |
 | フロントエンド | 版を固定した slang（[台帳](notes/slang-patches.ja.md)）によるプリプロセス、構文解析、型検査、エラボレーション | slang が受け付けても、kirimasim で実行できるとは限らない |
-| 階層 | module、`input`・`output`・`inout`（選択したビットや、`.p({a, b[5:2]})` のように複数の信号をまとめたものを含む。[規則](notes/multi-signal-ports-proposal.ja.md)）、parameter、`localparam`、`defparam`、generate、インスタンス配列、階層名。`var` を付けずに宣言した real、string、queue、動的配列、unpacked 構造体の型の `input` ポートは、`input var` で宣言した変数として動かす（2026-11-12 に承認した決まり。23.2.2.3 ではこのポートはネットになり、6.7.1 がネットに認めるのは 4 状態の型だけだが、slang はこの宣言を受け付け、ポートの駆動元は接続の 1 つだけである） | moduleの`ref`ポートは未対応。静的な部分`inout`接続は、[文書化した物理identityの範囲](notes/partial-inout-port-execution.ja.md)に対応 |
+| 階層 | module、`input`・`output`・`inout`（選択したビットや、`.p({a, b[5:2]})` のように複数の信号をまとめたものを含む。[規則](notes/multi-signal-ports-proposal.ja.md)）、変数・要素・メンバにつないだ、すべての型の変数の `ref` ポート（[規則](spec/SIR_SPEC.ja.md#35-ポートの畳み込み)）、parameter、`localparam`、`defparam`、generate、インスタンス配列、階層名。`var` を付けずに宣言した real、string、queue、動的配列、unpacked 構造体の型の `input` ポートは、`input var` で宣言した変数として動かす（2026-11-12 に承認した決まり。23.2.2.3 ではこのポートはネットになり、6.7.1 がネットに認めるのは 4 状態の型だけだが、slang はこの宣言を受け付け、ポートの駆動元は接続の 1 つだけである） | 変数と境界の違う配列、添字が定数でない要素、モジュールの変数の一部を指す`ref`ポートは未対応。静的な部分`inout`接続は、[文書化した物理identityの範囲](notes/partial-inout-port-execution.ja.md)に対応 |
 | 共有する宣言 | package、import、`$unit`、interface、modport | virtual interfaceは P5 で動く（[終了記録](notes/p5-exit.ja.md)）。クラスオブジェクトと、パラメータ付きクラスを含む static プロパティの実行範囲は下記参照 |
 | 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | P6 でベクトル端子、条件付きエッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](notes/p6-sdf-execution.ja.md)に対応しました。ライブラリマップファイルと受動接続のパスは未対応です。 |
 | 整数値 | 任意の幅の 2 値・4 値、符号付き・符号なしの演算、X/Z の伝播と変換 | 実際にはメモリと実行量の制約を受ける |
@@ -316,7 +316,7 @@ dev/ASan/UBSanは5,139/5,141、releaseは5,140/5,142で、各失敗0・既知ス
 別名ビュー、要素ごとの強度解決、疎なドライバ領域、定数要素のforce/release・慣性遅延、
 未接続時の既定値・pullを含みます。整数・real・shortreal・stringの対応する値を扱い、
 programの起源も保ちます。[実装と358ソースの検証](notes/fixed-array-port-execution.ja.md)を参照してください。
-refポートは残作業です。
+refポートは後から対応しました（上の表の「階層」）。
 二状態net・chandleポートに対する厳格な診断は緩めません。
 
 ### programの終了
@@ -718,7 +718,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |
 
 この分類には[承認済みの範囲](spec/P1_SCOPE.ja.md)を適用します。
-`ref`ポートなどは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
+対話的デバッガと独自のPython APIも今後の予定です。
 
 この一覧の言語機能は VM で実行できます。`--tier=native` では対応する RTL を生成 C++ で
 実行し、同じシミュレーション内の残りのプロセスは VM が担当します。[cocotb の試験](../tools/run_cocotb_checks.py)では P5 で追加した VPI の範囲を検証します。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)

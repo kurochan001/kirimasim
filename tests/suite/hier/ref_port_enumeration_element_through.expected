@@ -1,0 +1,4 @@
+child reads RED
+parent wakes to BLUE
+child wakes to RED
+parent reads BLUE

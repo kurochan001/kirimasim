@@ -759,7 +759,9 @@ Operand Lowerer::eventOperand(const ast::Expression& e, slang::SourceLocation sl
     std::vector<std::int64_t> indices;
     std::vector<const ast::Expression*> selectors;
     const ast::Expression* base = &e;
-    while (base->kind == ast::ExpressionKind::ElementSelect) {
+    for (;;) {
+        if (const auto* part = refPart(*base)) base = part;
+        if (base->kind != ast::ExpressionKind::ElementSelect) break;
         const auto& es = base->as<ast::ElementSelectExpression>();
         const std::optional<std::int64_t> idx = constInt(es.selector());
         if (!idx) return loaded();
@@ -1319,6 +1321,8 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
                 if (c == nullptr) unsupported(sl, "modport port with no connection");
                 return coerce(lowerExpr(*c), typeOf(*e.type, sl), sl);
             }
+            if (const auto* part = refPart(e))
+                return coerce(lowerExpr(*part), typeOf(*e.type, sl), sl);
             if (recordOf(*e.type).has_value())
                 unsupported(sl, "unpacked structure used as a whole here");
             if (const std::optional<sir::FrameVarId> f = findFrameVar(sym)) {

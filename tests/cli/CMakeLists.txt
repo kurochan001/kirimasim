@@ -1045,6 +1045,10 @@ add_test(NAME cli/static_reach
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/static_reach PROPERTIES LABELS Cli)
 
+add_test(NAME cli/ref_ports
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_ref_port_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/ref_ports PROPERTIES LABELS Cli)
 add_test(NAME cli/unsupported_declarations
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_unsupported_declarations_tests.py
         $<TARGET_FILE:kirimasim>)

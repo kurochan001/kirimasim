@@ -94,6 +94,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 if (c == nullptr) unsupported(sl, "modport port with no connection");
                 return placeOf(*c, sl);
             }
+            if (const auto* part = refPart(lhs)) return placeOf(*part, sl);
             if (const std::optional<sir::FrameVarId> f = findFrameVar(sym)) {
                 const sir::FrameVar& fv = frameVar(*f);
                 if (!fv.dims.empty()) unsupported(sl, "assignment to a whole unpacked array");

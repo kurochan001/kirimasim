@@ -295,6 +295,7 @@ Lowerer::Storage::Slice Lowerer::sliceOf(const ast::RangeSelectExpression& rs, s
 
 std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                                                    slang::SourceLocation sl, bool slices) {
+    if (const auto* part = refPart(e)) return storageAt(*part, sl, slices);
     if (e.kind == ast::ExpressionKind::Call && !e.as<ast::CallExpression>().isSystemCall()) {
         // A function's aggregate value: the frame variables that receive it,
         // the call made now (SIR_SPEC.md 8).

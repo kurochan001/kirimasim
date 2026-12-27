@@ -1,0 +1,4 @@
+child reads 1,2,3
+parent wakes to 4,5,6
+child wakes to 1,2,3
+parent reads 4,5,6

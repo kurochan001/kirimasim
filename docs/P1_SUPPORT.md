@@ -103,7 +103,7 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | Area | Supported forms | Important limits |
 | --- | --- | --- |
 | Front end | Preprocessing, parsing, type checking and elaboration through pinned slang ([ledger](notes/slang-patches.md)) | slang accepting a construct does not make it executable in kirimasim |
-| Hierarchy | Modules; `input`, `output`, `inout`, also of selected bits and of several signals, `.p({a, b[5:2]})` ([rules](notes/multi-signal-ports-proposal.md)); parameters, `localparam`, `defparam`; generate blocks; instance arrays; hierarchical names. An `input` port of a real, string, queue, dynamic array or unpacked-structure type declared with no `var` keyword runs as the variable that `input var` declares (rule approved 2026-11-12: 23.2.2.3 makes such a port a net, which 6.7.1 allows only for 4-state types; slang takes the declaration, and the port has one source, its connection) | Module `ref` ports remain unsupported; static partial `inout` connections use the [documented physical-identity subset](notes/partial-inout-port-execution.md) |
+| Hierarchy | Modules; `input`, `output`, `inout`, also of selected bits and of several signals, `.p({a, b[5:2]})` ([rules](notes/multi-signal-ports-proposal.md)); `ref` ports of every variable type, connected to a variable, an element or a member ([rules](spec/SIR_SPEC.md#35-collapsing-ports)); parameters, `localparam`, `defparam`; generate blocks; instance arrays; hierarchical names. An `input` port of a real, string, queue, dynamic array or unpacked-structure type declared with no `var` keyword runs as the variable that `input var` declares (rule approved 2026-11-12: 23.2.2.3 makes such a port a net, which 6.7.1 allows only for 4-state types; slang takes the declaration, and the port has one source, its connection) | `ref` ports of an array with other bounds than its variable, of an element whose index is not constant, and of a part of a variable of the module remain unsupported; static partial `inout` connections use the [documented physical-identity subset](notes/partial-inout-port-execution.md) |
 | Shared declarations | Packages, imports, `$unit`, interfaces and modports | Virtual interfaces run since P5 ([exit record](notes/p5-exit.md)); source class objects and static properties, including those of parameterized classes, have the execution subsets below |
 | Configuration and module timing | Source-level configs, top selection and bindings; specparams; the [first scalar specify module-path subset](notes/specify-execution.md), including edge qualification, twelve-transition delays and force continuation; [simple conditional/fallback paths](notes/specify-state-execution.md) | Vector and conditional edge-sensitive paths, pulse control, timing checks and [SDF annotation](notes/p6-sdf-execution.md) run within the P6 subset. Library map files and passive paths remain unsupported. |
 | Integral values | Arbitrary-width 2-state and 4-state values, signed and unsigned arithmetic, X/Z propagation and conversions | Practical memory and execution limits still apply |
@@ -372,7 +372,7 @@ strength resolution, sparse private drivers, constant-element force/release
 and inertial delay, unconnected defaults and pulls share the existing kernel.
 Supported integral/real/shortreal/string values and program origin are retained.
 See [implementation and 358-source validation](notes/fixed-array-port-execution.md).
-`ref` ports remain work. Strict two-state-net/chandle-port diagnostics stay enabled.
+`ref` ports came later (see "Hierarchy" above). Strict two-state-net/chandle-port diagnostics stay enabled.
 
 ### Program completion
 
@@ -854,8 +854,7 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 | Extensions and external interfaces to inventory | Encrypted IP, legacy PLI, library maps and tool-specific extensions; compare original probes and define compatibility policy before claiming support |
 | Outside the current language targets | VHDL/mixed-language and analog/mixed-signal designs |
 
-The [approved scope](spec/P1_SCOPE.md) controls this classification. Features
-such as `ref` ports remain unsupported. Other planned tooling includes an interactive debugger and a standalone Python API.
+The [approved scope](spec/P1_SCOPE.md) controls this classification. Other planned tooling includes an interactive debugger and a standalone Python API.
 
 The VM executes the language subset in this inventory. With `--tier=native`,
 eligible RTL runs as generated C++ and the other processes use the VM in the

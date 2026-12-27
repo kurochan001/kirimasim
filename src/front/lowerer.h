@@ -121,6 +121,14 @@ bool hasWaitingDpiExport(ast::Compilation& compilation);
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
 /// other expression.
 const ast::Symbol* namedSymbol(const ast::Expression& e);
+/// What a ref port stands for: the variable, the element or the member that
+/// the instance connects, to which a reference to the port is one (23.3.3.2).
+/// nullptr for any other symbol.
+const ast::Expression* refConnection(const ast::Symbol& s);
+/// The element or the member that an expression names through a ref port, or
+/// nullptr. The name of a port of a whole variable has the variable's slots
+/// (Lowerer::joinReference), and needs no other expression.
+const ast::Expression* refPart(const ast::Expression& e);
 /// The vpiConstType (37.59) of a number or time literal, which its spelling
 /// tells (VPI_SPEC.md, "Constants"), and 0 for any other expression.
 std::int32_t literalKind(const ast::Expression& e);
@@ -3880,6 +3888,12 @@ private:
     /// Merges the child's nets with the parent's where a port connects
     /// whole nets of the same type (SIR_SPEC.md 3.5, 23.3.3.7).
     void mergePorts(const ast::InstanceSymbol& child);
+    /// A ref port names the variable that it is connected to (23.3.3.2): a
+    /// whole variable shares its slots with the port's name. The name of a
+    /// port that is connected to an element or a member is read, written and
+    /// waited on through that expression (refConnection).
+    void joinReference(const ast::PortSymbol& port, const ast::ValueSymbol& inner,
+                       const ast::Expression& outer);
     /// A cont process (SIR_SPEC.md 7.1): `body` lowers the right-hand side
     /// and the store; the process waits on what it reads.
     /// `strength` is the drive strength for 1 and for 0 (VALUE_SEMANTICS.md
