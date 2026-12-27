@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Covergroups may sample at block events, as `covergroup cg @@(begin run or end job);`, where a named block, a task, a function or a method begins or ends (19.3). `type_option.strobe = 1` samples once at the end of the time step, and `type_option.distribute_first = 1` shares values out to bins before the `with` clause (19.5.1.1, 19.7.1). A covergroup may have no points (19.11) ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
 - Elements of queues, dynamic arrays and associative arrays may be fixed-size arrays of several dimensions, as in `int q[$][2][3]` (7.4.5).
 - Array methods on containers of fixed-size arrays, as `q.find with (item[0] > 3)` and `q.sort with (item[1])`, and on one array that a container holds, as `q[0].sum()` and `q[0].sort()`; also the locators, `min`, `max`, `unique` and `map` whose results are such arrays, from fixed-size arrays too (7.12).
 - Associative arrays whose elements are fixed-size arrays, as `int a[string][3]`: entries and their elements in every use, defaults, `foreach (a[k, i])`, arguments, `%p` and VPI (7.8, 7.9). `foreach` over an associative array may leave out a loop variable (12.7.3), a fixed-size array in a queue, a dynamic array or an associative array may be the target of a stream, as `{>>{q[0]}} = bits` (11.4.14.3), and constants of queues and dynamic arrays may have such elements.

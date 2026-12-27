@@ -521,7 +521,7 @@ private:
         lower_.setBlock(leave);
         auto& b = lower_.body();
         const auto loop = b.loops.size() - 1;
-        lower_.unwindLexical(b.loops[loop].lexicalDepth, sl);
+        lower_.jumpOut(b.loops[loop].lexicalDepth, sl);
         lower_.terminate(Op::Br, {Operand::block(lower_.breakTarget(loop))}, sl);
         lower_.setBlock(stay);
     }
@@ -1386,7 +1386,7 @@ void Lowerer::lowerProductionReturn(const ast::Expression* e, SourceLocation sl)
         lowerAssignment(value);
     }
     if (!production.exit) production.exit = newBlock();
-    unwindLexical(production.lexicalDepth, sl);
+    jumpOut(production.lexicalDepth, sl);
     terminate(Op::Br, {Operand::block(*production.exit)}, sl);
 }
 

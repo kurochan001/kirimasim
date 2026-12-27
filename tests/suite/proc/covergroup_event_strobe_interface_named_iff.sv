@@ -1,0 +1,42 @@
+/*
+:name: covergroup_event_strobe_interface_named_iff
+:description: a strobed covergroup in a interface samples once in a time step
+:tags: proc coverage
+:type: simulation
+:lrm: 1800-2023 19.3 19.7.1
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:generator: gen_covergroup_event_matrix.py@1
+:top_module: top
+:expected_stdout: @covergroup_event_strobe_interface_named_iff.expected
+*/
+interface bus;
+  bit clk, gate;
+  event hit;
+  int seen;
+  function int note(int value);
+    $write(" %0d", value);
+    return value;
+  endfunction
+  covergroup watch @(hit iff (gate));
+    type_option.strobe = 1;
+    point: coverpoint note(seen) { bins values[] = {[0:9]}; }
+  endgroup
+  watch measure = new;
+  initial begin
+    gate = 1;
+    seen = 1; -> hit; seen = 2; #0 -> hit; seen = 3;
+    #1 $write("\n");
+    seen = 4; -> hit; gate = 0; seen = 5;
+    #1 $write("\n");
+    seen = 6; -> hit; gate = 1; seen = 7;
+    #1 $write("\n");
+    seen = 8; measure.sample(); seen = 9;
+    #1 $write("\n");
+  end
+endinterface
+module top;
+  bus b();
+endmodule

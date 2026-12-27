@@ -106,6 +106,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
     const bool typeQuery =
         task == SysTask::CoverageTypePercent || task == SysTask::CoverageTypeCount;
     const bool ofInstance = task != SysTask::CoverageNew && task != SysTask::CoverageSelf &&
+                            task != SysTask::CoverageStrobed &&
                             task != SysTask::CoverageTypeOption &&
                             task != SysTask::CoverageSetTypeOption && !typeQuery;
     if (ofInstance && arg(1) == 0) {
@@ -253,6 +254,23 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
             temp(in.result) = {f.coverageHandle, 0};
             return true;
         }
+    } else if (task == SysTask::CoverageStrobe) {
+        // One sample in a time slot, however often its event occurs there.
+        if (coverage.enabled(arg(1))) {
+            auto& waiting = coverageStrobes_[ops[2].id];
+            if (waiting.empty()) sched_.strobe(overrides_[ops[2].id]->kernelId);
+            if (!std::ranges::contains(waiting, arg(1))) waiting.push_back(arg(1));
+            return true;
+        }
+    } else if (task == SysTask::CoverageStrobed) {
+        auto& waiting = coverageStrobes_[f.process.index()];
+        std::uint64_t next = 0;
+        if (!waiting.empty()) {
+            next = waiting.front();
+            waiting.pop_front();
+        }
+        temp(in.result) = {next, 0};
+        return true;
     } else if (task == SysTask::CoverageSampler) {
         // A process of its own, not a child of this one (19.3; 9.6). It
         // runs here up to the wait of its sampling event, so that the event

@@ -1800,6 +1800,9 @@ private:
     std::optional<kernel::CoverageAccess> coverageAccess_;
     std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
     std::vector<kernel::Coverage::Handle> coverageWatches_;
+    /// The instances that sample at the end of this time slot, by the
+    /// Postponed process that takes the samples (type_option.strobe, 19.7.1).
+    std::map<std::uint32_t, std::deque<kernel::Coverage::Handle>> coverageStrobes_;
     /// The constructor arguments of each instance: values, and references to
     /// static variables for ref formals (19.3).
     struct CoverageArgument {
@@ -14102,6 +14105,8 @@ private:
             case SysTask::CoverageWatch:
             case SysTask::CoverageSampler:
             case SysTask::CoverageSelf:
+            case SysTask::CoverageStrobe:
+            case SysTask::CoverageStrobed:
             case SysTask::CoverageBind:
             case SysTask::CoverageArgument:
             case SysTask::CoverageOption:

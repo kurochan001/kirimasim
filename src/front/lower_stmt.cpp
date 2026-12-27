@@ -167,8 +167,10 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                                      ? b.blockSymbol
                                      : nullptr);
             b_.beginning = &s;
+            b_.beginningOf = named ? b.blockSymbol : nullptr;
             lowerStatement(b.body);
             beginDeclared();
+            if (named) triggerBlockEvent(b.blockSymbol, false, sl);
             assertionLabel_ = outerLabel;
             b_.reportIdentity = outerReportIdentity;
             popLexical(sl);
@@ -616,13 +618,13 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
         case ast::StatementKind::Break: {
             if (b_.loops.empty()) unsupported(sl, "break outside a loop");
             const auto loop = b_.loops.back().breakOwner.value_or(b_.loops.size() - 1);
-            unwindLexical(b_.loops[loop].lexicalDepth, sl);
+            jumpOut(b_.loops[loop].lexicalDepth, sl);
             terminate(Op::Br, {Operand::block(breakTarget(loop))}, sl);
             return;
         }
         case ast::StatementKind::Continue:
             if (b_.loops.empty()) unsupported(sl, "continue outside a loop");
-            unwindLexical(b_.loops.back().lexicalDepth, sl);
+            jumpOut(b_.loops.back().lexicalDepth, sl);
             terminate(Op::Br, {Operand::block(continueTarget(b_.loops.size() - 1))}, sl);
             return;
         default: unsupported(sl, kindWords("statement", ast::toString(s.kind)));
@@ -1053,6 +1055,7 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
     for (const ast::Statement* stmt : stmts)
         if (stmt->kind == ast::StatementKind::VariableDeclaration) lowerStatement(*stmt);
     b_.scope = outerScope;
+    triggerBlockEvent(b.blockSymbol, true, sl);
     placeStatement(&b, Mark::Begin);
     const bool hasChildren = std::any_of(stmts.begin(), stmts.end(), [](const auto* stmt) {
         return stmt->kind != ast::StatementKind::VariableDeclaration &&
@@ -1077,6 +1080,7 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
     }
     // A declaration-only parallel block has no children and cannot wait.
     const auto finish = [&] {
+        triggerBlockEvent(b.blockSymbol, false, sl);
         popLexical(sl);
         if (control) {
             emitVoid(Op::ScopeLeave, {Operand::scope(*control)}, sl);
@@ -1158,7 +1162,7 @@ void Lowerer::leaveScopes(std::size_t from, slang::SourceLocation sl) {
         const auto depth = from == 0                ? 1
                            : from < b_.named.size() ? b_.named[from].lexicalDepth
                                                     : b_.lexicalStack.size();
-        unwindLexical(depth, sl);
+        jumpOut(depth, sl);
         return;
     }
     for (std::size_t i = b_.named.size(); i-- > from;)
@@ -1228,6 +1232,10 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
             // join_any and join_none leave children running; a join leaves
             // what its branches started without waiting (9.6.1).
             if (b.blockKind != ast::StatementBlockKind::JoinAll || spawns != before) spawn();
+        },
+        [&](auto& v, const ast::CovergroupType& group) {
+            noteBlockEvents(group);
+            v.visitDefault(group);
         },
         [&](auto& v, const ast::DisableStatement& d) {
             if (d.target.kind == ast::ExpressionKind::ArbitrarySymbol) {

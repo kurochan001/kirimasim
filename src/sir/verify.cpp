@@ -5055,6 +5055,10 @@ private:
                             sampling->kind != ProcessKind::General ||
                             sampling->parent.kind == Owner::Kind::None)
                             bad("coverage self needs a sampling process");
+                    } else if (name == "$coverage.strobed") {
+                        if (ops.size() != 1 || !body.process ||
+                            body.process->kind != ProcessKind::Postponed)
+                            bad("coverage strobed needs a postponed process");
                     } else if (name == "$coverage.type_percent" || name == "$coverage.type_count") {
                         const bool count = name == "$coverage.type_count";
                         if (ops.size() != (count ? 4U : 3U) || !u32(1) || !u32(2) ||
@@ -5186,6 +5190,12 @@ private:
                                 [](const auto& v) { return v.home == FrameHome::Capture; });
                         if (!ok)
                             bad("coverage sampler needs a general child process without captures");
+                    } else if (name == "$coverage.strobe") {
+                        // The process that samples at the end of the slot.
+                        if (ops.size() != 3 || ops[2].kind != Operand::Kind::Process ||
+                            ops[2].id >= d_.processes.size() ||
+                            d_.processes[ops[2].id].kind != ProcessKind::Postponed)
+                            bad("coverage strobe needs a postponed process");
                     } else if (name == "$coverage.bind") {
                         // The actuals of the constructor's formals, in order: an
                         // integral value of at most 64 bits, a real one, or a

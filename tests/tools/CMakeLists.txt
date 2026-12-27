@@ -1618,6 +1618,10 @@ add_test(NAME tools/gen_covergroup_sampling_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_sampling_matrix.py --check)
 set_tests_properties(tools/gen_covergroup_sampling_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_covergroup_event_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_event_matrix.py --check)
+set_tests_properties(tools/gen_covergroup_event_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_covergroup_options_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_options_matrix.py --check)
 set_tests_properties(tools/gen_covergroup_options_matrix PROPERTIES LABELS Tools)

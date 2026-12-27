@@ -342,7 +342,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             }
             beginClassConstructor(*classType, at);
         }
-        b_.beginning = &sym;
+        b_.beginning = b_.beginningOf = &sym;
         lowerStatement(sym.getBody());
         beginDeclared();
         if (!b_.dead) lowerReturn(nullptr, at);
@@ -450,6 +450,7 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
     if (!b_.isSub) unsupported(sl, "return outside a subroutine");
     const auto finishReturn = [&] {
         leaveScopes(0, sl);
+        triggerBlockEvent(b_.subSymbol, false, sl);
         if (design_.subroutine(b_.sub).classRole == sir::ClassRole::Constructor)
             emitVoid(Op::ObjectStageEnd, {}, sl);
     };

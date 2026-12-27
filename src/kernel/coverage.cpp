@@ -381,7 +381,7 @@ bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t g
 std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, Site site,
                                                std::string name,
                                                std::optional<Declaration> declaration) {
-    if (items.empty() || types_.size() >= UINT32_MAX) return {};
+    if (types_.size() >= UINT32_MAX) return {};
     Definition descriptor;
     descriptor.offsets.push_back(0);
     for (std::size_t i = 0; i < items.size(); ++i) {

@@ -432,12 +432,14 @@ task $assert.queue AssertQueue 2 0
 task $assert.result AssertResult 4 0
 task $assert.site AssertSite 2 0
 task $checker.free CheckerFree 2 0
-task $coverage.new CoverageNew 11 0
+task $coverage.new CoverageNew 4 0
 task $coverage.owner CoverageOwner 2 0
 task $coverage.sample CoverageSample 4 0
 task $coverage.watch CoverageWatch 7 0
 task $coverage.sampler CoverageSampler 3 0
 task $coverage.self CoverageSelf 1 0
+task $coverage.strobe CoverageStrobe 3 0
+task $coverage.strobed CoverageStrobed 1 0
 task $coverage.bind CoverageBind 3 0
 task $coverage.argument CoverageArgument 3 0
 task $coverage.option CoverageOption 4 0
@@ -571,6 +573,8 @@ signature CoverageSample Void Special
 signature CoverageWatch Void Special
 signature CoverageSampler Void Special
 signature CoverageSelf U64 Fixed
+signature CoverageStrobe Void Special
+signature CoverageStrobed U64 Fixed
 signature CoverageBind Void Special
 signature CoverageArgument Number Fixed U64 U32
 signature CoverageOption StringOrBits Special

@@ -1806,6 +1806,8 @@ public:
         /// A covergroup with constructor arguments: each construction lays
         /// out its own bins, and the kernel matches every value bin (19.3).
         bool perInstance = false;
+        /// type_option.strobe and type_option.distribute_first (19.7.1).
+        bool strobe = false, distributeFirst = false;
     };
     /// The constant values of the actual arguments of one construction, by
     /// formal; a formal whose actual is not constant has none.
@@ -1943,6 +1945,31 @@ public:
                              const Val& handle, slang::SourceLocation sl);
     /// The process that samples an instance at each occurrence of the
     /// covergroup's event, when the kernel does not watch it (19.3).
+    /// What makes a covergroup sample: an event and its `iff`, if any.
+    struct SamplingTerm {
+        sir::Operand event;
+        const ast::Expression* iff = nullptr;
+        slang::SourceLocation at;
+    };
+    /// The begin (first) and the end of a block, a task, a function or a method
+    /// that a covergroup samples at (19.3; lower_block_event.cpp).
+    struct BlockEvent {
+        bool anywhere = false;  ///< In every activation: the event is `slot`.
+        bool ofObject = false;  ///< In the calls of one object: its hidden `field`.
+        sir::SlotId slot{sir::kNone};
+        sir::ClassFieldId field{sir::kNone, 0};
+    };
+    std::map<const ast::Symbol*, std::array<BlockEvent, 2>> blockEvents_;
+    void noteBlockEvents(const ast::CovergroupType& group);
+    void declareBlockEvents(const ast::ClassType& type, sir::ClassId id);
+    void initializeBlockEvents(const ast::ClassType& type, slang::SourceLocation sl);
+    sir::SlotId blockEventSlot(BlockEvent& noted);
+    void triggerBlockEvent(const ast::Symbol* symbol, bool begin, slang::SourceLocation sl);
+    std::vector<SamplingTerm> blockEventTerms(const ast::CovergroupType& group,
+                                              const ast::BlockEventListControl& list);
+    /// The Postponed process that takes the samples of a strobed covergroup.
+    sir::ProcessId coverageStrobe(const ast::CovergroupType& group, const CoverageLayout& layout,
+                                  slang::SourceLocation sl);
     sir::ProcessId coverageSampler(const ast::CovergroupType& group, const CoverageLayout& layout,
                                    const ast::TimingControl& event, slang::SourceLocation sl);
     std::optional<Val> lowerCoverageMethod(const ast::CallExpression& call);
@@ -3101,6 +3128,8 @@ public:
         /// block or routine whose declarations come next.
         std::vector<const void*> statements;
         const void* beginning = nullptr;
+        /// The block or subroutine that `beginning` is, for its block event.
+        const ast::Symbol* beginningOf = nullptr;
         std::vector<Loop> loops;
         /// The named blocks around the current point, innermost last, for
         /// disable (9.6.2): the block, its end once a disable jumps there,
@@ -3186,6 +3215,8 @@ public:
     void promoteLexical();
     void qualifyReferenceBindings();
     void unwindLexical(std::size_t depth, slang::SourceLocation sl);
+    /// The same for a jump that is no disable: the named blocks end (19.3).
+    void jumpOut(std::size_t depth, slang::SourceLocation sl);
     void finishLexical();
     void placeStatement(const void* statement, Mark mark = Mark::Start);
     /// The declarations of the block or routine that waits for it are done.

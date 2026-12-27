@@ -441,7 +441,8 @@ parseCoverageItems(std::span<const Operand> ops, const CoverageConstructorLayout
         if (!end) return {};
         at = *end;
     }
-    if (items.empty()) {
+    // Only a constructor that names its declaration may have none (19.11).
+    if (items.empty() && !layout.typed) {
         why = "coverage definition needs a group name and whole item records";
         return {};
     }

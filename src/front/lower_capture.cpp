@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <numeric>
+#include <ranges>
 #include <set>
 #include <utility>
 
@@ -112,6 +113,14 @@ void Lowerer::qualifyReferenceBindings() {
             qualify(*symbol, sir::FrameVarId{first.index() + k});
     }
 }
+void Lowerer::jumpOut(std::size_t depth, slang::SourceLocation sl) {
+    for (const auto& block : std::views::reverse(b_.named)) {
+        if (block.lexicalDepth < depth) break;
+        triggerBlockEvent(block.sym, false, sl);
+    }
+    unwindLexical(depth, sl);
+}
+
 void Lowerer::unwindLexical(std::size_t depth, slang::SourceLocation sl) {
     for (std::size_t i = b_.lexicalStack.size(); i-- > depth;) {
         const auto index = b_.lexicalStack[i];
@@ -130,8 +139,11 @@ void Lowerer::placeStatement(const void* statement, Mark mark) {
         {statement, mark, b_.block, block(b_.block).instrs.size(), b_.lexicalEdits.size()});
 }
 void Lowerer::beginDeclared() {
-    if (const auto* scope = std::exchange(b_.beginning, nullptr))
-        placeStatement(scope, Mark::Begin);
+    const auto* scope = std::exchange(b_.beginning, nullptr);
+    if (scope == nullptr) return;
+    if (const auto* symbol = std::exchange(b_.beginningOf, nullptr))
+        triggerBlockEvent(symbol, true, symbol->location);
+    placeStatement(scope, Mark::Begin);
 }
 /// Ends the body of an always procedure whose event control is its triggers:
 /// the process waits at it from the start and after each round.

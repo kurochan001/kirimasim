@@ -267,6 +267,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
         }
     }
     declareRandomization(canonical, id);
+    declareBlockEvents(canonical, id);
     // The process class may be met only after class discovery, which a
     // design without classes of its own skips: its wrapper is made now.
     if (const auto* element = mailboxElement(canonical)) {
@@ -802,6 +803,7 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
         emitVoid(Op::ObjectInit, std::move(operands), field.location);
     }
     initializeModes(owner, sl);
+    initializeBlockEvents(type, sl);
     emitVoid(Op::ObjectStageBody, {}, sl);
 }
 

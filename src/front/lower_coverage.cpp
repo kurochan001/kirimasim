@@ -699,10 +699,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     layout.mergeInstances = fixed(rhs, 1) != 0;
                 } else if (name == "real_interval") {
                     interval = coverageInterval(group, rhs);
-                } else if ((name == "strobe" || name == "distribute_first") && fixed(rhs, 1)) {
-                    unsupported(rhs.sourceRange.start(), "type_option." + std::string(name));
-                } else if (name != "goal" && name != "comment" && name != "strobe" &&
-                           name != "distribute_first") {
+                } else if (name == "strobe") {
+                    layout.strobe = fixed(rhs, 1) != 0;
+                } else if (name == "distribute_first") {
+                    layout.distributeFirst = fixed(rhs, 1) != 0;
+                } else if (name != "goal" && name != "comment") {
                     unsupported(rhs.sourceRange.start(), "this coverage type option");
                 }
                 continue;
@@ -1123,6 +1124,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 // of a real point.
                 std::vector<CoverageRange> items;
                 std::vector<SVInt> members;
+                // With distribute_first, the values are shared out before the
+                // with clause: whether it keeps each of them (19.5.1.1).
+                std::vector<bool> kept;
                 if (const auto* with = bin.getWithExpr()) {
                     // The values that satisfy the expression, in order, as if
                     // evaluated at construction (19.5.1.1).
@@ -1160,17 +1164,24 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         if (!keep)
                             unsupported(with->sourceRange.start(),
                                         "a with clause that is not a constant function of item");
-                        if (keep.isTrue()) members.push_back(value);
+                        if (layout.distributeFirst && array && size) {
+                            members.push_back(value);
+                            kept.push_back(keep.isTrue());
+                        } else if (keep.isTrue()) {
+                            members.push_back(value);
+                        }
                     }
                     ranges.clear();
-                    for (const auto& value : members)
-                        ranges.push_back({value, value, false, value.hasUnknown()});
+                    for (std::size_t i = 0; i < members.size(); ++i)
+                        if (kept.empty() || kept[i])
+                            ranges.push_back(
+                                {members[i], members[i], false, members[i].hasUnknown()});
                 } else if (array && !item.real) {
                     membersOf(bin, ranges, members);
                 }
                 if (bin.getWithExpr()) {
-                    for (const auto& value : members)
-                        if (!value.hasUnknown()) declared.push_back({value, value});
+                    for (const auto& range : ranges)
+                        if (!range.low.hasUnknown()) declared.push_back({range.low, range.low});
                 } else {
                     for (const auto& range : ranges)
                         if (!range.exact) declared.push_back(range);
@@ -1233,7 +1244,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     values.name = coverageIndexName(bin.name, i);
                     const auto end = i + 1 == count ? items.size() : (i + 1) * per;
                     for (auto j = i * per; j < end; ++j)
-                        values.ranges.push_back(std::move(items[j]));
+                        if (kept.empty() || kept[j]) values.ranges.push_back(std::move(items[j]));
+                    // A bin that the with clause leaves nothing is no bin.
+                    if (values.ranges.empty()) item.bins.pop_back();
                 }
             }
             if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
@@ -1310,7 +1323,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
     std::ranges::stable_sort(layout.options, {}, [](const CoverageOptionInit& option) {
         return option.item == UINT32_MAX ? 0 : option.item + 1;
     });
-    if (layout.items.empty()) unsupported(group.location, "empty covergroup");
     return coverageLayouts_.emplace(key, std::move(layout)).first->second;
 }
 
@@ -1534,12 +1546,12 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
         return handle;
     };
     const auto* timing = group.getCoverageEvent();
-    if (!timing) return finish();
+    if (!timing || layout.items.empty()) return finish();
     // The kernel watches one unguarded edge of a one-bit signal when every
     // input is a static signal, a property of the receiver or a constant;
     // any other event runs a process of its own (19.3). Both sample when
     // the event occurs.
-    bool watchable = !layout.perInstance;
+    bool watchable = !layout.perInstance && !layout.strobe;
     const auto binding = [&](const ast::Expression& ex, bool bit,
                              bool allowConstant) -> sir::Operand {
         const auto pos = ex.sourceRange.start();
@@ -2017,6 +2029,7 @@ void Lowerer::lowerCoverageOptionInits(const ast::CovergroupType& group,
 void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
                                   const CoverageLayout& constructed, const Val& handle,
                                   slang::SourceLocation sl) {
+    if (constructed.items.empty()) return;  // nothing to count
     // The kernel matches the bins of an instance with arguments (19.3).
     const auto& layout = constructed.perInstance ? coverageShape(group) : constructed;
     struct Restore {
@@ -2169,13 +2182,46 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
     setBlock(done);
 }
 
+sir::ProcessId Lowerer::coverageStrobe(const ast::CovergroupType& group,
+                                       const CoverageLayout& layout, slang::SourceLocation sl) {
+    sir::Process taker;
+    taker.name = proc().name + ".strobe";
+    taker.kind = sir::ProcessKind::Postponed;
+    taker.instance = proc().instance;
+    taker.loc = loc(group.location);
+    taker.blocks.resize(1);
+    const auto id = static_cast<sir::ProcessId>(design().processes.size());
+    design().processes.push_back(std::move(taker));
+    Body next;
+    next.proc = id;
+    next.scale = b_.scale;
+    next.scope = b_.scope;
+    Body saved = std::exchange(b_, std::move(next));
+    initLexical(false);
+    // One sample for each instance that an event has asked for in the slot.
+    const auto loop = newBlock(), one = newBlock(), done = newBlock();
+    jump(loop, sl);
+    setBlock(loop);
+    const auto handle =
+        emit(sir::Op::Syscall, sir::u2(64), {sir::Operand::str("$coverage.strobed")}, sl);
+    const auto some = emit(sir::Op::Ne, sir::u2(1), {handle.op, constant(sir::u2(64), 0).op}, sl);
+    terminate(sir::Op::BrIf, {some.op, sir::Operand::block(one), sir::Operand::block(done)}, sl);
+    setBlock(one);
+    lowerCoverageSample(group, layout, handle, sl);
+    jump(loop, sl);
+    setBlock(done);
+    terminate(sir::Op::Ret, {}, sl);
+    finishLexical();
+    b_ = std::move(saved);
+    return id;
+}
+
 sir::ProcessId Lowerer::coverageSampler(const ast::CovergroupType& group,
                                         const CoverageLayout& layout,
                                         const ast::TimingControl& event, slang::SourceLocation sl) {
-    if (event.kind == ast::TimingControlKind::BlockEventList)
-        unsupported(sl, "a block event of a covergroup (@@)");
-    const auto items = eventTerms(event);
-    if (items.empty()) unsupported(sl, "this covergroup sampling event");
+    const auto* blocks = event.as_if<ast::BlockEventListControl>();
+    const auto items = blocks ? std::vector<const ast::SignalEventControl*>{} : eventTerms(event);
+    if (items.empty() && !blocks) unsupported(sl, "this covergroup sampling event");
     // A process of its own, not a child of the constructing one: wait fork
     // and disable fork do not reach it (9.6), and it lives with the instance.
     const std::string owner = b_.isSub ? design().subroutine(b_.sub).name : proc().name;
@@ -2211,7 +2257,8 @@ sir::ProcessId Lowerer::coverageSampler(const ast::CovergroupType& group,
     // evaluates the instant the item occurs, as if the process that made
     // it called sample() (19.3), and which is never true: the process
     // waits from the construction on and never resumes.
-    std::vector<sir::Operand> ops;
+    std::vector<SamplingTerm> terms;
+    if (blocks) terms = blockEventTerms(group, *blocks);
     for (const auto* item : items) {
         const auto& se = *item;
         const auto at = se.expr.sourceRange.start();
@@ -2231,8 +2278,26 @@ sir::ProcessId Lowerer::coverageSampler(const ast::CovergroupType& group,
             case ast::EdgeKind::BothEdges: o.edge = sir::Edge::Both; break;
             case ast::EdgeKind::None: o.edge = sir::Edge::Any; break;
         }
+        terms.push_back({o, se.iffCondition, at});
+    }
+    // The strobe option moves the samples of a clocking event, and no others,
+    // to the end of the time slot (19.3, 19.7.1).
+    const auto strobed =
+        layout.strobe && !blocks ? std::optional{coverageStrobe(group, layout, sl)} : std::nullopt;
+    const auto sample = [&](slang::SourceLocation at) {
+        const auto self =
+            emit(sir::Op::Syscall, sir::u2(64), {sir::Operand::str("$coverage.self")}, at);
+        if (strobed)
+            emitVoid(
+                sir::Op::Syscall,
+                {sir::Operand::str("$coverage.strobe"), self.op, sir::Operand::process(*strobed)},
+                at);
+        else
+            lowerCoverageSample(group, layout, self, at);
+    };
+    std::vector<sir::Operand> ops;
+    for (const auto& [o, iff, at] : terms) {
         ops.push_back(o);
-        const auto* iff = se.iffCondition;
         ops.push_back(sir::Operand::subroutine(
             waiterWith(sir::SubroutineKind::Guard, sir::u4(1), "covergroup", at, false, [&] {
                 if (iff) {
@@ -2241,15 +2306,11 @@ sir::ProcessId Lowerer::coverageSampler(const ast::CovergroupType& group,
                     terminate(sir::Op::BrIf,
                               {on.op, sir::Operand::block(take), sir::Operand::block(done)}, at);
                     setBlock(take);
-                    const auto self = emit(sir::Op::Syscall, sir::u2(64),
-                                           {sir::Operand::str("$coverage.self")}, at);
-                    lowerCoverageSample(group, layout, self, at);
+                    sample(at);
                     jump(done, at);
                     setBlock(done);
                 } else {
-                    const auto self = emit(sir::Op::Syscall, sir::u2(64),
-                                           {sir::Operand::str("$coverage.self")}, at);
-                    lowerCoverageSample(group, layout, self, at);
+                    sample(at);
                 }
                 return constant(sir::u4(1), 0);
             })));
