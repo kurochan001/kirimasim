@@ -25,6 +25,11 @@ add_executable(kirimasim_pattern_front_tests pattern_front_test.cpp)
 target_link_libraries(kirimasim_pattern_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_pattern_front_tests)
 
+add_executable(kirimasim_coverage_bins_tests coverage_bins_test.cpp)
+target_include_directories(kirimasim_coverage_bins_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/front)
+target_link_libraries(kirimasim_coverage_bins_tests PRIVATE kirimasim_front slang::slang GTest::gtest_main)
+kirimasim_discover_tests(kirimasim_coverage_bins_tests)
+
 add_executable(kirimasim_partial_inout_port_tests partial_inout_port_test.cpp)
 target_link_libraries(kirimasim_partial_inout_port_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_partial_inout_port_tests)

@@ -146,11 +146,11 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                              slang::SourceLocation at) {
         if (axes[k].point->width > 64)
             unsupported(at, "a cross bin over the values of a coverpoint wider than 64 bits");
-        return coverageMembers(axes[k].values[b], limit);
+        return sir::distinctBinValues<SVInt>(axes[k].values[b], limit);
     };
     const auto holds = [&](std::size_t k, std::size_t b, const SVInt& v) {
         const CoverageRange single{v, v, false, v.hasUnknown()};
-        return coverageRangesIntersect(std::span(&single, 1), axes[k].values[b]);
+        return sir::binRangesMeet<SVInt>(std::span(&single, 1), axes[k].values[b]);
     };
     const auto axisOf = [&](const ast::Symbol& point, slang::SourceLocation at) {
         for (std::size_t k = 0; k < axes.size(); ++k)
@@ -182,9 +182,9 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                     coverageEntry(group, *entry, point, list);
                 std::vector<std::uint8_t> chosen(axes[k].values.size());
                 for (std::size_t b = 0; b < chosen.size(); ++b)
-                    chosen[b] =
-                        (!binSymbol || axes[k].symbols[b] == binSymbol) &&
-                        (c.intersects.empty() || coverageRangesIntersect(axes[k].values[b], list));
+                    chosen[b] = (!binSymbol || axes[k].symbols[b] == binSymbol) &&
+                                (c.intersects.empty() ||
+                                 sir::binRangesMeet<SVInt>(axes[k].values[b], list));
                 Tuples out(count);
                 for (std::size_t t = 0; t < count; ++t)
                     out[t] = chosen[component(t, k)];

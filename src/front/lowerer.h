@@ -1844,6 +1844,8 @@ public:
     const CoverageLayout& coverageShape(const ast::CovergroupType& group);
     /// The guards of the bins of a coverpoint or cross, in declaration order.
     static std::vector<const ast::Expression*> coverageGuards(const ast::Symbol& item);
+    /// The type of the values of a point, for the rules of its bins.
+    static CoverageBinType coverageBinType(const ast::Type& type);
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                std::uint32_t maximum);
     /// A constant value of a covergroup declaration, with the arguments of

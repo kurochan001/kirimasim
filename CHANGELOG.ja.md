@@ -11,8 +11,8 @@
 
 ### 追加
 
-- ランダム変数と制約の中の値が、64 ビットを超えてもよくなった。`rand bit [511:0] data;` のビットの制約、比較、和、シフト、`inside`、`unique` が使え、構造体や配列の中でも、`std::randomize` でも動く（#349、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。このような値の積、`dist`、関数は、これまでどおり未対応として報告する。
-- 64 ビットを超える coverpoint が、`default` ビンと遷移のビンを持てるようになった（#349、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
+- ランダム変数と制約の中の値が、64 ビットを超えてもよくなりました。`rand bit [511:0] data;` のビットの制約、比較、和、シフト、`inside`、`unique` が使え、構造体や配列の中でも、`std::randomize` でも動きます（#349、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。このような値の積、`dist`、関数は、これまでどおり未対応として報告します。
+- 64 ビットを超える coverpoint が、`default` ビンと遷移のビンを持てるようになりました（#349、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 
 ### 変更
 
@@ -23,6 +23,10 @@
 - オブジェクトのプロパティの読み書きを速くしました。クラスで組んだテストベンチで、UVM を使うものも含めて、命令数が約 20% 減ります（[SPEEDUPS](docs/SPEEDUPS.ja.md#オブジェクトのプロパティ)）。
 - メソッドの呼び出しと、ハンドルを扱う処理を速くしました。同じテストベンチで、命令数が約 30% 減ります（[SPEEDUPS](docs/SPEEDUPS.ja.md#メソッドの呼び出し)）。
 - 大きなキューの途中に要素を入れるときや、大きな連想配列でほかの添字の間に入る添字を足すときに、片側の全要素をずらさないようにしました。連想配列をばらばらの添字 100 万個で埋める時間は、23.9 秒から 4.0 秒になりました（#437、[SPEEDUPS](docs/SPEEDUPS.ja.md#大きなコンテナの途中への挿入)）。
+
+### 修正
+
+- 大きさ 0 の `default` ビンの配列（`bins d[0] = default;`）は、値のビンの配列と同じくエラーになります。以前はコンパイルが終わりませんでした（#438）。
 
 ## [0.7.5] - 2026-12-28
 
