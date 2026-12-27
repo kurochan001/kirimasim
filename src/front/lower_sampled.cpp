@@ -606,15 +606,18 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         // Preponed samples. The body runs on those values when
                         // the attempt evaluates this predicate (16.5.1, 16.6).
                         const auto& fn = definitionOf(*std::get<0>(called.subroutine));
-                        if (called.thisClass() || fn.flags.has(ast::MethodFlags::DPIImport) ||
-                            fn.defaultLifetime != ast::VariableLifetime::Automatic)
-                            unsupported(at, "a sampled call other than an automatic function");
+                        if (called.thisClass() || fn.flags.has(ast::MethodFlags::DPIImport))
+                            unsupported(at, "a sampled call of a method or an imported function");
                         for (const auto* arg : fn.getArguments())
                             if (arg->direction != ast::ArgumentDirection::In ||
                                 !arg->getType().isIntegral())
                                 unsupported(
                                     at, "a sampled function argument other than an integral input");
-                        if (!sir::propertyFunction(design_, subroutineOf(fn, at)))
+                        const auto id = predicateFunction(subroutineOf(fn, at));
+                        if (!id)
+                            unsupported(at,
+                                        "a sampled function that may keep a value between calls");
+                        if (!sir::propertyFunction(design_, *id))
                             unsupported(at, "a sampled function outside the pure integral subset");
                         break;
                     }

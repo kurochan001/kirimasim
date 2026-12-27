@@ -86,6 +86,23 @@ TEST(PropertyFunction, ChecksTheWholeCallGraphWithoutExpandingRecursion) {
     EXPECT_FALSE(s::propertyFunction(d, root));
 }
 
+TEST(PropertyFunction, WritesPartsOfItsFrameOnly) {
+    namespace s = kirimasim::sir;
+    s::Design d;
+    auto& fn = d.subroutines.emplace_back();
+    fn.automatic = true;
+    fn.returnType = s::u2(1);
+    auto& op = fn.blocks.emplace_back().instrs.emplace_back();
+    const s::SubroutineId root{0};
+    for (const auto writing : {s::Op::StoreBits, s::Op::StoreElem}) {
+        op.op = writing;
+        op.operands = {s::Operand::frame(s::FrameVarId{0})};
+        EXPECT_TRUE(s::propertyFunction(d, root));
+        op.operands = {s::Operand::slot(s::SlotId{0})};
+        EXPECT_FALSE(s::propertyFunction(d, root));
+    }
+}
+
 TEST(PropertyFunction, ReadsIntegralVariablesAndContainers) {
     namespace s = kirimasim::sir;
     s::Design d;
@@ -118,6 +135,30 @@ TEST(PropertyFunction, ReadsIntegralVariablesAndContainers) {
     op.op = s::Op::ContainerClear;
     op.type = queue;
     EXPECT_FALSE(s::propertyFunction(d, root));
+}
+
+TEST(PropertyFunction, PredicatesAskOnlyContainersThatTheyLoad) {
+    namespace s = kirimasim::sir;
+    s::Subroutine guard;
+    auto& block = guard.blocks.emplace_back();
+    s::Type queue;
+    queue.kind = s::TypeKind::Queue;
+    for (std::uint32_t k = 0; k < 2; ++k) {
+        auto& in = block.instrs.emplace_back();
+        in.op = k == 0 ? s::Op::Load : s::Op::ContainerSize;
+        in.type = k == 0 ? queue : s::u2(64);
+        in.result = s::TempId{k};
+        in.operands = {k == 0 ? s::Operand::slot(s::SlotId{0}) : s::Operand::temp(s::TempId{0})};
+    }
+    EXPECT_TRUE(s::propertyContainerReads(guard));
+    block.instrs[1].operands = {s::Operand::temp(s::TempId{1})};
+    EXPECT_FALSE(s::propertyContainerReads(guard));
+    block.instrs[1].operands = {s::Operand::constant(s::ConstId{0})};
+    EXPECT_FALSE(s::propertyContainerReads(guard));
+    block.instrs.resize(1);
+    EXPECT_TRUE(s::propertyContainerReads(guard));
+    block.instrs.clear();
+    EXPECT_FALSE(s::propertyContainerReads(guard));
 }
 
 TEST(PropertyProgram, TimingWordsOfTheFirstForm) {

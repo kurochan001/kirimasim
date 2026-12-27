@@ -3998,6 +3998,11 @@ private:
     /// (16.5.1).
     bool currentCast(const ast::Expression& e);
     Val currentValue(const ast::Expression& cast);
+    /// What a predicate calls for a function: the function itself, a copy with
+    /// automatic variables of a static one, or nothing for one that may keep a
+    /// value between calls (16.6; lower_predicate_function.cpp).
+    std::optional<sir::SubroutineId> predicateFunction(sir::SubroutineId id);
+    std::map<sir::SubroutineId, std::optional<sir::SubroutineId>> predicateFunctions_;
     void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
                          SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;

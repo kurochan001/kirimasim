@@ -1273,6 +1273,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         if (next != contract.parameters.size()) unsupported(sl, "call with this argument list");
     } else {
         id = subroutineOf(sym, sl);
+        if (sampleReads_ != nullptr) id = predicateFunction(id).value_or(id);
         callees_.add(b_, id, callee != nullptr);
         // Instance methods and constructors contribute their actuals, not
         // their bodies, to implicit sensitivity. Static methods remain ordinary calls.

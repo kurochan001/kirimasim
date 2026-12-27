@@ -255,6 +255,32 @@ ITEMS = [
     ("sampled_assoc_initializer",
      "bit ck;\n  int m[int] = '{1: 2};\n  check: assert property (@(posedge ck) «»m[1] == 2);",
      "a sampled associative array with an initializer"),
+    ("sampled_past_triggered",
+     "bit ck, a;\n  sequence q; @(posedge ck) a; endsequence\n"
+     "  check: assert property (@(posedge ck) $past(«»q.triggered) || 1);",
+     "sampled operand of this form"),
+    ("sampled_gate_index",
+     "bit ck, a;\n  bit [3:0] m;\n  bit [1:0] k;\n"
+     "  always @(posedge ck) $display(\"%0d\", $past(a, 1, «»m[k]));",
+     "runtime selection in a sampled operand"),
+    ("sampled_call_state",
+     "bit ck, a;\n  function int f(bit x); if (x) f = 1; endfunction\n"
+     "  check: assert property (@(posedge ck) «»f(a) < 2);",
+     "a sampled function that may keep a value between calls"),
+    ("sampled_call_recursive",
+     "bit ck;\n  bit [3:0] a;\n"
+     "  function int f(bit [3:0] x); if (x == 0) f = 0; else f = f(x - 1) + x; endfunction\n"
+     "  check: assert property (@(posedge ck) «»f(a) < 999);",
+     "a sampled function that may keep a value between calls"),
+    ("sampled_call_other_local",
+     "bit ck, a;\n  function int f(bit x); int t; t = x; f = h(0); endfunction\n"
+     "  function int h(int y); h = f.t + y; endfunction\n"
+     "  check: assert property (@(posedge ck) «»f(a) < 2);",
+     "a sampled function that may keep a value between calls"),
+    ("sampled_call_imported",
+     "bit ck, a;\n  import \"DPI-C\" pure function int f(input int x);\n"
+     "  check: assert property (@(posedge ck) «»f(a) == 0);",
+     "a sampled call of a method or an imported function"),
     # Clocks of concurrent properties (ASSERTION_COVERAGE_SPEC.md, "Clocks of
     # concurrent properties").
     ("property_clock_assigned_event",

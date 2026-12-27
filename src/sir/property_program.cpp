@@ -39,6 +39,14 @@ bool propertyContainerReads(const Subroutine& guard) {
     return true;
 }
 
+// Part of a frame variable is written, and no slot; or the writes of one
+// assignment begin or end, which matters only to who watches a slot.
+bool writesFrame(const Instr& ins) {
+    if (ins.op == Op::WritesBegin || ins.op == Op::WritesEnd) return true;
+    return (ins.op == Op::StoreBits || ins.op == Op::StoreElem) && !ins.operands.empty() &&
+           ins.operands.front().kind == Operand::Kind::Frame;
+}
+
 bool propertyFunction(const Design& design, SubroutineId root) {
     // Inspect the transitive body, without expanding recursive calls.
     std::vector<SubroutineId> pending{root};
@@ -64,7 +72,7 @@ bool propertyFunction(const Design& design, SubroutineId root) {
                         ins.operands.front().kind != Operand::Kind::Subroutine)
                         return false;
                     pending.push_back(ins.operands.front().asSubroutine());
-                } else if (ins.op == Op::Load && isContainer(ins.type)) {
+                } else if ((ins.op == Op::Load && isContainer(ins.type)) || writesFrame(ins)) {
                     continue;
                 } else if ((ins.op == Op::Load || ins.op == Op::LoadElem ||
                             propertyContainerOp(ins)) &&
