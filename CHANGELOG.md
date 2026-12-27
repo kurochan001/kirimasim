@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `null` for the handles of covergroups: it can be assigned, passed, returned, chosen and compared with, as `if (cg == null)` (19.3).
 - Covergroups that extend one of a base class (`covergroup extends g;`, 19.4.1), with overridden coverpoints, crosses and options, and with everything that reaches the instance through a handle or a method of a base class ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md#covergroups-that-extend-others-approved-2026-12-27)).
 - Objects in streams and bit-stream casts: `{>>{h}}` packs the members of the object that `h` refers to and skips null handles, and `{>>{h}} = bits` unpacks into them (11.4.14.1, 11.4.14.3). Handles may stand in structures, arrays, `with` ranges and other objects (#429). A target may also be a structure or a fixed-size array with queues, dynamic arrays and strings inside.
 - `#1step` may be the delay of a statement, an intra-assignment delay, and the delay of a net, a continuous assignment, a gate, a switch or a user-defined primitive. It is one unit of the finest precision of the design (3.14.3). Only clocking skews took it.
@@ -28,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The use of a null covergroup handle, a negative `weight` and an `at_least` below 1 written by a statement are errors of the design with the statement's position and exit code 2. They were internal errors with exit code 3 (#430).
 - A match item of a sequence may assign a member of a packed local variable, as `(b, n.lo = v)` (A.8.5, #427).
 - A static property of a class is no part of its objects: `$bits` of a handle does not count it (8.9, 11.4.14.1, #428).
 - A design with a three-state gate (`bufif0`, `bufif1`, `notif0`, `notif1`) and a variable of a class type no longer crashes the simulator (28.6, #426).

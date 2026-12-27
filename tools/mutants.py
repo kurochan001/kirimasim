@@ -5924,6 +5924,23 @@ MUTANTS = [
      "    if (!hasStaticBits(*e.type) || !hasStaticBits(*operand.type) ||\n"
      "        operand.kind == ast::ExpressionKind::Streaming)\n",
      "    if (!hasStaticBits(*e.type))\n"),
+    # Handles of covergroups (tests/cli/run_covergroup_error_tests.py).
+    ("covergroup handle: a null one is not told apart",
+     "src/vm/coverage_interpreter.inc",
+     "if (ofInstance && arg(1) == 0) {",
+     "if (ofInstance && arg(1) == UINT64_MAX) {"),
+    ("covergroup handle: the declaration of a type query is a handle",
+     "src/vm/coverage_interpreter.inc",
+     "task != SysTask::CoverageSetTypeOption && !typeQuery;",
+     "task != SysTask::CoverageSetTypeOption;"),
+    ("covergroup handle: null does not take its type in a comparison",
+     "src/front/lower_expr.cpp",
+     "if (l.type == sir::u2(64)) r = coerce(r, l.type, sl);",
+     ""),
+    ("covergroup handle: null is an instance",
+     "src/front/lower_expr.cpp",
+     "        v.op.kind == Operand::Kind::Const)\n        return constant(want, 0);\n    if (sir::isContainer",
+     "        v.op.kind == Operand::Kind::Const)\n        return constant(want, 1);\n    if (sir::isContainer"),
     # Covergroups that extend others (tools/gen_covergroup_inheritance_matrix.py,
     # tests/cli/run_covergroup_inheritance_tests.py).
     ("covergroup inheritance: an item of the base is not replaced",

@@ -585,6 +585,11 @@ Val Lowerer::coerce(Val v, Type want, slang::SourceLocation sl) {
     if (want.kind == sir::TypeKind::Event && v.type.kind == sir::TypeKind::Chandle &&
         v.op.kind == Operand::Kind::Const)
         return constant(want, 0);  // null (15.5.5.2)
+    // A handle of a covergroup is a number, 0 for null (19.3); slang lets
+    // null, and no other handle, have the type of one.
+    if (want == sir::u2(64) && v.type.kind == sir::TypeKind::Chandle &&
+        v.op.kind == Operand::Kind::Const)
+        return constant(want, 0);
     if (sir::isContainer(v.type) && sir::isContainer(want)) return copyContainer(v, want, sl);
     if (isString(want) && sir::isIntegral(v.type)) {
         // Integer to string: its bytes, zero bytes dropped (6.16).
@@ -2135,6 +2140,9 @@ Val Lowerer::compareValues(Op op, Val l, Val r, slang::SourceLocation sl) {
     if (l.type.kind == sir::TypeKind::Chandle || r.type.kind == sir::TypeKind::Chandle) {
         // Two chandles, or one and null, are equal when they are the same
         // handle; === and !== mean == and != (VALUE_SEMANTICS.md 7.8).
+        // null takes the type of a covergroup's handle (19.3).
+        if (l.type == sir::u2(64)) r = coerce(r, l.type, sl);
+        if (r.type == sir::u2(64)) l = coerce(l, r.type, sl);
         if (l.type != r.type) unsupported(sl, "comparison of a chandle with this type");
         if (op != Op::Eq && op != Op::Ne && op != Op::Ceq && op != Op::Cne)
             unsupported(sl, "this operator on a chandle");

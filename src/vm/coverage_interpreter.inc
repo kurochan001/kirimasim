@@ -100,6 +100,18 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         coverage.setDatabase(std::string(strings_.get(arg(1))));
         return true;
     }
+    // The others, but for the constructor, take an instance or, for the
+    // queries and options of a type, the ordinal of the declaration. No
+    // instance has the handle 0, which is null (8.4, 19.3).
+    const bool typeQuery =
+        task == SysTask::CoverageTypePercent || task == SysTask::CoverageTypeCount;
+    const bool ofInstance = task != SysTask::CoverageNew && task != SysTask::CoverageSelf &&
+                            task != SysTask::CoverageTypeOption &&
+                            task != SysTask::CoverageSetTypeOption && !typeQuery;
+    if (ofInstance && arg(1) == 0) {
+        designErrorIn(process, in, "null covergroup handle access");
+        return false;
+    }
     if (task == SysTask::CoverageNew) {
         const sir::CoverageConstructorLayout layout(ops);
         const bool owned = layout.name == 2;
@@ -309,7 +321,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                                    static_cast<std::int32_t>(static_cast<std::uint32_t>(arg(4)))))
             return true;
         if (which) {
-            fail(process, "a negative coverage type_option.weight");
+            designErrorIn(process, in, "a negative coverage type_option.weight");
             return false;
         }
     } else if (task == SysTask::CoverageOwner) {
@@ -447,9 +459,10 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                 if (coverage.setOption(handle, item, *which, n)) return true;
                 if (coverage.enabled(handle) && (*which == kernel::CoverageOption::Weight ||
                                                  *which == kernel::CoverageOption::AtLeast)) {
-                    fail(process, *which == kernel::CoverageOption::Weight
-                                      ? "a negative coverage weight"
-                                      : "unsupported: a coverage at_least below 1");
+                    designErrorIn(process, in,
+                                  *which == kernel::CoverageOption::Weight
+                                      ? "a negative coverage option.weight"
+                                      : "unsupported: a coverage option.at_least below 1");
                     return false;
                 }
             }
@@ -507,8 +520,6 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
             }
             if (outcome.valid) return true;
         }
-        const bool typeQuery =
-            task == SysTask::CoverageTypePercent || task == SysTask::CoverageTypeCount;
         const bool percent =
             task == SysTask::CoveragePercent || task == SysTask::CoverageTypePercent;
         if (typeQuery || percent || task == SysTask::CoverageCount) {
