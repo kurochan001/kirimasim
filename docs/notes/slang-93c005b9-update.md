@@ -99,3 +99,7 @@ The upstream base stays at `93c005b9`. [Patches 72 to 79](slang-patches.md) move
 ## Tag kirimasim-93c005b9-13 (2026-12-27)
 
 The upstream base stays at `93c005b9`. [Patches 80 to 83](slang-patches.md) move the pin to [`cf72559c`](https://github.com/kurochan001/slang/commit/cf72559cf224aee785ad1900a3d859a46a77d6f9). Patches 80 to 82 are on the methods that modules define for an interface (25.7), and patch 83 is on subnormal real literals (5.7.2). The four reports are held. No expected result of slang's unit tests changes, and all 3,205 cases pass, 4 of them new.
+
+## Tag kirimasim-93c005b9-14 (2026-12-27)
+
+The upstream base stays at `93c005b9`. [Patches 84 to 86](slang-patches.md) move the pin to [`03ba7172`](https://github.com/kurochan001/slang/commit/03ba71723e28c2addb445f2fe2e202a8455275a1). Patch 84 is on the targets of sequence match items (16.10), and patches 85 and 86 are on the size of objects in streams and casts (11.4.14.1, 11.4.14.4). The three reports are held. No expected result of slang's unit tests changes, and all 3,208 cases pass, 3 of them new.

@@ -122,9 +122,15 @@ PARTS = [
     ("operator", "bit [2:0] n;", "n[2:1] += v", lambda n, v: (n & 1) | ((n >> 1) + v & 3) << 1),
     ("postinc", "bit [2:0] n;", "n[1:0]++", lambda n, v: (n & 4) | (n + 1 & 3)),
     ("predec", "bit [2:0] n;", "--n[2:1]", lambda n, v: (n & 1) | ((n >> 1) - 1 & 3) << 1),
+    # A member of a packed structure (A.8.5).
+    ("member", "struct packed {bit hi, lo;} n;", "n.lo = v[1]", lambda n, v: (n & 2) | (v >> 1)),
+    ("bit_of_member", "struct packed {bit [1:0] m; bit lo;} n;", "n.m[1] = v[0]",
+     lambda n, v: (n & 3) | (v & 1) << 2),
+    ("member_operator", "struct packed {bit hi, lo;} n;", "n.hi ^= v[0]",
+     lambda n, v: n ^ (v & 1) << 1),
 ]
 for part, decl, sv, f in PARTS:
-    mask = 7 if "[2:0]" in decl else 3
+    mask = 7 if "[2:0]" in decl or "[1:0] m;" in decl else 3
     cell(f"part_{part}", "property", decl, f"(a, n = v) ##1 (b, {sv})[*2] |-> ##1 (v == 2'(n))",
          "(ovl (delay 1 1 (delay 0 0 (b 0) (assign 1)) (rep 2 2 (delay 0 0 (b 3) (assign 4))))"
          " (weak (delay 1 1 true (b 2))))",

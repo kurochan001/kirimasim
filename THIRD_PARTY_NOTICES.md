@@ -23,7 +23,7 @@ does not ask this of copies that are solely machine-executable object code.
 
 | Component | Version | License | Copyright | Source |
 | --- | --- | --- | --- | --- |
-| slang | `cf72559cf224aee785ad1900a3d859a46a77d6f9` (fork of upstream `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`) | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/kurochan001/slang |
+| slang | `03ba71723e28c2addb445f2fe2e202a8455275a1` (fork of upstream `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`) | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/kurochan001/slang |
 | {fmt} (fetched by slang) | 12.2.1 (`208219daff58f2a7438f6931cc2ddc358acf33ef`) | MIT | Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors | https://github.com/fmtlib/fmt |
 | mimalloc (fetched by slang) | v3.7.2 (`d152301e379fd5040408a9a1f60b4b0db9811ab4`) | MIT | Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen | https://github.com/microsoft/mimalloc |
 | toml++ (fetched by slang) | v3.5.1 (`efd80e03356af65c7d4e61c56ffb326b34f8d0f4`) | MIT | Copyright (c) Mark Gillard <mark.gillard@outlook.com.au> | https://github.com/marzer/tomlplusplus |

@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A match item of a sequence may assign a member of a packed local variable, as `(b, n.lo = v)` (A.8.5, #427).
+- A static property of a class is no part of its objects: `$bits` of a handle does not count it (8.9, 11.4.14.1, #428).
 - A design with a three-state gate (`bufif0`, `bufif1`, `notif0`, `notif1`) and a variable of a class type no longer crashes the simulator (28.6, #426).
 - A real literal whose value is subnormal, such as `4.9e-324`, no longer gets the warning that it is too large. The value was right (5.7.2, #424).
 - `disable` of a named block or label that holds only an `expect` statement had no effect; the process went on waiting. It now goes on after the block at once (9.6.2, 16.17, #425).
