@@ -253,8 +253,9 @@ ITEMS = [
     ("property_clock_assigned_event",
      "event e, f;\n  initial e = f;\n  check: assert property (@(«»e) 1);",
      "a clock that is an event variable with assignments"),
-    ("property_clock_event_iff", "event e;\n  bit en;\n  check: assert property (@(«»e iff en) 1);",
-     "an event as a term of a clocking event"),
+    ("procedural_history_clock",
+     "bit a, b;\n  always @(posedge a) $display(\"%b\", «»$past(b, 1, , @(posedge (a & b))));",
+     "sample history without a static packed clock"),
     ("property_clockvar_history",
      "bit ck, a;\n  clocking cb @(negedge ck); input a; endclocking\n"
      "  check: assert property (@(cb) $past(«»cb.a));",
