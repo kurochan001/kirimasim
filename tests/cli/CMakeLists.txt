@@ -1055,6 +1055,12 @@ add_test(NAME cli/ref_ports
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_ref_port_tests.py
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/ref_ports PROPERTIES LABELS Cli)
+
+add_test(NAME cli/real_literal_range
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_real_literal_range_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/real_literal_range PROPERTIES LABELS Cli)
+
 add_test(NAME cli/unsupported_declarations
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_unsupported_declarations_tests.py
         $<TARGET_FILE:kirimasim>)

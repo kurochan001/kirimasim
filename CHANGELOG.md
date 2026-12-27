@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A real literal whose value is subnormal, such as `4.9e-324`, no longer gets the warning that it is too large. The value was right (5.7.2, #424).
 - A nonblocking assignment whose event control names a virtual interface, as `y <= @(vif) 5;`, no longer ends with an internal error, and an event control on a virtual interface works also where it is a property, an element of a queue, a local variable or a reference argument (#423).
 - VPI follows four more arrows and texts of clause 37 (#422). A modport as an expression is a `vpiModport`, also through a port or an array of interfaces, whose elements had no object there. An enumeration constant leads to its `vpiEnumTypespec`. In the definition of a class a type parameter is a typespec, and elsewhere a type has no name of a type parameter, also in the names of specializations such as `box#(byte,byte)`. `vpiDecompile` has the text of an array of nets.
 - `vpi_handle(vpiCallback, object)` gives the callback of a signal, a terminal, an expression, a statement or a time queue, and `vpi_iterate(vpiCallback, NULL)` no longer lists the callbacks that wait in the time queue (37.80, #417). `vpi_register_cb` accepts `cbInteractiveScopeChange`, and the interactive scope can be any named scope (38.36.3, 38.4, #418).
