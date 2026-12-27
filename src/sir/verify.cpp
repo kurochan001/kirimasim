@@ -2782,7 +2782,11 @@ private:
         const auto checkDpiSignature = [&] {
             DpiSignature signature{ops[2].text, {}, {}, {}};
             std::size_t next = 3;
-            for (const auto& formal : *dpiFormals(ops[2].text))
+            // Held by name: in C++20, and in the compilers before GCC 15 and
+            // Clang 19, a range that is part of a temporary does not live on.
+            const auto formals = dpiFormals(ops[2].text);
+            if (!formals) return;
+            for (const auto& formal : *formals)
                 for (const auto& leaf : dpiLeaves(formal.type)) {
                     const auto& op = ops[next++];
                     if (!usesDpiFrames(formal)) {
@@ -6117,7 +6121,9 @@ std::vector<VerifyError> verify(const Design& design) {
         }
         DpiSignature signature{sub.dpiSignature, {}, {}, {}};
         std::size_t next = 0;
-        for (const auto& formal : *dpiFormals(sub.dpiSignature))
+        const auto formals = dpiFormals(sub.dpiSignature);
+        if (!formals) continue;  // refused by validDpiExport
+        for (const auto& formal : *formals)
             for (const auto& leaf : dpiLeaves(formal.type)) {
                 const auto& param = sub.params[next++];
                 signature.add(formal, leaf, param.type,

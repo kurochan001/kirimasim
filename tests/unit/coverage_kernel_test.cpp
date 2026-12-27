@@ -323,9 +323,10 @@ TEST(CoverageKernel, AWrittenMergeNeedsNamesToo) {
     for (const bool withNames : {true, false}) {
         k::Coverage coverage;
         for (const std::uint32_t bins : {1U, 2U}) {
+            auto item = point(bins);
+            if (withNames) item = named(bins, {{"v", bins, 0, 1}});
             const auto type =
-                coverage.define({withNames ? named(bins, {{"v", bins, 0, 1}}) : point(bins)}, {},
-                                "top.cg", k::Coverage::Declaration{0, 1, false, false});
+                coverage.define({item}, {}, "top.cg", k::Coverage::Declaration{0, 1, false, false});
             ASSERT_TRUE(type.has_value());
             ASSERT_TRUE(coverage.construct(typeOf(type)).has_value());
         }
