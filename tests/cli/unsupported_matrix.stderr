@@ -149,7 +149,7 @@ unsupported_matrix/mailbox_array.sv:9:20: error: unsupported: mailbox of message
 unsupported_matrix/mailbox_struct_array.sv:12:22: error: unsupported: mailbox of messages with fixed-size arrays (not implemented yet)
 unsupported_matrix/mailbox_struct_array.sv:4:20: error: unsupported: mailbox of messages with fixed-size arrays (not implemented yet)
 unsupported_matrix/mailbox_struct_array.sv:9:20: error: unsupported: mailbox of messages with fixed-size arrays (not implemented yet)
-unsupported_matrix/port_ref.sv:2:24: error: unsupported: ref port (not implemented yet)
+unsupported_matrix/port_ref_select.sv:8:14: error: unsupported: ref port of an element that is chosen while the design runs (not implemented yet)
 unsupported_matrix/property_captured_disable.sv:14:56: error: unsupported: a disable condition that reads a value of the procedure (not implemented yet)
 unsupported_matrix/property_captured_disable.sv:20:58: error: unsupported: a disable condition that reads a value of the procedure (not implemented yet)
 unsupported_matrix/property_captured_disable.sv:6:56: error: unsupported: a disable condition that reads a value of the procedure (not implemented yet)

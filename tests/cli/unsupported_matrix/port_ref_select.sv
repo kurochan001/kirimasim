@@ -3,6 +3,7 @@ module child(ref logic a);
 endmodule
 
 module top;
-  logic x;
-  child c(.a(x));
+  logic x[4];
+  int i;
+  child c(.a(x[i]));
 endmodule

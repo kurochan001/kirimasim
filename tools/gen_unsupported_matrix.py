@@ -326,9 +326,9 @@ OTHERS = [
     ("port_inout_part",
      "module child(inout wire «»a);\nendmodule\n\nmodule top;\n  wire [1:0] w;\n"
      "  child c(.a(w[0]));\nendmodule\n", "inout port"),
-    ("port_ref",
-     "module child(ref logic «»a);\nendmodule\n\nmodule top;\n  logic x;\n  child c(.a(x));\n"
-     "endmodule\n", "ref port"),
+    ("port_ref_select",
+     "module child(ref logic a);\nendmodule\n\nmodule top;\n  logic x[4];\n  int i;\n"
+     "  child c(.a(«»x[i]));\nendmodule\n", "ref port of an element that is chosen while the design runs"),
     ("force_port_net",
      "module child(input wire a);\nendmodule\n\nmodule top;\n  wire w;\n  child c(w);\n"
      "  initial «»force w = 1'b1;\nendmodule\n", "assign or force of a net connected through a port"),
