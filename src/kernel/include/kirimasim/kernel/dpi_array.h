@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <variant>
 #include <vector>
 
 namespace kirimasim::kernel {
@@ -25,11 +24,32 @@ struct DpiRange {
     }
 };
 
-/// Call-owned, suitably aligned C storage. C dimensions run from low to high;
-/// SV storage runs from the declared left bound to the right bound.
+/// The size and the alignment of the C object of one value (H.7.4), by its
+/// type code (SIR_SPEC.md, "DPI-C scalar function calls") and packed width,
+/// or 0 for no such code.
+std::size_t dpiObjectBytes(char code, std::uint32_t width) noexcept;
+std::size_t dpiObjectAlignment(char code) noexcept;
+/// Writes and reads such an object. The word of a string or a chandle is
+/// its address.
+void writeDpiObject(char code, std::uint32_t width, std::span<const W4> words,
+                    std::byte* object) noexcept;
+void readDpiObject(char code, std::uint32_t width, const std::byte* object,
+                   std::span<W4> words) noexcept;
+
+/// The place that C gives an element in one dimension, by its position in SV,
+/// which runs from the declared left bound to the right one: C has the lowest
+/// index first (H.7.6).
+inline std::size_t dpiPosition(const DpiRange& range, std::size_t position) noexcept {
+    return range.left <= range.right || range.dynamic ? position : range.size() - 1 - position;
+}
+
+/// Call-owned, suitably aligned C storage of the elements of an array, or of
+/// one element without ranges. C dimensions run from low to high.
 class DpiOpenArray {
 public:
     DpiOpenArray(char element, std::uint32_t width, std::vector<DpiRange> ranges);
+    /// Of structures of this size, which only their addresses reach (H.12.7).
+    DpiOpenArray(std::size_t elementBytes, std::vector<DpiRange> ranges);
     int rank() const noexcept { return static_cast<int>(ranges_.size()); }
     const DpiRange* range(int dimension) const noexcept;
     int byteSize() const noexcept;
@@ -38,20 +58,14 @@ public:
     void* element(int first, std::va_list& rest) noexcept;
     char code() const noexcept { return code_; }
     std::size_t elementBytes() const noexcept { return stride_; }
-    void setFromSV(std::size_t svIndex, std::span<const W4> words);
-    void getForSV(std::size_t svIndex, std::span<W4> words);
 
 private:
-    char code_;
-    DpiRange packed_;
+    void allocate();
+    char code_ = 0;  ///< 0 for a structure.
+    DpiRange packed_{0, 0};
     std::vector<DpiRange> ranges_;
-    std::size_t stride_ = 0, bytes_ = 0;
-    using Storage =
-        std::variant<std::vector<std::uint8_t>, std::vector<std::uint16_t>,
-                     std::vector<std::uint32_t>, std::vector<std::uint64_t>, std::vector<float>,
-                     std::vector<double>, std::vector<svLogicVecVal>>;
-    Storage storage_;
-    std::byte* fromSVIndex(std::size_t index);
+    std::size_t stride_ = 0;
+    std::vector<std::byte> storage_;  ///< Aligned by operator new for any C object.
     template <class Next> void* locate(Next next) noexcept;
 };
 }  // namespace kirimasim::kernel

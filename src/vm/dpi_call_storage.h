@@ -1,11 +1,13 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
+#include "dpi_layout.h"
 #include "kirimasim/kernel/c_vector.h"
 #include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dpi_task.h"
 #include "kirimasim/sir/design.h"
 #include "kirimasim/vm/dpi.h"
+#include <deque>
 #include <exception>
 #include <optional>
 #include <set>
@@ -40,10 +42,19 @@ struct DpiVector {
 };
 
 struct DpiArguments {
+    const std::vector<DpiArgument>* formals = nullptr;
     std::vector<DpiValue> values;
-    std::vector<std::string> strings;
+    // Own the source strings through copy-out. C may return an argument
+    // pointer, and interning another string can relocate the kernel pool.
+    std::deque<std::string> strings;
     std::vector<DpiVector> vectors;
     std::vector<std::optional<kernel::DpiOpenArray>> arrays;
+    std::vector<DpiLayout> dynamic;  ///< Of arguments whose size this call gives.
+
+    const DpiLayout& layout(std::size_t i) const {
+        const auto& fixed = (*formals)[i].layout;
+        return fixed.known() ? fixed : dynamic[i];
+    }
 };
 // The C ABI runs on the foreign stack. Dispatch each SV export on the
 // scheduler stack, including when another import is nested in its body.

@@ -326,12 +326,27 @@ bool readOnlyForeignNetReference(const Body& body, const Instr& in) {
     return true;
 }
 
+/// What all declarations of one C name agree on (35.4): the codes, the sizes
+/// that a declaration gives, and the number of dimensions of an open array.
 struct DpiSignature {
     std::string_view codes;
     std::vector<std::uint32_t> packedWidths;
     std::vector<std::size_t> arrayRanks;
     std::vector<std::int64_t> fixedExtents;
     bool operator==(const DpiSignature&) const = default;
+
+    /// Adds a value of a formal, of an element's type in these dimensions
+    /// and `dynamic` ones that a container gives.
+    void add(const DpiFormal& formal, const DpiLeaf& leaf, Type element,
+             std::span<const ArrayDim> dims, std::size_t dynamic) {
+        const auto rank = dims.size() - leaf.members;
+        if (isDpiArray(formal.direction)) arrayRanks.push_back(rank + dynamic);
+        for (const auto& dim : dims.subspan(isFixedDpiArray(formal.direction) ? 0 : rank)) {
+            const auto [low, high] = std::minmax(dim.left, dim.right);
+            fixedExtents.push_back(high - low + 1);
+        }
+        if (leaf.code == 'B' || leaf.code == 'L') packedWidths.push_back(element.width);
+    }
 };
 
 /// Which blocks of a body are on every path from its entry, block 0, to a
@@ -2766,24 +2781,18 @@ private:
         const auto ty = [&](std::size_t i) { return operandType(body, ops[i], tempType); };
         const auto checkDpiSignature = [&] {
             DpiSignature signature{ops[2].text, {}, {}, {}};
-            for (std::size_t arg = 0; arg < signature.codes.size() / 2; ++arg) {
-                const char dir = signature.codes[2 * arg + 1];
-                const char code = signature.codes[2 * arg + 2];
-                auto element = ty(arg + 3);
-                if (isDpiArray(dir)) {
-                    const auto& field = (*body.frame)[ops[arg + 3].id];
-                    element = dpiArrayElement(d_, field, dir);
-                    const auto& dims = field.dims;
-                    signature.arrayRanks.push_back(dims.empty() ? 1 : dims.size());
-                    if (isFixedDpiArray(dir)) {
-                        for (const auto dim : dims) {
-                            const auto [low, high] = std::minmax(dim.left, dim.right);
-                            signature.fixedExtents.push_back(high - low + 1);
-                        }
+            std::size_t next = 3;
+            for (const auto& formal : *dpiFormals(ops[2].text))
+                for (const auto& leaf : dpiLeaves(formal.type)) {
+                    const auto& op = ops[next++];
+                    if (!usesDpiFrames(formal)) {
+                        signature.add(formal, leaf, ty(next - 1), {}, 0);
+                        continue;
                     }
+                    const auto& field = (*body.frame)[op.id];
+                    const auto element = dpiArrayElement(d_, field, formal);
+                    signature.add(formal, leaf, element, field.dims, isContainer(field.type));
                 }
-                if (code == 'B' || code == 'L') signature.packedWidths.push_back(element.width);
-            }
             const auto [it, inserted] =
                 dpiSignatures_.try_emplace(ops[1].text, std::move(signature));
             if (!inserted && it->second != signature)
@@ -5649,7 +5658,8 @@ private:
                 continuation();
                 if (ops.size() < 5 || ops[0].kind != Operand::Kind::Text ||
                     ops[0].text != "$dpi.call" || ops[2].kind != Operand::Kind::Text ||
-                    !ops[2].text.starts_with('T') || ops.size() != 5 + ops[2].text.size() / 2) {
+                    !ops[2].text.starts_with('T') || !dpiFormals(ops[2].text) ||
+                    ops.size() != 5 + dpiOperandCount(*dpiFormals(ops[2].text))) {
                     bad("needs a context imported task, arguments, scope and continuation");
                     break;
                 }
@@ -6106,11 +6116,15 @@ std::vector<VerifyError> verify(const Design& design) {
             continue;
         }
         DpiSignature signature{sub.dpiSignature, {}, {}, {}};
-        for (std::size_t i = 0; i < sub.params.size(); ++i) {
-            const auto code = signature.codes[2 * i + 2];
-            if (code == 'B' || code == 'L')
-                signature.packedWidths.push_back(sub.params[i].type.width);
-        }
+        std::size_t next = 0;
+        for (const auto& formal : *dpiFormals(sub.dpiSignature))
+            for (const auto& leaf : dpiLeaves(formal.type)) {
+                const auto& param = sub.params[next++];
+                signature.add(formal, leaf, param.type,
+                              param.frameVar != kNone ? sub.frame[param.frameVar.index()].dims
+                                                      : design.slot(param.slot).dims,
+                              0);
+            }
         const auto [it, inserted] =
             exportSignatures.try_emplace(sub.dpiExport, std::move(signature));
         if (!inserted && it->second != signature)

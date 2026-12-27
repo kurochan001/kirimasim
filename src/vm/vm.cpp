@@ -250,7 +250,10 @@ struct InstrInfo {
     /// How values without a specifier print: 'd', or the radix of a b, o
     /// or h form (SYSTEM_TASKS.md 3.1).
     char radix = 'd';
-    std::uint32_t driver = 0;  ///< For drive.delay: its kernel driver.
+    union {
+        std::uint32_t driver = 0;  ///< For drive.delay: its kernel driver.
+        std::uint32_t dpiCall;     ///< For $dpi.call: its arguments, in dpiCalls_.
+    };
     /// For the delayed writes of a gate written without a delay (SIR's
     /// gate-delay rows, P6 M6 step 3): its row; UINT32_MAX for the others.
     std::uint32_t gate = UINT32_MAX;
@@ -628,7 +631,7 @@ public:
                 for (const sir::Instr& in : blocks[b].instrs) {
                     if (in.result != sir::kNone && in.result.index() < n)
                         tempTypes_[p][in.result.index()] = in.type;
-                    info_[p][b].push_back(decode(in));
+                    info_[p][b].push_back(decode(in, BodyId{p}));
                     // Each drive.delay keeps its own pending update
                     // (SIR_SPEC.md 5.4).
                     if (in.op == Op::DriveDelay || in.op == Op::DriveWholeDelay)
@@ -2679,7 +2682,7 @@ private:
     };
     std::vector<std::optional<GuardDeps>> guardDeps_;  ///< By body.
 
-    InstrInfo decode(const sir::Instr& in) {
+    InstrInfo decode(const sir::Instr& in, BodyId body) {
         InstrInfo info;
         info.postponed = sir::postponedAccess(d_, in);
         info.apart = sir::isObjectOp(in.op) ? InstrInfo::kObjectOp : 0;
@@ -2760,7 +2763,10 @@ private:
         if (info.task == SysTask::DpiCall) {
             info.dpiScope = nullptr;
             const auto size = in.operands.size() - (in.op == Op::WaitDpi ? 1 : 0);
-            if (size == 4 + in.operands[2].text.size() / 2) {
+            auto arguments = detail::dpiArguments(in.operands[2].text, 3);
+            const auto last =
+                arguments.empty() ? 3 : arguments.back().first + arguments.back().count;
+            if (size == last + 1) {
                 auto& scopes = context_.dpiScopes();
                 if (!dpiScopesInitialized_) {
                     for (const auto& instance : d_.instances)
@@ -2775,12 +2781,37 @@ private:
                             hasDpiTaskExport_ |= sub.kind == sir::SubroutineKind::Task;
                             dpiExports_.emplace(DpiExportKey{sub.dpiScope, sub.dpiExport},
                                                 sir::SubroutineId{i});
+                            auto& formals = dpiExportArguments_[&sub];
+                            formals = detail::dpiArguments(sub.dpiSignature, 0);
+                            for (auto& formal : formals)
+                                if (formal.byLayout())
+                                    formal.layout = dpiLayout(formal, [&](std::size_t k) {
+                                        const auto& param = sub.params[k];
+                                        return std::pair{
+                                            param.type,
+                                            param.frameVar == sir::kNone
+                                                ? std::span(d_.slot(param.slot).dims)
+                                                : std::span(
+                                                      sub.frame[param.frameVar.index()].dims)};
+                                    });
                         }
                     }
                     dpiScopesInitialized_ = true;
                 }
                 info.dpiScope = scopes.declare(in.operands[size - 1].text);
             }
+            for (auto& argument : arguments) {
+                if (!argument.byLayout()) continue;
+                const auto frameVar = [&](std::size_t k) -> const sir::FrameVar& {
+                    return bodyFrame(body)[in.operands[k].asFrame().index()];
+                };
+                if (sir::isContainer(frameVar(argument.first).type)) continue;
+                argument.layout = dpiLayout(argument, [&](std::size_t k) {
+                    return std::pair{frameVar(k).type, std::span(frameVar(k).dims)};
+                });
+            }
+            info.dpiCall = static_cast<std::uint32_t>(dpiCalls_.size());
+            dpiCalls_.push_back(std::move(arguments));
             info.dpi = options_.dpi ? options_.dpi->bind(in.operands[1].text, in.operands[2].text)
                                     : nullptr;
             return info;

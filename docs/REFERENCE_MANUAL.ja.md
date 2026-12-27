@@ -340,9 +340,18 @@ packed 値を `svdpi.h` の関数で読み書きするときは、宣言の向�
 
 非推奨の `"DPI"` で import した関数の packed 引数には `svBitPackedArrRef` または `svLogicPackedArrRef` を使います。呼び出し中に `svGetLogicVec32` や `svPutPartSelectLogic` など SV 3.1a の関数で読み書きできます。値全体の格納には `SV_CANONICAL_SIZE(width)` 語を用意します。同じ C 名には同じバージョン文字列を使ってください。タスクの import と各種 export には `"DPI-C"` を使います。
 
-仮引数にも全次元の範囲を指定すると、C には連続した配列の先頭アドレスを渡します。たとえば `input int a[3:-1]` は C の `const int *a` に対応し、C の `a[0]` は SV の仮引数 `a[-1]` に、`a[4]` は `a[3]` に対応します。各次元で小さい添字から順に並び、最後の次元が最も速く変化します。実引数と仮引数の間は宣言順にコピーし、戻るときに output と inout を書き戻します。仮引数の中で範囲指定と範囲省略を混ぜることはできません。
+仮引数にも全次元の範囲を指定すると、C には連続した配列の先頭アドレスを渡します。たとえば `input int a[3:-1]` は C の `const int *a` に対応し、C の `a[0]` は SV の仮引数 `a[-1]` に、`a[4]` は `a[3]` に対応します。各次元で小さい添字から順に並び、最後の次元が最も速く変化します。実引数と仮引数の間は宣言順にコピーし、戻るときに output と inout を書き戻します。
 
-固定長の unpacked 配列、1 次元の動的配列、キューは、たとえば `input int data[]` のような DPI-C の open array 仮引数に渡せます。C 側では `svOpenArrayHandle` を受け取り、`svLeft(data, 1)` と `svRight(data, 1)` で元の添字範囲を取得します。`svGetArrElemPtr1(data, i)` は 1 次元配列の要素を SV の添字で参照します。ハンドルの有効期間は呼び出し中です。
+unpacked 構造体は、どの方向でもアドレスで渡します。C では同じメンバーを同じ順に宣言します。たとえば `typedef struct { int id; string name; logic [39:0] data; } item_t;` の `input item_t x` は、次に対応します。
+
+```c
+typedef struct { int id; const char *name; svLogicVecVal data[SV_PACKED_DATA_NELEMS(40)]; } item_t;
+void f(const item_t *x);
+```
+
+構造体は、入れ子にすることも、配列を持つことも、配列の要素にすることもできます。文字列の配列は `const char **` です。output は各メンバーの既定値から始まります。C が output か inout に入れる文字列には、関数が戻るときにアドレスが必要で、kirimasim がそれをコピーします。
+
+固定長の unpacked 配列、1 次元の動的配列、キューは、たとえば `input int data[]` のような DPI-C の open array 仮引数に渡せます。C 側では `svOpenArrayHandle` を受け取り、`svLeft(data, 1)` と `svRight(data, 1)` で元の添字範囲を取得します。`svGetArrElemPtr1(data, i)` は 1 次元配列の要素を SV の添字で参照します。ハンドルの有効期間は呼び出し中です。要素は文字列や chandle でもかまいません。実引数が固定長なら、構造体の配列も渡せます。`input int a[][3:0]` のように、範囲の省略と指定を混ぜることもできます。照会の結果は、仮引数が `[]` の次元では実引数の範囲、ほかの次元では仮引数の範囲です。`input logic [] v` とすると、どの幅のベクタもハンドルで渡せます。`svSize(v, 0)` が幅、`svGetArrayPtr(v)` が語の先頭のアドレスです。
 
 動的配列とキューは、呼び出し時の長さを n とすると添字が 0 から n−1 までです。空のときもハンドルは有効で、`svSize(data, 1)` は 0、`svRight(data, 1)` は −1 です。C 側では長さを変えられません。`output int data[]` には固定長配列を渡します。要素を確保済みの動的配列やキューも渡せません（7.7）。動的配列やキューの要素の更新には `inout` を使います。一方、仮引数が `output int data[3]` なら、空の動的配列にも 3 要素が返ります。固定長の `input` と `inout` では、渡す個数を仮引数に合わせます。
 
@@ -352,7 +361,7 @@ packed 値を `svdpi.h` の関数で読み書きするときは、宣言の向�
 
 中断を伴わない import タスクには C の `int` 関数を用います。通常終了時は 0 を返します。有効な SV プロセスに対して非ゼロを返すと、呼び出し位置で fatal が発生して終了コード 1 になります。`context`、スカラー、packed 引数および固定長の open array は関数と同様に渡せます。
 
-DPI-C の `export "DPI-C" function` は C リンケージ名を提供します。C の `context` import から現在のスコープの関数を呼べます。別のインスタンスの同名関数は `svSetScope` で選択します。スカラーの戻り値、`string` と `chandle`、スカラーと packed の入力・出力・入出力引数に対応します。C は出力用領域を用意し、packed ベクトルを下位側から32ビットずつ渡します。SV から通常復帰すると仮引数の宣言順に書き戻します。
+DPI-C の `export "DPI-C" function` は C リンケージ名を提供します。C の `context` import から現在のスコープの関数を呼べます。別のインスタンスの同名関数は `svSetScope` で選択します。スカラーの戻り値、`string` と `chandle`、スカラー、packed、構造体、固定長配列の入力・出力・入出力引数に対応します。C は出力用領域を用意し、packed ベクトルを下位側から32ビットずつ渡します。SV から通常復帰すると仮引数の宣言順に書き戻します。
 
 C の `context` インポートタスクから、選択したスコープの `export "DPI-C" task` を呼べます。SV タスクが戻ると、出力を書き戻して C に整数 0 を返します。export したタスクは、遅延、イベント制御、`wait` で待つこともできます。その間、C のフレームはローカル変数を保ったまま中断し、ほかのプロセスが進みます。タスクが戻ると、呼び出したプロセスの中で C が再開します。これは macOS の arm64 と Linux の x86-64・arm64 で動きます。それ以外では、待つ必要のある呼び出しは実行時エラーです。インポート関数からの呼び出しは実行時エラーです。
 

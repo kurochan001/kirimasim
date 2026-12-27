@@ -9,14 +9,7 @@
 
 using kirimasim::kernel::DpiOpenArray;
 
-void* DpiOpenArray::data() noexcept {
-    if (!bytes_) return nullptr;
-    try {
-        return std::visit([](auto& buffer) -> void* { return buffer.data(); }, storage_);
-    } catch (const std::bad_variant_access&) {
-        return nullptr;
-    }
-}
+void* DpiOpenArray::data() noexcept { return storage_.empty() ? nullptr : storage_.data(); }
 
 namespace {
 DpiOpenArray* array(svOpenArrayHandle h) noexcept { return static_cast<DpiOpenArray*>(h); }

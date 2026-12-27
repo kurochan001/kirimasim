@@ -4046,6 +4046,8 @@ private:
     /// called or not (CLI.md 5), and never lowered to a body.
     void lowerDpiExports(const ast::RootSymbol& root);
     static std::string dpiSignature(const ast::SubroutineSymbol& sub);
+    const ast::Type* dpiHeldType(const ast::Type& formal, const ast::Type& actual,
+                                 slang::SourceLocation sl);
     Val lowerDpiCall(const ast::CallExpression& call, const ast::SubroutineSymbol& sub,
                      std::string signature);
     bool reportDpiImport(const ast::Symbol& s);

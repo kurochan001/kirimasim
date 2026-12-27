@@ -7,6 +7,8 @@
     bool hasDpiTaskExport_ = false;
     using DpiExportKey = std::pair<std::string_view, std::string_view>;
     std::map<DpiExportKey, sir::SubroutineId> dpiExports_;
+    std::map<const sir::Subroutine*, std::vector<detail::DpiArgument>> dpiExportArguments_;
+    std::vector<std::vector<detail::DpiArgument>> dpiCalls_;  ///< By InstrInfo::dpiCall.
     std::uint64_t dpiHandle(void* ptr) {
         const auto it = std::find(dpiHandles_.begin(), dpiHandles_.end(), ptr);
         if (it != dpiHandles_.end()) return static_cast<std::uint64_t>(it - dpiHandles_.begin());
@@ -100,30 +102,41 @@
             return fail("DPI-C export '" + std::string(name) + "' is absent from the selected scope");
         const auto sub = found->second;
         const auto& body = d_.subroutine(sub);
-        if (signature != body.dpiSignature || args.size() != body.params.size())
+        if (signature != body.dpiSignature)
+            return fail("DPI-C export signature mismatch for '" + std::string(name) + "'");
+        const auto& formals = dpiExportArguments_.at(&body);
+        if (args.size() != formals.size())
             return fail("DPI-C export signature mismatch for '" + std::string(name) + "'");
         const auto address = [&](std::size_t i) {
             return std::bit_cast<void*>(static_cast<std::uintptr_t>(args[i]));
         };
-        std::vector<std::vector<W4>> inputs(args.size());
+        const auto nullString = [&] {
+            return fail("null string passed to DPI-C export '" + std::string(name) + "'");
+        };
+        std::vector<std::vector<W4>> inputs(body.params.size());
         bool writable = false;
         for (std::size_t i = 0; i < args.size(); ++i) {
-            const auto direction = signature[2 * i + 1], code = signature[2 * i + 2];
+            const auto& argument = formals[i];
+            const char direction = argument.direction(), code = argument.formal.code();
             const bool packed = code == 'B' || code == 'L';
             writable |= direction != 'i';
-            if ((packed || direction != 'i') && !address(i))
+            if ((packed || argument.byLayout() || direction != 'i') && !address(i))
                 return fail("null argument address passed to DPI-C export '" + std::string(name) + "'");
             if (direction == 'o') continue;
+            if (argument.byLayout()) {
+                const auto& values = argument.layout.values();
+                for (std::size_t k = 0; k < values.size(); ++k)
+                    if (!readForeign(values[k], static_cast<const std::byte*>(address(i)),
+                                     body.params[argument.first + k].type,
+                                     inputs[argument.first + k]))
+                        return nullString();
+                continue;
+            }
+            auto& input = inputs[argument.first];
             if (packed) {
-                const auto width = body.params[i].type.width;
-                const std::size_t count = (width - 1U) / 32U + 1U;
-                inputs[i].resize(kernel::wordsFor(width));
-                if (code == 'B')
-                    kernel::fromCVector<svBitVecVal>({static_cast<const svBitVecVal*>(address(i)), count},
-                                                     width, inputs[i]);
-                else
-                    kernel::fromCVector<svLogicVecVal>({static_cast<const svLogicVecVal*>(address(i)), count},
-                                                       width, inputs[i]);
+                const auto width = body.params[argument.first].type.width;
+                input.resize(kernel::wordsFor(width));
+                kernel::readDpiObject(code, width, static_cast<const std::byte*>(address(i)), input);
                 continue;
             }
             auto bits = args[i];
@@ -131,12 +144,11 @@
             DpiValue value{.bits = bits};
             if (code == 's') {
                 value.text = std::bit_cast<const char*>(static_cast<std::uintptr_t>(bits));
-                if (!value.text)
-                    return fail("null string passed to DPI-C export '" + std::string(name) + "'");
+                if (!value.text) return nullString();
             } else if (code == 'p') {
                 value.handle = std::bit_cast<void*>(static_cast<std::uintptr_t>(bits));
             }
-            inputs[i].push_back(dpiResult(code, value));
+            input.push_back(dpiResult(code, value));
         }
         // A resumable import owns the export's task activation even if
         // the task only disables an enclosing scope without waiting.
@@ -205,27 +217,31 @@
         };
         // Prepare strings and validate handles before the first write to C.
         const auto returned = signature.front() == 'T' ? 0 : encodeScalar(signature.front(), result);
-        for (std::size_t i = 0; i < outputs.size(); ++i) {
-            const auto code = signature[2 * i + 2];
-            if (!outputs[i].empty() && code != 'B' && code != 'L')
-                outputs[i][0].a = encodeScalar(code, outputs[i][0]);
+        const auto& formals = dpiExportArguments_.at(&body);
+        for (const auto& argument : formals) {
+            if (argument.direction() == 'i') continue;
+            const auto leaves = sir::dpiLeaves(argument.formal.type);
+            for (std::size_t k = 0; k < leaves.size(); ++k) {
+                const auto code = leaves[k].code;
+                if (code != 's' && code != 'p') continue;
+                for (auto& word : outputs[argument.first + k])
+                    word.a = encodeScalar(code, word);
+            }
         }
         if (a.failed) return 0;
-        for (std::size_t i = 0; i < outputs.size(); ++i) {
-            if (outputs[i].empty()) continue;
-            const auto code = signature[2 * i + 2];
-            const auto width = body.params[i].type.width;
-            if (code == 'B' || code == 'L') {
-                const std::size_t count = (width - 1U) / 32U + 1U;
-                if (code == 'B')
-                    kernel::toCVector<svBitVecVal>(outputs[i], width,
-                                                   {static_cast<svBitVecVal*>(address(i)), count});
-                else
-                    kernel::toCVector<svLogicVecVal>(outputs[i], width,
-                                                     {static_cast<svLogicVecVal*>(address(i)), count});
-            } else {
-                transferDpiScalar(code, address(i), outputs[i][0].a, true);
+        for (std::size_t i = 0; i < formals.size(); ++i) {
+            const auto& argument = formals[i];
+            if (argument.direction() == 'i') continue;
+            auto* const object = static_cast<std::byte*>(address(i));
+            if (argument.byLayout()) {
+                const auto& values = argument.layout.values();
+                for (std::size_t k = 0; k < values.size(); ++k)
+                    writeForeign(values[k], outputs[argument.first + k], object);
+                continue;
             }
+            const auto code = argument.formal.code();
+            const auto width = body.params[argument.first].type.width;
+            kernel::writeDpiObject(code, width, outputs[argument.first], object);
         }
         return returned;
     }
@@ -257,6 +273,128 @@
         return !activation.failed;
     }
 
+    bool invalidChandle(const sir::Process& p, const sir::Instr& in) {
+        const auto* kind = in.operands[2].text.front() == 'T' ? "task '" : "function '";
+        designErrorIn(p, in, std::string("invalid chandle passed to DPI-C ") + kind +
+                                 in.operands[1].text + "'");
+        return false;
+    }
+
+    /// The elements of a value that C has in an argument, in declaration
+    /// order. False for a string without an address (H.8.10).
+    bool readForeign(const detail::DpiLayout::Value& value, const std::byte* argument,
+                     sir::Type type, std::vector<W4>& words) {
+        const auto stride = chunksOf(type);
+        const auto count = value.count();
+        words.resize(count * stride);
+        for (std::size_t j = 0; j < count; ++j) {
+            const auto word = std::span{words}.subspan(j * stride, stride);
+            kernel::readDpiObject(value.code, value.width, argument + value.at(j), word);
+            if (value.code == 's') {
+                const auto* text = std::bit_cast<const char*>(static_cast<std::uintptr_t>(word[0].a));
+                if (!text) return false;
+                word[0] = dpiResult('s', {.text = text});
+            } else if (value.code == 'p') {
+                word[0] = dpiResult('p', {.handle = std::bit_cast<void*>(
+                                              static_cast<std::uintptr_t>(word[0].a))});
+            }
+        }
+        return true;
+    }
+
+    /// Writes them, the word of a string or a chandle being its address.
+    static void writeForeign(const detail::DpiLayout::Value& value, std::span<const W4> words,
+                             std::byte* argument) {
+        const auto count = value.count();
+        for (std::size_t j = 0; j < count; ++j) {
+            const auto stride = words.size() / count;
+            kernel::writeDpiObject(value.code, value.width, words.subspan(j * stride, stride),
+                                   argument + value.at(j));
+        }
+    }
+
+    /// The layout of the values that SV has in variables of these dimensions.
+    template <class Variable> detail::DpiLayout dpiLayout(const detail::DpiArgument& argument, Variable variable) {
+        const auto leaves = sir::dpiLeaves(argument.formal.type);
+        std::vector<detail::DpiLayout::Value> values;
+        for (std::size_t k = 0; k < leaves.size(); ++k) {
+            const auto [type, dims] = variable(argument.first + k);
+            auto& value = values.emplace_back();
+            value.code = sir::dpiValueCode(leaves[k].code);
+            value.width = detail::dpiWidth(type);
+            for (const auto& dim : dims)
+                value.ranges.push_back({static_cast<int>(dim.left), static_cast<int>(dim.right)});
+        }
+        return {argument.formal.type, std::move(values)};
+    }
+
+    /// Lays an array or a structure out as C has it, with what C can read.
+    bool prepareDpiAggregate(Frame& f, const sir::Process& p, const sir::Instr& in,
+                             DpiArguments& storage, std::size_t i) {
+        const auto& argument = (*storage.formals)[i];
+        const auto& ops = in.operands;
+        kernel::ContainerToken token{};
+        kernel::HeapTypeId row{kernel::kNone};
+        if (!argument.layout.known()) {
+            // One run-time dimension of a dynamic array or a queue.
+            const auto var = ops[argument.first].asFrame();
+            const auto& frame = bodyFrame(act_.body)[var.index()];
+            token = kernel::ContainerToken{frameElem(var, 0).a};
+            const auto actual = valueHeapType(frame.type, token);
+            if (!heapStatus(f, in, actual.status)) return false;
+            row = actual.value;
+            const auto size = heap_.size(row, token);
+            if (!heapStatus(f, in, size.status)) return false;
+            if (size.value > std::numeric_limits<int>::max()) {
+                designErrorIn(p, in, "DPI open array length exceeds the C query range");
+                return false;
+            }
+            storage.dynamic.resize(storage.values.size());
+            const auto code = argument.formal.code();
+            const auto element = sir::dpiArrayElement(d_, frame, argument.formal);
+            storage.dynamic[i] = detail::DpiLayout(
+                argument.formal.type,
+                std::vector<detail::DpiLayout::Value>{
+                    {sir::dpiValueCode(code), detail::dpiWidth(element),
+                     {{0, static_cast<int>(size.value) - 1, true}}}});
+        }
+        const auto& layout = storage.layout(i);
+        storage.arrays.resize(storage.values.size());
+        const auto& first = layout.values().front();
+        auto& array = argument.formal.structure()
+                          ? storage.arrays[i].emplace(layout.elementBytes(), layout.ranges())
+                          : storage.arrays[i].emplace(first.code, first.width, layout.ranges());
+        auto* const data = static_cast<std::byte*>(array.data());
+        for (std::size_t k = 0; k < argument.count; ++k) {
+            const auto var = ops[argument.first + k].asFrame();
+            const auto type = sir::dpiArrayElement(d_, bodyFrame(act_.body)[var.index()], argument.formal);
+            const auto& value = layout.values()[k];
+            std::vector<W4> words(chunksOf(type));
+            const auto count = value.count();
+            for (std::size_t j = 0; j < count; ++j) {
+                if (argument.direction() == 'o') {
+                    fillDefault(words.data(), type);
+                } else if (argument.layout.known()) {
+                    readFrame(var, j, words);
+                } else if (!heapStatus(f, in, heap_.read(row, token, j, words))) {
+                    return false;
+                }
+                if (value.code == 's') {
+                    const auto& text = storage.strings.emplace_back(strings_.get(words[0].a));
+                    words[0].a = std::bit_cast<std::uintptr_t>(text.c_str());
+                } else if (value.code == 'p') {
+                    if (words[0].a >= dpiHandles_.size()) return invalidChandle(p, in);
+                    words[0].a = std::bit_cast<std::uintptr_t>(dpiHandles_[words[0].a]);
+                }
+                kernel::writeDpiObject(value.code, value.width, words, data + value.at(j));
+            }
+        }
+        const bool open = sir::isDpiArray(argument.formal.direction) &&
+                          !sir::isFixedDpiArray(argument.formal.direction);
+        storage.values[i].handle = open ? static_cast<void*>(&array) : data;
+        return true;
+    }
+
     bool prepareDpi(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info, DpiArguments& storage) {
         const auto& ops = in.operands;
         const auto& signature = ops[2].text;
@@ -270,60 +408,20 @@
                                                      : "DPI-C function calls are disabled in this build");
             return false;
         }
+        const auto& formals = dpiCalls_[info.dpiCall];
+        storage.formals = &formals;
         auto& args = storage.values;
-        args.resize(signature.size() / 2);
-        // Own the source strings through copy-out. C may return an argument
-        // pointer, and interning another string can relocate the kernel pool.
-        auto& strings = storage.strings;
-        strings.resize(args.size());
+        args.resize(formals.size());
         auto& vectors = storage.vectors;
-        auto& arrays = storage.arrays;
         if (signature.find_first_of("BL") != std::string::npos) vectors.resize(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
-            const char dir = signature[2 * i + 1], code = signature[2 * i + 2];
-            const auto& op = ops[i + 3];
-            if (sir::isDpiArray(dir)) {
-                if (arrays.empty()) arrays.resize(args.size());
-                const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
-                const auto element = sir::dpiArrayElement(d_, frame, dir);
-                const bool dynamic = frame.dims.empty();
-                kernel::ContainerToken token{};
-                kernel::HeapTypeId type{kernel::kNone};
-                std::vector<kernel::DpiRange> ranges;
-                auto n = sir::elementCount(frame);
-                if (dynamic) {
-                    token = kernel::ContainerToken{frameElem(op.asFrame(), 0).a};
-                    const auto actual = valueHeapType(frame.type, token);
-                    if (!heapStatus(f, in, actual.status)) return false;
-                    type = actual.value;
-                    const auto size = heap_.size(type, token);
-                    if (!heapStatus(f, in, size.status)) return false;
-                    if (size.value > std::numeric_limits<int>::max()) {
-                        designErrorIn(p, in, "DPI open array length exceeds the C query range");
-                        return false;
-                    }
-                    n = size.value;
-                    ranges.push_back({0, static_cast<int>(n) - 1, true});
-                } else {
-                    ranges.reserve(frame.dims.size());
-                    for (const auto dim : frame.dims)
-                        ranges.push_back({static_cast<int>(dim.left), static_cast<int>(dim.right)});
-                }
-                const auto width = element.kind == sir::TypeKind::Real ? 64U :
-                                   element.kind == sir::TypeKind::ShortReal ? 32U : element.width;
-                auto& array = arrays[i].emplace(code, width, std::move(ranges));
-                const auto def = sir::isFourState(element) ? W4{UINT64_MAX, UINT64_MAX} : W4{};
-                std::vector<W4> words(chunksOf(element), def);
-                for (std::size_t j = 0; j < n; ++j) {
-                    if (sir::dpiDirection(dir) != 'o') {
-                        if (!dynamic) readFrame(op.asFrame(), j, words);
-                        else if (!heapStatus(f, in, heap_.read(type, token, j, words))) return false;
-                    }
-                    array.setFromSV(j, words);
-                }
-                args[i].handle = sir::isFixedDpiArray(dir) ? array.data() : &array;
+            const auto& argument = formals[i];
+            if (argument.byLayout()) {
+                if (!prepareDpiAggregate(f, p, in, storage, i)) return false;
                 continue;
             }
+            const char dir = argument.formal.direction, code = argument.formal.code();
+            const auto& op = ops[argument.first];
             if (code == 'B' || code == 'L') {
                 const auto copy = dir == 'o' ? std::vector<W4>{} : chunks(op);
                 args[i].width = typeOf(op).width;
@@ -336,14 +434,10 @@
             else word = value(op);
             switch (code) {
                 case 's':
-                    strings[i] = strings_.get(word.a);
-                    args[i].text = strings[i].c_str();
+                    args[i].text = storage.strings.emplace_back(strings_.get(word.a)).c_str();
                     break;
                 case 'p':
-                    if (word.a >= dpiHandles_.size()) {
-                        designErrorIn(p, in, "invalid chandle passed to " + name());
-                        return false;
-                    }
+                    if (word.a >= dpiHandles_.size()) return invalidChandle(p, in);
                     args[i].handle = dpiHandles_[word.a];
                     break;
                 case 'l': args[i].bits = (word.a & 1U) | ((word.b & 1U) << 1U); break;
@@ -361,63 +455,60 @@
         const auto name = [&] {
             return std::string(task ? "DPI-C task '" : "DPI-C function '") + ops[1].text + "'";
         };
-        auto& args = storage.values;
-        auto& arrays = storage.arrays;
-        auto& vectors = storage.vectors;
         if (task && result.bits != 0) {
             context_.report(KIRIMA_REPORT_FATAL, 1,
                             reportSite(in.loc, d_.instance(instanceOf(p)).scopeName),
                             name() + " returned nonzero disable status for an active process");
             return false;
         }
-        const auto invalidString = [&](char code, const DpiValue& v) {
-            if (code != 's' || v.text) return false;
+        const auto invalidString = [&] {
             designErrorIn(p, in, "null string from " + name());
-            return true;
+            return false;
         };
-        if (invalidString(signature.front(), result)) return false;
-        for (std::size_t i = 0; i < args.size(); ++i) {
-            if (signature[2 * i + 1] != 'i' && invalidString(signature[2 * i + 2], args[i])) return false;
+        if (signature.front() == 's' && !result.text) return invalidString();
+        // Read all that C wrote before the first change in SV.
+        const auto& formals = *storage.formals;
+        std::vector<std::vector<W4>> values(ops.size());
+        for (std::size_t i = 0; i < formals.size(); ++i) {
+            const auto& argument = formals[i];
+            if (argument.direction() == 'i') continue;
+            const char code = argument.formal.code();
+            if (argument.byLayout()) {
+                auto& array = storage.arrays[i];
+                if (!array) continue;
+                const auto& layout = storage.layout(i);
+                const auto* data = static_cast<const std::byte*>(array->data());
+                for (std::size_t k = 0; k < argument.count; ++k) {
+                    const auto& frame = bodyFrame(act_.body)[ops[argument.first + k].asFrame().index()];
+                    if (!readForeign(layout.values()[k], data,
+                                     sir::dpiArrayElement(d_, frame, argument.formal),
+                                     values[argument.first + k]))
+                        return invalidString();
+                }
+            } else if (code == 'B' || code == 'L') {
+                values[argument.first] = storage.vectors[i].result(typeOf(ops[argument.first]).width);
+            } else {
+                if (code == 's' && !storage.values[i].text) return invalidString();
+                values[argument.first] = {dpiResult(code, storage.values[i])};
+            }
         }
         if (in.result != sir::kNone) temp(in.result) = dpiResult(signature.front(), result);
-        for (std::size_t i = 0; i < args.size(); ++i) {
-            const char direction = signature[2 * i + 1];
-            if (sir::dpiDirection(direction) == 'i') continue;
-            const auto& op = ops[i + 3];
-            const char code = signature[2 * i + 2];
-            if (sir::isDpiArray(direction)) {
-                auto& array = arrays[i];
-                if (!array) {
-                    fail(p, "missing DPI-C array output storage");
-                    return false;
-                }
-                const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
-                if (frame.dims.empty()) {
-                    // The call owns its range, including through a suspended
-                    // export. Rebuild a value without touching input aliases.
-                    const auto count = array->range(1)->size();
-                    const auto stride = chunksOf(sir::dpiArrayElement(d_, frame, direction));
-                    std::vector<W4> data;
-                    if (count > data.max_size() / stride)
-                        return heapStatus(f, in, {kernel::HeapError::ResourceLimit});
-                    data.resize(count * stride);
-                    for (std::size_t j = 0; j < count; ++j)
-                        array->getForSV(j, std::span{data}.subspan(j * stride, stride));
-                    const auto value = heap_.fromValues(heapPlan().containers()[frame.type.detail.index()], data);
-                    if (!heapStatus(f, in, value.status)) return false;
-                    writeFrame(op.asFrame(), W4{value.value.bits, 0});
-                    continue;
-                }
-                std::vector<W4> words(chunksOf(frame.type));
-                const auto n = sir::elementCount(frame);
-                for (std::size_t j = 0; j < n; ++j) {
-                    array->getForSV(j, words);
-                    writeFrame(op.asFrame(), j, words);
-                }
-            } else if (code == 'B' || code == 'L')
-                writeFrame(op.asFrame(), 0, vectors[i].result(typeOf(op).width));
-            else
-                writeFrame(op.asFrame(), dpiResult(code, args[i]));
+        for (std::size_t i = 3; i < ops.size(); ++i) {
+            const auto& words = values[i];
+            if (words.empty()) continue;  // C has no element to write.
+            const auto& op = ops[i];
+            const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
+            if (sir::isContainer(frame.type)) {
+                // The call owns its range, including through a suspended
+                // export. Rebuild a value without touching input aliases.
+                const auto value = heap_.fromValues(heapPlan().containers()[frame.type.detail.index()], words);
+                if (!heapStatus(f, in, value.status)) return false;
+                writeFrame(op.asFrame(), W4{value.value.bits, 0});
+                continue;
+            }
+            const auto stride = chunksOf(frame.type);
+            for (std::size_t j = 0; j * stride < words.size(); ++j)
+                writeFrame(op.asFrame(), j, std::span{words}.subspan(j * stride, stride));
         }
         return true;
     }

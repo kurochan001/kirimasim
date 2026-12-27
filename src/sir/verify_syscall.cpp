@@ -194,50 +194,100 @@ bool dpiType(char code, Type type) {
     }
 }
 
+/// The variable that a value of a DPI formal is in: a frame variable, or the
+/// storage of a formal of an exported subroutine.
+struct DpiStorage {
+    Type type;
+    std::span<const ArrayDim> dims;
+};
+
+/// Whether the variables of a formal of an array or a structure have its
+/// types, and agree on the dimensions around their values.
+bool dpiAggregate(const DpiFormal& formal, std::span<const DpiStorage> values) {
+    const auto leaves = dpiLeaves(formal.type);
+    std::span<const ArrayDim> before;
+    std::size_t rank = 0;
+    for (std::size_t k = 0; k < leaves.size(); ++k) {
+        const auto& leaf = leaves[k];
+        const auto dims = values[k].dims;
+        if (!dpiType(dpiValueCode(leaf.code), values[k].type) || dims.size() < leaf.members)
+            return false;
+        if (k == 0) rank = dims.size() - leaf.members;
+        const auto around = rank + leaf.shared;
+        if (dims.size() != rank + leaf.members ||
+            (k != 0 && !std::ranges::equal(dims.first(around), before.first(around))))
+            return false;
+        before = dims;
+    }
+    // Only an open array can have an unsized packed dimension and no other.
+    return isDpiArray(formal.direction) ? rank != 0 || isUnsizedPacked(formal.code()) : rank == 0;
+}
+
+bool dpiBoundsFit(std::span<const ArrayDim> dims) {
+    return std::ranges::all_of(dims, [](const ArrayDim& dim) {
+        const auto [low, high] = std::minmax(dim.left, dim.right);
+        return low >= std::numeric_limits<int>::min() && high <= std::numeric_limits<int>::max() &&
+               high - low < std::numeric_limits<int>::max();
+    });
+}
+
+std::string_view dpiArgument(const Operands& values, const DpiFormal& formal,
+                             std::span<const Operand> ops) {
+    const char dir = dpiDirection(formal.direction), code = formal.code();
+    const bool array = isDpiArray(formal.direction);
+    if ((dir != 'i' && dir != 'o' && dir != 'm') || code == 'v' ||
+        (isUnsizedPacked(code) && (!array || isFixedDpiArray(formal.direction))))
+        return "invalid DPI argument signature";
+    if (!usesDpiFrames(formal))
+        return dpiType(code, values.value(ops[0])) ? std::string_view{} : "invalid DPI input type";
+    const std::string_view invalid =
+        !array ? formal.structure() ? "invalid DPI structure frame"
+                                    : "invalid DPI output or inout frame"
+        : isFixedDpiArray(formal.direction) ? "invalid DPI fixed array frame"
+                                            : "invalid DPI open array frame";
+    std::vector<DpiStorage> storage;
+    for (const auto& op : ops) {
+        const auto* frame = values.field(op);
+        if (!frame || (dir != 'i' && frame->readonly) || op.width || op.lsb || op.firstElem ||
+            op.numElems)
+            return invalid;
+        if (!dpiBoundsFit(frame->dims))
+            return isFixedDpiArray(formal.direction) || !array
+                       ? "DPI fixed array bounds exceed the C range"
+                       : "DPI open array bounds exceed the C query range";
+        storage.push_back({frame->type, frame->dims});
+    }
+    if (array && storage[0].dims.empty()) {
+        // One run-time dimension, or none but an unsized packed one.
+        const auto element = dpiArrayElement(values.d, *values.field(ops[0]), formal);
+        return !formal.structure() && dpiType(dpiValueCode(code), element) ? std::string_view{}
+                                                                           : invalid;
+    }
+    return dpiAggregate(formal, storage) ? std::string_view{} : invalid;
+}
+
 std::string_view dpiContract(const Operands& values, const Instr& in) {
     const auto& ops = in.operands;
     const auto& name = ops[1].text;
     if (!validDpiLinkageName(name)) return "invalid DPI linkage name";
     const auto& sig = ops[2].text;
-    if (sig.empty() || sig.size() % 2 != 1 || sig.front() == 'B' || sig.front() == 'L' ||
+    const auto formals = dpiFormals(sig);
+    if (!formals || sig.front() == 'B' || sig.front() == 'L' ||
         !dpiType(sig.front() == 'T' ? 'v' : sig.front(), in.type))
         return "invalid DPI function signature or result";
-    const auto count = sig.size() / 2;
+    const auto count = dpiOperandCount(*formals);
     if (ops.size() != count + 3) {
         const auto& scope = ops.back();
         if (ops.size() != count + 4 || !scope.namesScope() || scope.text.empty() ||
             scope.text.find('\0') != std::string::npos)
             return "invalid DPI arity or declaring scope";
     }
-    for (std::size_t i = 0; i < sig.size() / 2; ++i) {
-        const char dir = sig[2 * i + 1], code = sig[2 * i + 2];
-        const auto& op = ops[i + 3];
-        if (isDpiArray(dir)) {
-            const auto* frame = values.field(op);
-            if (!frame || (dpiDirection(dir) != 'i' && frame->readonly) || code == 's' ||
-                code == 'p' || code == 'v' ||
-                !dpiType(code, dpiArrayElement(values.d, *frame, dir)) || op.width || op.lsb ||
-                op.firstElem || op.numElems)
-                return isFixedDpiArray(dir) ? "invalid DPI fixed array frame"
-                                            : "invalid DPI open array frame";
-            for (const auto dim : frame->dims) {
-                const auto low = std::min(dim.left, dim.right),
-                           high = std::max(dim.left, dim.right);
-                if (low < std::numeric_limits<int>::min() ||
-                    high > std::numeric_limits<int>::max() ||
-                    high - low >= std::numeric_limits<int>::max())
-                    return isFixedDpiArray(dir) ? "DPI fixed array bounds exceed the C range"
-                                                : "DPI open array bounds exceed the C query range";
-            }
-        } else if (dir == 'i') {
-            if (code == 'v' || !dpiType(code, values.value(op))) return "invalid DPI input type";
-        } else {
-            const auto* frame = values.field(op);
-            if ((dir != 'o' && dir != 'm') || !frame || !frame->dims.empty() || frame->readonly ||
-                code == 'v' || !dpiType(code, frame->type) || op.width || op.lsb || op.firstElem ||
-                op.numElems)
-                return "invalid DPI output or inout frame";
-        }
+    std::size_t next = 3;
+    for (const auto& formal : *formals) {
+        const auto error =
+            dpiArgument(values, formal, std::span(ops).subspan(next, formal.operands()));
+        if (!error.empty()) return error;
+        next += formal.operands();
     }
     return {};
 }
@@ -269,31 +319,38 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
 
 bool validDpiExport(const Design& design, const Subroutine& sub) {
     const auto& sig = sub.dpiSignature;
+    const auto formals = dpiFormals(sig);
     const bool task = sub.kind == SubroutineKind::Task;
     if (!validDpiLinkageName(sub.dpiExport) || sub.dpiScope.empty() ||
         sub.dpiScope.find('\0') != std::string::npos ||
-        (!task && (sub.kind != SubroutineKind::Function || sub.mayWait)) ||
-        sig.size() != 1 + 2 * sub.params.size() || (sig.front() == 'T') != task ||
+        (!task && (sub.kind != SubroutineKind::Function || sub.mayWait)) || !formals ||
+        dpiOperandCount(*formals) != sub.params.size() || (sig.front() == 'T') != task ||
         !dpiType(task ? 'v' : sig.front(), sub.returnType) ||
         std::string_view("BL").find(sig.front()) != std::string_view::npos)
         return false;
-    for (std::size_t i = 0; i < sub.params.size(); ++i) {
-        const auto& param = sub.params[i];
-        const char code = sig[2 + 2 * i];
-        const char direction = sig[1 + 2 * i];
-        if (!((direction == 'i' && param.dir == Direction::Input) ||
-              (direction == 'm' && param.dir == Direction::Inout) ||
-              (direction == 'o' && param.dir == Direction::Output)) ||
-            code == 'v' || !dpiType(code, param.type))
+    auto params = std::span(sub.params);
+    for (const auto& formal : *formals) {
+        const char dir = dpiDirection(formal.direction);
+        // An exported subroutine has no open arrays (35.5.6.1).
+        if ((dir != 'i' && dir != 'o' && dir != 'm') || isUnsizedPacked(formal.code()) ||
+            (dir != formal.direction && !isFixedDpiArray(formal.direction)))
             return false;
-        if (param.frameVar != kNone) {
-            if (param.frameVar.index() >= sub.frame.size() ||
-                !sub.frame[param.frameVar.index()].dims.empty())
+        std::vector<DpiStorage> storage;
+        for (const auto& param : params.first(formal.operands())) {
+            const bool automatic = param.frameVar != kNone;
+            if (param.dir != (dir == 'i'   ? Direction::Input
+                              : dir == 'o' ? Direction::Output
+                                           : Direction::Inout) ||
+                (automatic ? param.frameVar.index() >= sub.frame.size()
+                           : param.slot.index() >= design.slots.size()))
                 return false;
-        } else if (param.slot.index() >= design.slots.size() ||
-                   !design.slot(param.slot).dims.empty()) {
-            return false;
+            const auto& dims =
+                automatic ? sub.frame[param.frameVar.index()].dims : design.slot(param.slot).dims;
+            if (!dpiBoundsFit(dims)) return false;
+            storage.push_back({param.type, dims});
         }
+        if (!dpiAggregate(formal, storage)) return false;
+        params = params.subspan(formal.operands());
     }
     return true;
 }

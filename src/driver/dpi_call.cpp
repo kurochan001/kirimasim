@@ -106,10 +106,13 @@ struct Cell {
 class NativeCall final : public vm::DpiFunction {
 public:
     NativeCall(void* address, std::string_view signature)
-        : address_(address), signature_(signature) {}
+        : address_(address), signature_(signature),
+          formals_(sir::dpiFormals(signature_).value_or(std::vector<sir::DpiFormal>{})) {}
     bool prepare() {
-        for (std::size_t i = 1; i < signature_.size(); i += 2)
-            types_.push_back(signature_[i] == 'i' ? abiType(signature_[i + 1]) : &ffi_type_pointer);
+        // A structure or an array passes an address or a handle (H.8.6, H.8.7).
+        for (const auto& formal : formals_)
+            types_.push_back(sir::usesDpiFrames(formal) ? &ffi_type_pointer
+                                                        : abiType(formal.code()));
         if (types_.size() > std::numeric_limits<unsigned>::max()) return false;
         return ffi_prep_cif(&cif_, FFI_DEFAULT_ABI, static_cast<unsigned>(types_.size()),
                             abiType(signature_.front()), types_.data()) == FFI_OK;
@@ -118,24 +121,25 @@ public:
         std::vector<Cell> cells(args.size());
         std::vector<void*> pointers(args.size()), argv(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
-            const char dir = signature_[2 * i + 1];
-            if (sir::isDpiArray(dir)) {
+            const auto& formal = formals_[i];
+            if (sir::isDpiArray(formal.direction) || formal.structure()) {
                 cells[i].put(args[i].handle);
                 argv[i] = cells[i].bytes.data();
                 continue;
             }
-            cells[i].encode(signature_[2 * i + 2], args[i]);
+            const char code = formal.code();
+            cells[i].encode(code, args[i]);
             pointers[i] = cells[i].bytes.data();
-            const char code = signature_[2 * i + 2];
             // Packed data always passes its first canonical word by address.
-            const bool byValue = signature_[2 * i + 1] == 'i' || code == 'B' || code == 'L';
+            const bool byValue = formal.direction == 'i' || code == 'B' || code == 'L';
             argv[i] = byValue ? pointers[i] : static_cast<void*>(&pointers[i]);
         }
         Cell result;
         ffi_call(&cif_, FFI_FN(address_), result.bytes.data(), argv.data());
         for (std::size_t i = 0; i < args.size(); ++i) {
-            if (signature_[2 * i + 1] == 'm' || signature_[2 * i + 1] == 'o')
-                args[i] = cells[i].decode(signature_[2 * i + 2], false);
+            const auto& formal = formals_[i];
+            if ((formal.direction == 'm' || formal.direction == 'o') && !formal.structure())
+                args[i] = cells[i].decode(formal.code(), false);
         }
         return result.decode(signature_.front(), true);
     }
@@ -143,6 +147,7 @@ public:
 private:
     void* address_;
     std::string signature_;
+    std::vector<sir::DpiFormal> formals_;  ///< Views into the signature.
     std::vector<ffi_type*> types_;
     // ffi_call accepts a non-const prepared interface. Its ABI is named, as
     // the enumeration of Linux's libffi has no zero value.

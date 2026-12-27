@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- DPI-C arguments of unpacked structures, also nested, with arrays as members and in arrays, laid out as the C compiler lays out the corresponding `struct`; arrays of strings and chandles; formals with sized and unsized dimensions together; unsized packed dimensions, as `input logic [] v`; and arrays and structures as arguments of exported subroutines (35.5.6, H.7.8, H.8.10.1, H.12.1).
 - Constraints may call functions of the design, as `x == f(y)` (18.5.11). The random variables that are arguments are chosen first, without a look at the constraints that use the result, so the call can fail where another choice would have worked ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#functions-in-constraints-18511-approved-2026-12-27)).
 - `null` for the handles of covergroups: it can be assigned, passed, returned, chosen and compared with, as `if (cg == null)` (19.3).
 - The coverage file gives each bin its name, as `v[3]`, `auto[RED]` or `<low,write>` (`name`, 19.5.1 to 19.5.3, 19.6), and `type_option.merge_instances` merges instances whose arguments give them other bins, by these names (19.11.3) ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md#names-of-bins-approved-2026-12-27)).

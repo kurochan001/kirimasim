@@ -361,9 +361,18 @@ Use the packed accessors in `svdpi.h` with **bit offsets from the least signific
 
 For a function imported as `"DPI"` (deprecated), use `svBitPackedArrRef` or `svLogicPackedArrRef` for a packed argument. Access it during the call with the SV 3.1a routines such as `svGetLogicVec32` and `svPutPartSelectLogic`. Allocate `SV_CANONICAL_SIZE(width)` words for a whole value. Use one version string per C name. For task imports and exports use `"DPI-C"`.
 
-When all unpacked ranges are specified on the formal, C receives a pointer to contiguous elements. For `input int a[3:-1]`, declare `const int *a` in C. C element `a[0]` corresponds to SV formal element `a[-1]`, and `a[4]` corresponds to `a[3]`. Each dimension runs from its lowest index upward, with the last dimension varying fastest. The SV copy between actual and formal follows declaration order. Output and inout copy back on return. Mixing sized and unsized unpacked dimensions on one formal is unsupported.
+When all unpacked ranges are specified on the formal, C receives a pointer to contiguous elements. For `input int a[3:-1]`, declare `const int *a` in C. C element `a[0]` corresponds to SV formal element `a[-1]`, and `a[4]` corresponds to `a[3]`. Each dimension runs from its lowest index upward, with the last dimension varying fastest. The SV copy between actual and formal follows declaration order. Output and inout copy back on return.
 
-A fixed-size unpacked array, a one-dimensional dynamic array or a queue can bind to a DPI-C open array formal such as `input int data[]`. The C function receives an `svOpenArrayHandle`. Use `svLeft(data, 1)` and `svRight(data, 1)` to discover the original index range, and `svGetArrElemPtr1(data, i)` to address a one-dimensional element by its SV index. The handle is valid for the duration of the call.
+An unpacked structure passes by address in every direction. Declare the same members in C, in the same order: `typedef struct { int id; string name; logic [39:0] data; } item_t;` with `input item_t x` corresponds to
+
+```c
+typedef struct { int id; const char *name; svLogicVecVal data[SV_PACKED_DATA_NELEMS(40)]; } item_t;
+void f(const item_t *x);
+```
+
+Structures may be nested, hold arrays, and be the elements of arrays. An array of strings is a `const char **`. An output starts at the default value of each member, and a string that C stores in an output or inout must have an address when the function returns; kirimasim copies it.
+
+A fixed-size unpacked array, a one-dimensional dynamic array or a queue can bind to a DPI-C open array formal such as `input int data[]`. The C function receives an `svOpenArrayHandle`. Use `svLeft(data, 1)` and `svRight(data, 1)` to discover the original index range, and `svGetArrElemPtr1(data, i)` to address a one-dimensional element by its SV index. The handle is valid for the duration of the call. The elements may also be strings and chandles, and structures when the actual has a fixed size. A formal may also mix the two, as `input int a[][3:0]`; the queries give the actual's range where the formal has `[]`, and the formal's elsewhere. With `input logic [] v`, a vector of any width passes as a handle: `svSize(v, 0)` is the width, and `svGetArrayPtr(v)` the address of its words.
 
 For a dynamic array or queue of length n, the indices run from 0 to n−1. An empty array has a valid handle with `svSize(data, 1)` equal to 0 and `svRight(data, 1)` equal to −1. C cannot change the length. Pass a fixed-size array to `output int data[]`. A dynamic array or queue is illegal there even when it has elements (7.7). Use `inout` to update a dynamic array or queue in place. A sized formal such as `output int data[3]` returns three elements even to an empty dynamic array. For a sized `input` or `inout`, match the length of the formal.
 
@@ -373,7 +382,7 @@ For a reflected module or generate scope, `svGetTimeUnit` and `svGetTimePrecisio
 
 Implement an imported task that returns without suspending as a C function returning `int`. Return zero on normal completion. A nonzero status for an active SV process reports a fatal error at the call site and exits with code 1. Context, scalar and packed arguments, and fixed-size arrays passed to open array formals work as for imported functions.
 
-An `export "DPI-C" function` declaration exposes its C linkage name. Call it from a C context import in the current scope, or select another instance with `svSetScope`. Exports accept scalar and packed input, output and inout arguments and return scalar values, including `string` and `chandle`. The C caller supplies writable output storage and passes packed vectors in 32-bit words, least significant first. On normal return, SV writes outputs back in formal declaration order.
+An `export "DPI-C" function` declaration exposes its C linkage name. Call it from a C context import in the current scope, or select another instance with `svSetScope`. Exports accept scalar, packed, structure and fixed-size array input, output and inout arguments and return scalar values, including `string` and `chandle`. The C caller supplies writable output storage and passes packed vectors in 32-bit words, least significant first. On normal return, SV writes outputs back in formal declaration order.
 
 A C context import task can call an `export "DPI-C" task` in the selected scope. When the SV task returns, it copies back its outputs and returns integer zero to C. The exported task may also wait, with a delay, an event control or `wait`: the C frame stays suspended with its locals while other processes run, and resumes in the calling process when the task returns. This works on macOS arm64 and on Linux x86-64 and arm64; elsewhere a call that needs to wait is a runtime error. A call from an imported function reports a runtime error.
 

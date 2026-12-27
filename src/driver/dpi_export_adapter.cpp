@@ -3,6 +3,7 @@
 #include "dpi_loader.h"
 
 #include "kirimasim/kernel/dpi_scopes.h"
+#include "kirimasim/sir/dpi.h"
 #include "native_model.h"
 #include <map>
 
@@ -82,7 +83,8 @@ template<class T> T decode(std::uint64_t x) {
         std::to_string(entry) + "ULL));\n";
     std::size_t index = 0;
     for (const auto& [name, sig] : entries) {
-        const auto count = sig.size() / 2;
+        const auto formals = sir::dpiFormals(sig).value_or(std::vector<sir::DpiFormal>{});
+        const auto count = formals.size();
         std::string prototype(scalarType(sig.front()));
         prototype += " export_" + std::to_string(index++) + "(";
         std::string inputs;
@@ -92,11 +94,14 @@ template<class T> T decode(std::uint64_t x) {
                 inputs += ',';
             }
             const auto arg = "arg" + std::to_string(i);
-            const auto dir = sig[2 * i + 1], code = sig[2 * i + 2];
+            const auto& formal = formals[i];
+            const auto dir = sir::dpiDirection(formal.direction), code = formal.code();
+            // Only the address of an array or a structure matters here.
+            const bool memory = formal.structure() || sir::isDpiArray(formal.direction);
             const bool packed = code == 'B' || code == 'L';
-            if (packed && dir == 'i') prototype += "const ";
-            prototype += scalarType(code);
-            if (packed || dir != 'i') prototype += '*';
+            if ((memory || packed) && dir == 'i') prototype += "const ";
+            prototype += memory ? "void" : scalarType(code);
+            if (memory || packed || dir != 'i') prototype += '*';
             prototype += " " + arg;
             inputs += "encode(" + arg + ")";
         }
