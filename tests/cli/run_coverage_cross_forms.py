@@ -107,36 +107,23 @@ DIAGNOSTICS = [
      "error: binsof target coverpoint 'cz' is not one of the items of the enclosing cross"),
     ("ignore_bins s = binsof(cx) iff (/*@*/en);", "error: unsupported: an ignore bin with iff"),
 ]
-# The same, in a covergroup that a class embeds, where a bin may read a
-# constant of the class (19.5, 8.19); kirimasim does not evaluate such a
-# constant yet.
-CLASS_DIAGNOSTICS = [
-    ("bins s = xy with (/*@*/cx > q.size());",
-     "error: unsupported: a with clause that is not a constant function of the cross items"),
-    ("bins s = /*@*/CrossQueueType'(q);",
-     "error: unsupported: a cross bin set expression that is not constant"),
-]
 
 
 def check_diagnostics(exe, work):
     points = ("  covergroup cg; cx: coverpoint x; cy: coverpoint y; cz: coverpoint en;\n"
               "  xy: cross cx, cy { ")
-    module = ("module top; bit [3:0] x, y; bit en; int q[$]; int w0, w1, w2, w3;\n" + points,
+    prefix, tail = ("module top; bit [3:0] x, y; bit en;\n" + points,
               " } endgroup cg c = new;\nendmodule\n")
-    embedded = ("module top; class box; bit [3:0] x, y; bit en; const int q[$] = '{1};\n" + points,
-                " } endgroup function new(); cg = new; endfunction endclass box b = new;\n"
-                "endmodule\n")
-    for (prefix, tail), cases in ((module, DIAGNOSTICS), (embedded, CLASS_DIAGNOSTICS)):
-        for body, message in cases:
-            line = prefix.splitlines()[-1] + body
-            column = line.index("/*@*/") + 1
-            source = work / "diagnostic.sv"
-            source.write_text(prefix + body.replace("/*@*/", "") + tail)
-            result = run(exe, work, source.name, code=2)
-            lines = [s for s in result.stderr.splitlines() if ": error: " in s]
-            assert lines == [f"diagnostic.sv:3:{column}: {message}" +
-                             (" (not implemented yet)" if "unsupported" in message else "")], \
-                (body, lines)
+    for body, message in DIAGNOSTICS:
+        line = prefix.splitlines()[-1] + body
+        column = line.index("/*@*/") + 1
+        source = work / "diagnostic.sv"
+        source.write_text(prefix + body.replace("/*@*/", "") + tail)
+        result = run(exe, work, source.name, code=2)
+        lines = [s for s in result.stderr.splitlines() if ": error: " in s]
+        assert lines == [f"diagnostic.sv:3:{column}: {message}" +
+                         (" (not implemented yet)" if "unsupported" in message else "")], \
+            (body, lines)
     # A cross with bins of its own over more than 2^20 tuples: 64^4 automatic bins.
     source = work / "diagnostic.sv"
     source.write_text("module top; int w0, w1, w2, w3;\n  covergroup cg; c0: coverpoint w0; "

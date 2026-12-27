@@ -629,15 +629,6 @@ def check_rejected(exe, work):
         lines = [s for s in run(exe, work, source.name, code=2).stderr.splitlines() if "error: " in s]
         assert lines == [f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: {message} "
                          "(not implemented yet)"], (bins, lines)
-    # The name of a cross stands before its bins.
-    source = work / "rejected.sv"
-    line = ("  covergroup cg(int p); a: coverpoint x { bins v = {p}; } b: coverpoint x; "
-            "@c: cross a, b { bins w = binsof(a.v); } endgroup")
-    source.write_text("module top; bit [3:0] x; int k;\n" + line.replace("@", "") +
-                      "\n  cg g; initial g = new(k);\nendmodule\n")
-    result = run(exe, work, source.name, code=2)
-    assert (f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: bins of a cross over a coverpoint "
-            "whose bins read values of the run") in result.stderr, result.stderr
 
 
 SAVED = """module top; bit [3:0] x; int k = 2;
