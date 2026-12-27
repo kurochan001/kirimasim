@@ -4918,6 +4918,8 @@ MUTANTS = [
     ("vm: await returns before the process ends", "src/vm/vm.cpp",
      "                        if (binding->ended) {\n",
      "                        if (true) {\n"),
+    ("front: disable of an expect's name discards only reports", "src/front/lower_stmt.cpp",
+     "        return concurrent->assertionKind != ast::AssertionKind::Expect;\n", "        return true;\n"),
     # Semaphores and mailboxes (docs/notes/p5-semaphore-mailbox-proposal.md).
     ("vm: a negative semaphore get passes its key-count check", "src/vm/vm.cpp",
      "                        if (count < 0) {\n                            designError(f, in, \"negative semaphore key count\");",

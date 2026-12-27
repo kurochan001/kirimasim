@@ -33,11 +33,19 @@
 namespace kirimasim::front {
 
 namespace {
-
 using sir::Op;
 using sir::Operand;
 using sir::Type;
 
+/// Whether an assertion leaves a report or an attempt behind it, which a
+/// disable of its label discards (16.4.4). An expect waits for its attempt,
+/// so its name is that of any other statement that waits (9.6.2, 16.17).
+bool leavesReport(const ast::Statement& s) {
+    if (const auto* concurrent = s.as_if<ast::ConcurrentAssertionStatement>())
+        return concurrent->assertionKind != ast::AssertionKind::Expect;
+    const auto* immediate = s.as_if<ast::ImmediateAssertionStatement>();
+    return immediate != nullptr && immediate->isDeferred;
+}
 }  // namespace
 
 sir::BlockId Lowerer::breakTarget(std::size_t loop) {
@@ -1198,10 +1206,7 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
         [&](auto& v, const ast::BlockStatement& b) {
             if (b.blockKind == ast::StatementBlockKind::Sequential) {
                 const bool named = b.blockSymbol != nullptr && !b.blockSymbol->name.empty();
-                if (named && (b.body.kind == ast::StatementKind::ConcurrentAssertion ||
-                              (b.body.kind == ast::StatementKind::ImmediateAssertion &&
-                               b.body.as<ast::ImmediateAssertionStatement>().isDeferred)))
-                    assertionLabels_.insert(b.blockSymbol);
+                if (named && leavesReport(b.body)) assertionLabels_.insert(b.blockSymbol);
                 if (named) bodies.back().blocks.push_back(b.blockSymbol);
                 v.visitDefault(b);
                 if (named) bodies.back().blocks.pop_back();
