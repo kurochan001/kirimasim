@@ -75,6 +75,42 @@ CASES = {
   initial begin p = process::self(); #1 assert final (ok) else $display("reported");
     p.suspend(); $display("on at %0d", $time); end
   initial begin #3 p.resume(); end""", 0, ["reported", "on at 3"], ""),
+    # Nor is going on in the same time slot, before the report matures (16.4.1).
+    "report_in_same_slot": ("""process p; bit ok;
+  initial begin p = process::self(); #1 assert #0 (ok) else $display("reported");
+    p.suspend(); $display("on at %0d", $time); end
+  initial begin #1 #0 p.resume(); end""", 0, ["on at 1", "reported"], ""),
+    # The condition of its wait is not evaluated while it is suspended.
+    "condition_not_evaluated": ("""int v; process p;
+  function automatic bit seen(int x);
+    if (x > 0) $display("asked for %0d", x);
+    return x == 3;
+  endfunction
+  initial begin p = process::self(); wait (seen(v)); $display("on at %0d", $time); end
+  initial begin #1 p.suspend(); $display("suspended"); #1 v = 1; #1 v = 2; #1 v = 3;
+    $display("resume"); p.resume(); end""",
+                                0, ["suspended", "resume", "asked for 3", "on at 4"], ""),
+    # Beside logic that generated code runs, whose processes keep their waits.
+    "beside_an_island": ("""bit clk; int n; process p; logic [7:0] a, b, c;
+  assign b = a + 1; assign c = b ^ 8'h55;
+  always_ff @(posedge clk) begin p = process::self(); n <= n + 1; end
+  initial begin a = 1; #1 clk = 1; #1 clk = 0; p.suspend(); #1 clk = 1; #1 clk = 0;
+    #1 p.resume(); #1 $display("%0d %h", n, c); clk = 1; #1 $display("%0d", n); end""",
+                         0, ["1 57", "2"], ""),
+    # The changes of an object, before and during a suspension.
+    "object_changed_before": ("""class c; int v; endclass
+  c o = new; process p;
+  initial begin p = process::self(); @(o.v) $display("on at %0d", $time); end
+  initial begin #1 o.v = 1; p.suspend(); #1 p.resume(); end""", 0, ["on at 2"], ""),
+    "object_changed_during": ("""class c; int v; endclass
+  c o = new; process p;
+  initial begin p = process::self(); @(o.v) $display("on at %0d", $time); end
+  initial begin #1 p.suspend(); #1 o.v = 1; p.resume(); #1 o.v = 2; end""",
+                              0, ["on at 3"], ""),
+    "killed_while_suspended": ("""process p;
+  initial begin p = process::self(); #5 $display("never"); end
+  initial begin #1 p.suspend(); p.kill(); $display("%s", p.status().name()); p.resume();
+    #9 $display("%s", p.status().name()); end""", 0, ["KILLED", "KILLED"], ""),
     # A run of its own: resumed before its turn, it goes on once.
     "before_its_turn": ("""process p; int n;
   initial begin p = process::self(); #1 n++; $display("on at %0d, %0d", $time, n); end

@@ -451,7 +451,6 @@ void Scheduler::markProcessDone(ProcessId p) {
     Process& process = processes_[p.index()];
     if (process.done) return;
     process.done = true;
-    process.suspended = process.due = false;
     if (process.runtimeCreated) --liveRuntime_;
 }
 
@@ -567,7 +566,6 @@ void Scheduler::kill(ProcessId p) {
 }
 
 void Scheduler::suspend(ProcessId p) {
-    flushHeapChanges();  // What changed before still counts.
     Process& proc = processes_[p.index()];
     if (proc.done || proc.suspended) return;
     proc.suspended = true;
@@ -577,7 +575,6 @@ void Scheduler::suspend(ProcessId p) {
 }
 
 void Scheduler::resume(ProcessId p) {
-    flushHeapChanges();  // What changed while it was suspended does not count.
     Process& proc = processes_[p.index()];
     if (proc.done || !proc.suspended) return;
     proc.suspended = false;
