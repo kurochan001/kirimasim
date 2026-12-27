@@ -14352,6 +14352,7 @@ private:
             case SysTask::CoverageTypeCount:
             case SysTask::CoverageOverall:
             case SysTask::CoverageDatabase:
+            case SysTask::CoverageLoad:
             case SysTask::CoverageControl:
             case SysTask::CoverageItems:
             case SysTask::CoverageSave:

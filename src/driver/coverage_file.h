@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace kirimasim::driver {
 struct RunResult;
@@ -23,4 +24,17 @@ struct CoveragePaths {
 std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
                           const sir::VerifiedDesign& design, const kernel::Coverage& coverage,
                           std::span<const kernel::CoverResult> covers, RunResult& report);
+
+/// Reads the functional part of files that writeCoverage or
+/// tools/merge_coverage.py has written for the same design.
+class CoverageReader final : public kernel::CoverageFiles {
+public:
+    explicit CoverageReader(const sir::VerifiedDesign& design) : verified_(design) {}
+    Status read(const std::string& path, std::vector<kernel::LoadedCoverage>& instances,
+                std::string& error) override;
+
+private:
+    const sir::VerifiedDesign& verified_;
+    std::string design_;  ///< The digest of the design, once a file is read.
+};
 }  // namespace kirimasim::driver

@@ -247,6 +247,39 @@ struct CoverageScore {
     double percentage = 0;
 };
 
+/// A covergroup instance as a coverage file gives it.
+struct LoadedCoverage {
+    struct Item {
+        std::uint32_t ordinal = 0;  ///< Its number among the items of the declaration.
+        bool cross = false;
+        std::string label;
+        std::array<std::uint32_t, 3> source{};
+        std::uint32_t bins = 0;
+        CoverageOptions options;
+        /// The hits and names of the bins and then of the default bins.
+        std::vector<std::uint64_t> hits;
+        std::vector<std::string> names;
+    };
+    std::array<std::uint64_t, 5> id{};
+    std::string type;
+    /// Those that the file gives; of the weight only whether it is 0.
+    CoverageOptions options;
+    std::vector<Item> items;  ///< In the order of their numbers.
+};
+/// Reads coverage files for $load_coverage_db (19.9). The program that writes
+/// them gives the context one.
+class CoverageFiles {
+public:
+    enum class Status : std::uint8_t { Read, Absent, Invalid };
+    CoverageFiles() = default;
+    CoverageFiles(const CoverageFiles&) = delete;
+    CoverageFiles& operator=(const CoverageFiles&) = delete;
+    virtual ~CoverageFiles() = default;
+    /// The instances of the file, or for an invalid one what is wrong with it.
+    virtual Status read(const std::string& name, std::vector<LoadedCoverage>& instances,
+                        std::string& error) = 0;
+};
+
 class Coverage {
 public:
     using Type = std::uint32_t;
@@ -278,7 +311,24 @@ public:
     /// The name of a counter of an item of the instance (19.5.1 to 19.5.3,
     /// 19.6); empty if its record does not have the names.
     std::string binName(Handle, std::uint32_t item, std::uint32_t counter) const;
-    std::optional<Handle> construct(Type);
+    /// An instance that load() has made for this construction goes on from its
+    /// counts, unless it has other bins: `dropped` says so.
+    std::optional<Handle> construct(Type, bool* dropped = nullptr);
+    /// Whether an instance of a coverage file is one of this definition.
+    bool fits(Type, const LoadedCoverage&) const;
+    /// A definition with the bins of a file, for a construction that lays out
+    /// its own and has not run: `items` has all but the bins.
+    std::optional<Type> defineLoaded(std::vector<CoverageItem> items, const LoadedCoverage&,
+                                     std::optional<Declaration>);
+    /// The instance of a file that the run has not constructed so far, without
+    /// its counts; and the counts of a file for an instance, with saturation.
+    std::optional<Handle> expect(Type, const LoadedCoverage&);
+    bool load(Handle, const LoadedCoverage&);
+    /// The definition of an instance.
+    std::optional<Type> typeOf(Handle h) const {
+        if (h == 0 || h > instances_.size()) return {};
+        return instances_[h - 1].type;
+    }
     bool enable(Handle, bool);
     std::optional<bool> enabled(Handle) const;
     /// start() and stop() of one point or cross of an instance (19.8). A
@@ -439,6 +489,9 @@ private:
         std::vector<CoverageItem> items;
         std::vector<std::uint32_t> offsets;
         std::vector<CrossTable> crosses;  ///< One per item; empty unless needed.
+        /// The names of the counters of each item, of a definition with the
+        /// bins of a coverage file; else empty.
+        std::vector<std::vector<std::string>> loadedNames{};
     };
     /// The name of a counter of an item (19.5.1 to 19.5.3, 19.6), or nothing
     /// if its record has none.
@@ -482,6 +535,10 @@ private:
     std::vector<std::uint8_t> setScratch_;
     std::vector<Advance> advanceScratch_;
     std::vector<Position> positionScratch_;
+    /// A new instance, which has no place among the others yet.
+    Instance make(Type) const;
+    /// Whether two definitions have the same bins by number and name.
+    static bool sameCatalog(const Definition&, const Definition&);
     std::optional<CoverageScore> mergedScore(const Instance& reference, std::uint32_t item) const;
     /// Whether type queries of the declaration merge its instances.
     bool merged(const Definition&) const;
@@ -491,6 +548,9 @@ private:
     std::vector<Definition> types_;
     std::map<std::uint32_t, std::uint64_t> declared_;  ///< Instances so far, by declaration.
     std::map<Site, std::uint64_t> constructedAt_;      ///< Instances so far, by site.
+    /// The instances of coverage files that wait for their construction, by
+    /// site and number.
+    std::map<std::pair<Site, std::uint64_t>, Handle> expected_;
     /// Written type options, by declaration, item (UINT32_MAX: the group)
     /// and option.
     std::map<std::tuple<std::uint32_t, std::uint32_t, CoverageTypeOption>, std::int32_t>

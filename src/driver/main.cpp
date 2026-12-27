@@ -1619,6 +1619,8 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     if (!o.fusionReport.empty()) context.scheduler().enableFusionReport();
     report.stage = "simulation";
     report.precision = precision;
+    kirimasim::driver::CoverageReader coverageReader(*verified);
+    context.setCoverageFiles(&coverageReader);
     const auto result = kirimasim::vm::run(*verified, context, run);
     report.reason = result.reason;
     if (result.reason == k::EndReason::Internal) report.remember("internal", result.error);

@@ -276,6 +276,9 @@ bool CoverageItem::named() const {
 }
 
 std::string Coverage::binName(const Definition& type, std::size_t item, std::uint32_t counter) {
+    if (!type.loadedNames.empty())
+        return counter < type.loadedNames[item].size() ? type.loadedNames[item][counter]
+                                                       : std::string{};
     const auto& of = type.items[item];
     // A counter of the names of a point, or a bin that a cross declares.
     const auto listed = [&of](std::uint32_t index) -> std::string {
@@ -519,15 +522,11 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
     return id;
 }
 
-std::optional<Coverage::Handle> Coverage::construct(Type type) {
-    if (type >= types_.size()) return {};
-    auto& definition = types_[type];
+Coverage::Instance Coverage::make(Type type) const {
+    const auto& definition = types_[type];
     Instance instance;
     instance.type = type;
     instance.counts.resize(definition.offsets.back());
-    // A site whose constructions lay out their own bins has a definition for
-    // each layout, and one count.
-    instance.ordinal = constructedAt_[definition.site]++;
     instance.points.resize(definition.items.size());
     instance.stopped.assign(definition.items.size(), 0);
     // An instance starts with the options of its definition (19.7).
@@ -540,12 +539,34 @@ std::optional<Coverage::Handle> Coverage::construct(Type type) {
         instance.options[i + 1].weight = clamp(definition.items[i].weight);
         instance.options[i + 1].atLeast = clamp(definition.items[i].threshold);
     }
+    return instance;
+}
+
+std::optional<Coverage::Handle> Coverage::construct(Type type, bool* dropped) {
+    if (type >= types_.size()) return {};
+    auto& definition = types_[type];
+    auto instance = make(type);
+    // A site whose constructions lay out their own bins has a definition for
+    // each layout, and one count.
+    instance.ordinal = constructedAt_[definition.site]++;
     // A unique name until option.name or set_inst_name gives one.
     const auto number = definition.declaration ? declared_[definition.declaration->ordinal]++
                                                : definition.constructed;
     instance.generatedName = definition.name + "_" + std::to_string(number);
-    instances_.push_back(std::move(instance));
     ++definition.constructed;
+    if (const auto at = expected_.find({definition.site, instance.ordinal});
+        at != expected_.end()) {
+        const auto handle = at->second;
+        expected_.erase(at);
+        auto& waiting = instances_[handle - 1];
+        if (waiting.type == type || sameCatalog(types_[waiting.type], definition))
+            instance.counts = std::move(waiting.counts);
+        else if (dropped)
+            *dropped = true;
+        waiting = std::move(instance);
+        return handle;
+    }
+    instances_.push_back(std::move(instance));
     return static_cast<Handle>(instances_.size());
 }
 

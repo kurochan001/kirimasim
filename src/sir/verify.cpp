@@ -5285,8 +5285,8 @@ private:
                         // $get_coverage (ASSERTION_COVERAGE_SPEC, "Results of P5.5").
                         if (ops.size() != 1 || in.type.kind != TypeKind::Real)
                             bad("invalid overall coverage query");
-                    } else if (name == "$coverage.database") {
-                        // $set_coverage_db_name: one string, void.
+                    } else if (name == "$coverage.database" || name == "$coverage.load") {
+                        // $set_coverage_db_name and $load_coverage_db: one string, void.
                         if (ops.size() != 2 || !isValue(1) || ty(1) != Type{TypeKind::String} ||
                             in.type != voidType())
                             bad("invalid coverage file name");

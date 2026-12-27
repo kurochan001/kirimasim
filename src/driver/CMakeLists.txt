@@ -72,7 +72,7 @@ configure_file(lib_toolchain.h.in ${CMAKE_CURRENT_BINARY_DIR}/lib_toolchain.h.ge
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/lib_toolchain.h
     INPUT ${CMAKE_CURRENT_BINARY_DIR}/lib_toolchain.h.gen)
 
-add_executable(kirimasim main.cpp result.cpp wave_capture.cpp coverage_file.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp dpi_loader.cpp lib_create.cpp child_process.cpp)
+add_executable(kirimasim main.cpp result.cpp wave_capture.cpp coverage_file.cpp json_reader.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp dpi_loader.cpp lib_create.cpp child_process.cpp)
 set_target_properties(kirimasim PROPERTIES ENABLE_EXPORTS ON)
 # DPI-C libraries and VPI plugins call these functions, and nothing in the
 # executable does, so ThinLTO on macOS removes them unless the linker is told

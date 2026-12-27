@@ -71,6 +71,9 @@ public:
     DpiScopes& dpiScopes() { return dpiScopes_; }
     Coverage& coverage() { return coverage_; }
     const Coverage& coverage() const { return coverage_; }
+    /// What reads the files of $load_coverage_db; null where there are none.
+    CoverageFiles* coverageFiles() const { return coverageFiles_; }
+    void setCoverageFiles(CoverageFiles* files) { coverageFiles_ = files; }
     Scheduler& scheduler() { return scheduler_; }
     [[nodiscard]] const Scheduler& scheduler() const { return scheduler_; }
     Output& output() { return output_; }
@@ -162,6 +165,7 @@ private:
     JobQueues jobQueues_;
     StackRange stack_;
     Coverage coverage_;
+    CoverageFiles* coverageFiles_ = nullptr;
 };
 
 /// The C handle of a context (abi.h), and back.
