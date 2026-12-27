@@ -1465,6 +1465,9 @@ set_tests_properties(tools/gen_fixed_row_element_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_row_method_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_row_method_matrix.py --check)
 set_tests_properties(tools/gen_row_method_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_row_dimensions_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_row_dimensions_matrix.py --check)
+set_tests_properties(tools/gen_row_dimensions_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_held_row_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_held_row_matrix.py --check)
 set_tests_properties(tools/gen_held_row_matrix PROPERTIES LABELS Tools)

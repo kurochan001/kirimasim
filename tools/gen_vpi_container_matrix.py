@@ -82,6 +82,11 @@ def row(rng):
     return "'{" + ', '.join(vector(5)(rng)[0] for _ in range(3)) + '}', None
 
 
+def table(rng):
+    pair = lambda: "'{" + ', '.join(vector(5)(rng)[0] for _ in range(2)) + '}'
+    return f"'{{{pair()}, {pair()}, {pair()}}}", None
+
+
 # element: its type, the dimension after those of the container, a value, and
 # the parts that hold one, with what each holds: bits of four states or, after
 # a minus, of two, an enumeration, a real or a string.
@@ -99,6 +104,8 @@ ELEMENTS = {
     'packed': ('parts', '', packed, {'': 8, '.h': 3, '.m': -4, '.l': 1}),
     'matrix': ('logic [1:0][3:0]', '', packed, {'': 8}),
     'row': ('logic [4:0]', '[2:0]', row, {f'[{i}]': 5 for i in (2, 1, 0)}),
+    'table': ('logic [4:0]', '[2:0][1:2]', table,
+              {f'[{i}][{j}]': 5 for i in (2, 1, 0) for j in (1, 2)}),
     'record': ('record', '', record,
                {'.a': -32, '.b': 4, '.s': 'string', '.f[1]': -3, '.f[2]': -3}),
     'measure': ('measure', '', measure, {'.r': 'real', '.n': -32}),
@@ -542,14 +549,15 @@ def watch():
 def others():
     """What the products above leave out."""
     yield ('facts', TYPES + '''module top; int q[$] = '{7, 8, 9}, n[$][], w[string], i = 1;
-logic [4:0] f[][2:0], b[3:0];
+logic [4:0] f[][2:0], b[3:0], g[$][2:0][1:2];
 record r[$]; class box; int l[$] = '{4, 5}; endclass box o = new, c[$];
 initial begin n = '{'{1, 2}, '{3}}; w["k"] = 5; f = new[2]; r = '{'{1, 2, "s", '{3, 4}}};
 c.push_back(o); $facts(q); $facts(q[1]); $facts(q[i]); $facts(q[$]); $facts("top.q", 2);
 $facts(n); $facts(n[0]); $facts(n[0][1]); $facts("top.n", 1, 0); $facts(w); $facts(w["k"]);
 $facts(f); $facts(f[1]); $facts(f[1][2]); $facts("top.f", 0, 1); $facts(r[0]); $facts(r[0].f);
 $facts("top.r[0].f", 2); $facts(o.l); $facts(o.l[1]); $facts(c[0].l[0]); $facts(b[2]);
-end endmodule
+g.push_back('{default: 5}); $facts(g); $facts(g[0]); $facts(g[0][2]); $facts(g[0][2][1]);
+$facts("top.g", 0, 1, 2); end endmodule
 ''',
       ['top.q vpiRegArray size 3 constant 1 ranges 0:2 indices in nothing',
        'top.q[1] vpiVarSelect size 32 constant 0 ranges 31:0 indices 1 in top.q',
@@ -572,7 +580,12 @@ end endmodule
        'o.l vpiRegArray size 2 constant 0 ranges 0:1 indices in top.o',
        'o.l[1] vpiVarSelect size 32 constant 0 ranges 31:0 indices 1 in o.l',
        'c[0].l[0] vpiVarSelect size 32 constant 0 ranges 31:0 indices 0 in c[0].l',
-       'top.b[2] vpiVarSelect size 5 constant 1 ranges 4:0 indices 2 in top.b'])
+       'top.b[2] vpiVarSelect size 5 constant 1 ranges 4:0 indices 2 in top.b',
+       'top.g vpiRegArray size 1 constant 1 ranges 0:0 2:0 1:2 indices in nothing',
+       'top.g[0] vpiVarSelect size 6 constant 0 ranges 2:0 1:2 indices 0 in top.g',
+       'top.g[0][2] vpiVarSelect size 2 constant 0 ranges 1:2 indices 2 0 in top.g',
+       'top.g[0][2][1] vpiVarSelect size 5 constant 0 ranges 4:0 indices 1 2 0 in top.g',
+       'top.g[0][1][2] vpiReg size 5 constant 0 ranges 4:0 indices 2 1 0 in top.g'])
     # An index that is a select has indices of its own. `$` is the last index of
     # the queue that it selects from (7.10.1).
     row = 'vpiVarSelect size %d constant 0 ranges %s:0 indices %s in top.n'

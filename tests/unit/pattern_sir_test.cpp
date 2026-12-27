@@ -461,7 +461,7 @@ TEST(PatternSir, RecordColumnsCheckRowShapeAndKeepOneOperandPerMember) {
     // when the first (also named in the layout) is correct.
     for (auto& column : p.d.types) {
         const auto saved = column.fixedRow;
-        for (const auto row :
+        for (const auto& row :
              {FixedRow{0, 1, u4(4)}, FixedRow{0, 3, s4(2)}, FixedRow{1, 0, s2(4)}}) {
             column.fixedRow = row;
             EXPECT_FALSE(verify(p.d).empty());

@@ -213,11 +213,14 @@ struct Field {
     TypeId type = kNone;  ///< Type table row of the field, if it needs one.
 };
 
-/// Fixed unpacked row stored by value in one dynamic-array cell (SIR_SPEC 5.8).
+/// Fixed unpacked row stored by value in one container cell (SIR_SPEC 5.8).
 struct FixedRow {
     std::int32_t left = 0;
     std::int32_t right = 0;
     Type leaf;
+    /// The dimensions of an element that has more than one. The range above
+    /// then counts its leaves from 0.
+    std::vector<ArrayDim> dims;
     friend bool operator==(const FixedRow&, const FixedRow&) = default;
 };
 

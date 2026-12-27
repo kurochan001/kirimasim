@@ -97,8 +97,8 @@ bool showsElement(const Design& d, const TypeEntry& t, PatternId element) {
     const auto& p = d.patterns[element.index()];
     if (p.kind != Kind::Array) return oneValue(p.kind) && p.value == t.value;
     const auto leaf = fixedLeaf(d, element);
-    return t.kind == TypeEntryKind::Assoc && t.fixedRow && leaf.count != 0 &&
-           leaf.type == t.fixedRow->leaf && leaf.cellType() == t.value;
+    return t.fixedRow && leaf.count != 0 && leaf.type == t.fixedRow->leaf &&
+           leaf.cellType() == t.value;
 }
 std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
     struct Work {

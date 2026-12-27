@@ -91,25 +91,13 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         row.kind = Kind::Container;
         row.value = wrapLevels(levels, leaves.front(), sl);
         row.element = patternLayout(*t.getArrayElementType(), sl);
-    } else if (t.isAssociativeArray() && printsKey(indexType(t))) {
-        // '{key:value, ...} in the order of the keys (SYSTEM_TASKS.md 3.9).
+    } else if (isDynamicContainer(t) || (t.isAssociativeArray() && printsKey(indexType(t)))) {
+        // An associative array shows '{key:value, ...} in the order of the
+        // keys (SYSTEM_TASKS.md 3.9), and an element that is a fixed-size
+        // array all of its own elements, from its one cell (SIR_SPEC.md 5.9).
         row.kind = Kind::Container;
         row.value = typeOf(t, sl);
         row.element = patternLayout(*t.getArrayElementType(), sl);
-    } else if (isDynamicContainer(t)) {
-        row.kind = Kind::Container;
-        row.value = withoutRows(typeOf(t, sl), sl);
-        const auto& element = t.isQueue() ? t.as<ast::QueueType>().elementType
-                                          : t.as<ast::DynamicArrayType>().elementType;
-        if (element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
-            sir::PatternLayout inner;
-            inner.kind = Kind::Container;
-            inner.value = design_.typeEntry(row.value.detail).value;
-            inner.element = patternLayout(*element.getArrayElementType(), sl);
-            row.element = sir::PatternId{static_cast<std::uint32_t>(design_.patterns.size())};
-            design_.patterns.push_back(std::move(inner));
-        } else
-            row.element = patternLayout(element, sl);
     } else {
         row.value = typeOf(t, sl);
         if (t.isEnum()) {
@@ -166,10 +154,6 @@ Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& 
         const auto captured = strength ? captureStrengthArgument(expression)
                                        : StrengthArgument{lowerExpr(expression), {}};
         Val value = captured.value;
-        if (sir::isContainer(value.type)) {
-            const auto plain = withoutRows(value.type, sl);
-            if (plain != value.type) value = copyContainer(value, plain, sl);
-        }
         argument.strength = captured.strength;
         // The vector of a union is no value to print in another way.
         const bool single =

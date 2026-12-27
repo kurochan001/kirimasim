@@ -31,6 +31,15 @@ bool isFixedArray(const ast::Type& type) {
 
 namespace {
 
+/// Whether a container holds elements of this type as one cell each: arrays
+/// of a fixed size, of any number of dimensions, of integral values (5.8).
+bool isPackedRow(const ast::Type& type) {
+    const ast::Type* element = &type;
+    while (isFixedArray(*element))
+        element = element->getArrayElementType();
+    return element != &type && element->isIntegral();
+}
+
 bool isQueueOrDynamic(const ast::Type& type) {
     const auto kind = type.getCanonicalType().kind;
     return kind == ast::SymbolKind::DynamicArrayType || kind == ast::SymbolKind::QueueType;
@@ -197,11 +206,12 @@ std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
 Type Lowerer::elementType(const ast::Type& element, std::optional<sir::FixedRow>& fixed,
                           slang::SourceLocation sl) {
     if (!isFixedArray(element)) return typeOf(element, sl);
-    // A bare container row retains its own single range (5.8).
-    const auto packed =
-        element.getArrayElementType()->isIntegral() ? packedRow(element, sl) : std::nullopt;
+    const auto packed = isPackedRow(element) ? packedRow(element, sl) : std::nullopt;
     if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
     fixed = packed->row;
+    std::vector<sir::ArrayDim> dims;
+    arrayElement(element, dims);
+    if (dims.size() > 1) fixed->dims = std::move(dims);
     return packed->value;
 }
 
@@ -286,14 +296,12 @@ bool Lowerer::isRow(const ast::Expression& e) const {
     }
     if (e.kind == ast::ExpressionKind::Call && e.as<ast::CallExpression>().isSystemCall()) {
         const auto name = e.as<ast::CallExpression>().getSubroutineName();
-        return (name == "pop_front" || name == "pop_back") &&
-               e.type->getArrayElementType()->isIntegral();
+        return (name == "pop_front" || name == "pop_back") && isPackedRow(*e.type);
     }
     if (e.kind != ast::ExpressionKind::ElementSelect) return false;
     const auto& from = *e.as<ast::ElementSelectExpression>().value().type;
     if (isFixedArray(from)) return isRow(e.as<ast::ElementSelectExpression>().value());
-    return (isQueueOrDynamic(from) || from.isAssociativeArray()) &&
-           e.type->getArrayElementType()->isIntegral();
+    return (isQueueOrDynamic(from) || from.isAssociativeArray()) && isPackedRow(*e.type);
 }
 
 bool Lowerer::isRowElement(const ast::Expression& e) const {

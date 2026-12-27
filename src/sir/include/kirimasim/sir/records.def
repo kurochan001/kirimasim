@@ -151,6 +151,7 @@ KIRIMASIM_SIR_RECORD(FixedRow, "fixedRow")
 KIRIMASIM_SIR_FIELD(FixedRow, left, value)
 KIRIMASIM_SIR_FIELD(FixedRow, right, value)
 KIRIMASIM_SIR_FIELD(FixedRow, leaf, value)
+KIRIMASIM_SIR_FIELD(FixedRow, dims, optional)
 
 KIRIMASIM_SIR_RECORD(EnumItem, "enumItem")
 KIRIMASIM_SIR_FIELD(EnumItem, name, value)

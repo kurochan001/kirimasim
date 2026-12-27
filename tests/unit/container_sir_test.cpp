@@ -195,6 +195,28 @@ TEST(ContainerSir, FixedRowBoundsAndLeafDomainMustMatchTheStoredValue) {
     }
 }
 
+TEST(ContainerSir, TheDimensionsOfARowCountItsLeaves) {
+    Design d;
+    TypeEntry row;
+    row.kind = TypeEntryKind::Queue;
+    row.value = u4(24);
+    d.types = {row};
+    const auto errors = [&](std::int32_t left, std::int32_t right, std::vector<ArrayDim> dims) {
+        d.types[0].fixedRow = FixedRow{left, right, s4(4), std::move(dims)};
+        return errorsOf(d);
+    };
+    EXPECT_EQ(errors(0, 5, {{2, 0}, {-1, 0}}), "");
+    EXPECT_EQ(errors(0, 5, {{1, 1}, {0, 2}, {4, 3}}), "");
+    const std::string refused = "invalid fixed container row dimensions";
+    // One dimension is the range itself, which else counts from 0.
+    EXPECT_NE(errors(0, 5, {{0, 5}}).find(refused), std::string::npos);
+    EXPECT_NE(errors(1, 6, {{2, 0}, {-1, 0}}).find(refused), std::string::npos);
+    EXPECT_NE(errors(0, 5, {{2, 0}, {0, 0}}).find(refused), std::string::npos);
+    EXPECT_NE(errors(0, 5, {{2, 0}, {0, 2}}).find(refused), std::string::npos);
+    EXPECT_NE(errors(0, 5, {{INT32_MIN, INT32_MAX}, {INT32_MIN, INT32_MAX}}).find(refused),
+              std::string::npos);
+}
+
 TEST(ContainerSir, FixedRowsAreEquivalentByLeafAndCountWhateverTheirBounds) {
     // 6.22.2: the bounds of a fixed-size array may differ, its size may not.
     bool keyed = false;
@@ -352,16 +374,21 @@ TEST_P(LaterFixedRow, IsWrittenOnlyWhenThereIsOne) {
     const std::string rows = printed(FixedRow{1, 0, s4(4)});
     ASSERT_FALSE(plain.empty());
     ASSERT_FALSE(rows.empty());
-    const auto mentions = [](const std::string& text) {
+    const auto mentions = [](const std::string& text, std::string_view word) {
         std::size_t n = 0;
-        for (auto at = text.find("fixedRow="); at != std::string::npos;
-             at = text.find("fixedRow=", at + 1))
+        for (auto at = text.find(word); at != std::string::npos; at = text.find(word, at + 1))
             ++n;
         return n;
     };
-    EXPECT_EQ(mentions(rows), mentions(plain) + 1);
+    EXPECT_EQ(mentions(rows, "fixedRow="), mentions(plain, "fixedRow=") + 1);
     EXPECT_FALSE(read(plain));
     EXPECT_EQ(read(rows), (FixedRow{1, 0, s4(4)}));
+    // The dimensions came later still.
+    const FixedRow table{0, 1, s4(4), {{3, 2}, {1, 1}}};
+    const std::string tables = printed(table);
+    EXPECT_EQ(read(tables), table);
+    EXPECT_EQ(mentions(rows, "dims="), mentions(plain, "dims="));
+    EXPECT_EQ(mentions(tables, "dims="), mentions(plain, "dims=") + 1);
 }
 
 INSTANTIATE_TEST_SUITE_P(ContainerSir, LaterFixedRow,

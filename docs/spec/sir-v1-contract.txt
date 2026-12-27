@@ -228,7 +228,7 @@ record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts ?elementDefault ?userDefault
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
 record InterfaceMember interfaceMember name type slots
-record FixedRow fixedRow left right leaf
+record FixedRow fixedRow left right leaf ?dims
 record EnumItem enumItem name value
 record Field field name lsb width type
 record UdpRow udpRow inputs state output

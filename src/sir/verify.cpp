@@ -1408,6 +1408,17 @@ private:
             isSigned(t.value) || isFourState(t.value) != isFourState(row->leaf) ||
             count * row->leaf.width != t.value.width)
             error(where, "invalid fixed container row width or leaf type");
+        if (row->dims.empty()) return;
+        std::uint64_t leaves = 1;
+        for (const auto& d : row->dims) {
+            const auto size =
+                static_cast<std::uint64_t>(std::abs(std::int64_t{d.left} - d.right)) + 1;
+            if (size > count / leaves)
+                return error(where, "invalid fixed container row dimensions");
+            leaves *= size;
+        }
+        if (row->dims.size() < 2 || row->left != 0 || row->right < 0 || leaves != count)
+            error(where, "invalid fixed container row dimensions");
     }
 
     /// Only fields of the selected record kind can survive interchange (SIR_SPEC 4.3, 9).

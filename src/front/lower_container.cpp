@@ -108,7 +108,7 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element,
     row.kind = sir::TypeEntryKind::Assoc;
     row.name = index.toString();
     row.value = element;
-    row.fixedRow = fixed;
+    row.fixedRow = std::move(fixed);
     row.elementDefault = preset;
     if (printsKey(key)) row.keyLayout = patternLayout(key, sl);
     row.keyParts = std::move(parts);
@@ -260,7 +260,7 @@ Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
     row.name = "$container" + std::to_string(design_.types.size());
     row.value = value;
     row.maxElements = capacity;
-    row.fixedRow = fixed;
+    row.fixedRow = std::move(fixed);
     row.elementDefault = preset;
     const sir::TypeId id{static_cast<std::uint32_t>(design_.types.size())};
     design_.types.push_back(std::move(row));
@@ -438,20 +438,6 @@ Val Lowerer::copyValue(const Val& value, Type destination, slang::SourceLocation
     if (sir::isContainer(destination) && sir::isContainer(value.type))
         return copyContainer(value, destination, sl);
     return coerce(value, destination, sl);
-}
-
-Type Lowerer::withoutRows(Type type, slang::SourceLocation sl) {
-    // The same container with each fixed-size element as a dynamic array.
-    if (!sir::isContainer(type) || type.kind == sir::TypeKind::Assoc) return type;
-    const auto row = design_.typeEntry(type.detail);
-    const bool queue = type.kind == sir::TypeKind::Queue;
-    if (row.fixedRow)
-        return containerRow(
-            queue, containerRow(false, row.fixedRow->leaf, 0, std::nullopt, sir::kNone, sl), 0,
-            std::nullopt, sir::kNone, sl);
-    if (!sir::isContainer(row.value)) return type;
-    const auto inner = withoutRows(row.value, sl);
-    return inner == row.value ? type : containerRow(queue, inner, 0, std::nullopt, sir::kNone, sl);
 }
 
 // Associative arrays with equivalent indices can be assigned to each other

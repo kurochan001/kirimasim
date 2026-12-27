@@ -601,7 +601,10 @@ std::vector<kernel::VpiElements> containerElements(sir::Type type) const {
         level.type = foreignType(row.value);
         if (row.fixedRow) {
             level.type = foreignType(row.fixedRow->leaf);
-            level.dimensions.emplace_back(row.fixedRow->left, row.fixedRow->right);
+            for (const auto& [left, right] : row.fixedRow->dims)
+                level.dimensions.emplace_back(left, right);
+            if (level.dimensions.empty())
+                level.dimensions.emplace_back(row.fixedRow->left, row.fixedRow->right);
         }
         level.associative = row.kind == sir::TypeEntryKind::Assoc;
         // Only a number or a string is an index that VPI can say.

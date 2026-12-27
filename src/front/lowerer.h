@@ -973,7 +973,6 @@ public:
     sir::Type containerType(const ast::Type& t, slang::SourceLocation sl);
     Val copyValue(const Val& value, sir::Type destination, slang::SourceLocation sl);
     Val copyContainer(const Val& value, sir::Type want, slang::SourceLocation sl);
-    sir::Type withoutRows(sir::Type type, slang::SourceLocation sl);
     sir::Type unboundedContainerType(sir::Type, slang::SourceLocation);
     Val snapshotValue(const Val& value, slang::SourceLocation sl);
     Val lowerContainerValue(const ast::Expression& e);
