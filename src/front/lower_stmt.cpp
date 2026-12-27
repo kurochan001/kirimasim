@@ -366,6 +366,8 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
         }
         case ast::StatementKind::Timed: {
             const auto& ts = s.as<ast::TimedStatement>();
+            if (ts.timing.kind == ast::TimingControlKind::ImplicitEvent)
+                return lowerImplicitWait(ts);
             lowerTiming(ts.timing);
             lowerStatement(ts.stmt);
             return;
@@ -581,7 +583,7 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                 placeStatement(&s, Mark::End);
                 return;
             }
-            std::vector<Operand> ops{eventOperand(et.target, sl)};
+            std::vector<Operand> ops{triggeredEvent(et.target, sl)};
             if (!et.isNonBlocking) {
                 emitVoid(Op::Trigger, std::move(ops), sl);
                 placeStatement(&s, Mark::End);
@@ -1008,10 +1010,17 @@ sir::ProcessId Lowerer::forkChild(ForkCode code, const ForkBranch& branch,
     initLexical(branch.automatic);
     b_.scale = saved.scale;
     b_.scope = branch.scope;
+    b_.implicitWaits = saved.implicitWaits;
     body();
     if (!b_.dead) terminate(Op::Ret, {}, branch.fork);
     finishLexical();
+    // The branches are statements of the fork, so what they read counts for
+    // the implicit sensitivity of a statement around it (9.4.2.2).
+    const auto reads = std::exchange(b_.reads, {});
+    const auto virtualReads = std::exchange(b_.virtualReads, {});
     b_ = std::move(saved);
+    b_.reads.insert(b_.reads.end(), reads.begin(), reads.end());
+    b_.virtualReads.insert(b_.virtualReads.end(), virtualReads.begin(), virtualReads.end());
     return id;
 }
 
@@ -1278,8 +1287,10 @@ void Lowerer::lowerWaitOrder(const ast::WaitOrderStatement& w) {
     // 9.4); the action block runs as part of the process.
     const slang::SourceLocation sl = w.sourceRange.start();
     std::vector<Operand> ops;
-    for (const ast::Expression* event : w.events)
+    for (const ast::Expression* event : w.events) {
+        const TimingReads timing(*this);
         ops.push_back(eventOperand(*event, sl));
+    }
     const sir::BlockId done = newBlock();
     const sir::BlockId failed = newBlock();
     const sir::BlockId join = newBlock();
@@ -2200,8 +2211,76 @@ void Lowerer::lowerChoice(ast::UniquePriorityCheck check, const std::vector<Choi
     setBlock(join);
 }
 
+namespace {
+/// Whether the statement names an automatic variable that it does not declare.
+bool namesOuterAutomatic(const ast::Statement& s) {
+    std::set<const ast::Symbol*> own;
+    std::set<const ast::Symbol*> named;
+    auto visitor = ast::makeVisitor(
+        [&](auto& v, const ast::VariableDeclStatement& declared) {
+            own.insert(&declared.symbol);
+            v.visitDefault(declared);
+        },
+        [&](auto& v, const ast::ForLoopStatement& loop) {
+            own.insert(loop.loopVars.begin(), loop.loopVars.end());
+            v.visitDefault(loop);
+        },
+        [&](auto& v, const ast::ForeachLoopStatement& loop) {
+            for (const auto& dim : loop.loopDims)
+                if (dim.loopVar != nullptr) own.insert(dim.loopVar);
+            v.visitDefault(loop);
+        },
+        [&](auto&, const ast::NamedValueExpression& e) {
+            const auto* variable = e.symbol.as_if<ast::VariableSymbol>();
+            if (variable != nullptr && variable->lifetime == ast::VariableLifetime::Automatic)
+                named.insert(variable);
+        });
+    s.visit(visitor);
+    return !std::ranges::includes(own, named);
+}
+}  // namespace
+
+void Lowerer::lowerImplicitWait(const ast::TimedStatement& s) {
+    // What the statement reads is known once it is lowered, so the wait is
+    // written then, into the block before it (9.4.2.2).
+    const auto sl = s.timing.sourceRange.start();
+    if (namesOuterAutomatic(s.stmt))
+        unsupported(sl, "@* of a statement with an automatic variable declared outside it");
+    const auto wait = b_.block;
+    const auto reads = b_.reads.size();
+    const auto virtuals = b_.virtualReads.size();
+    const auto body = newBlock();
+    setBlock(body);
+    ++b_.implicitWaits;
+    lowerStatement(s.stmt);
+    --b_.implicitWaits;
+    for (std::size_t i = virtuals; i < b_.virtualReads.size(); ++i)
+        virtualSensitivityError(b_.virtualReads[i], "@*", sl);
+    std::vector<Operand> ops;
+    std::set<sir::SlotId> known;
+    for (std::size_t i = reads; i < b_.reads.size(); ++i) {
+        const auto slot = b_.reads[i].slot;
+        if (!known.insert(slot).second) continue;
+        if (sir::isContainer(design_.slot(slot).type))
+            unsupported(sl, "@* of a statement that waits and reads a dynamic array, a queue or "
+                            "an associative array");
+        ops.push_back(Operand::slot(slot));
+        ops.back().edge = sir::Edge::Any;
+    }
+    if (ops.empty()) {
+        // Nothing can wake it.
+        const auto never = waiterWith(sir::SubroutineKind::Guard, sir::u4(1), "wait", sl, false,
+                                      [&] { return constant(sir::u4(1), 0); });
+        emitInto(wait, Op::WaitCond, {Operand::subroutine(never), Operand::block(body)}, sl);
+        return;
+    }
+    ops.push_back(Operand::block(body));
+    emitInto(wait, Op::WaitEvent, std::move(ops), sl);
+}
+
 void Lowerer::lowerTiming(const ast::TimingControl& t) {
     const slang::SourceLocation sl = t.sourceRange.start();
+    const TimingReads timing(*this);
     switch (t.kind) {
         case ast::TimingControlKind::RepeatedEvent: {
             // 9.4.5: capture the full count once. Nonpositive or unknown

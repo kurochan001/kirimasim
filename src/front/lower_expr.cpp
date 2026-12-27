@@ -772,6 +772,27 @@ std::optional<sir::SlotRange> Lowerer::staticRange(const ast::Expression& e) {
     return rangeOf(p);
 }
 
+Operand Lowerer::triggeredEvent(const ast::Expression& e, slang::SourceLocation sl) {
+    const auto before = static_cast<std::ptrdiff_t>(b_.reads.size());
+    const Operand event = eventOperand(e, sl);
+    // Through a `ref` port, the event that it is connected to.
+    const auto* base = &e;
+    for (;;) {
+        if (const auto* part = refPart(*base)) base = part;
+        const auto* element = base->as_if<ast::ElementSelectExpression>();
+        if (element == nullptr) break;
+        base = &element->value();
+    }
+    if (const auto* symbol = namedSymbol(*base); symbol != nullptr && inSlot(*symbol)) {
+        const auto slot = slotOf(symbol->as<ast::ValueSymbol>(), sl);
+        const auto own =
+            std::ranges::remove_if(b_.reads.begin() + before, b_.reads.end(),
+                                   [&](const auto& read) { return read.slot == slot; });
+        b_.reads.erase(own.begin(), own.end());
+    }
+    return event;
+}
+
 Operand Lowerer::eventOperand(const ast::Expression& e, slang::SourceLocation sl) {
     // A sequence instance: the event of its end points (9.4.2.4).
     if (const auto* sequence = e.as_if<ast::AssertionInstanceExpression>())
@@ -817,9 +838,10 @@ Val Lowerer::lowerTriggered(const ast::Expression& ev, Type rt, slang::SourceLoc
     // always_latch, always @*, a continuous assignment, and the functions
     // they may call) would not see it.
     const bool implicit =
-        !b_.isSub &&
-        (proc().kind == sir::ProcessKind::Comb || proc().kind == sir::ProcessKind::Latch ||
-         proc().kind == sir::ProcessKind::CombAt || proc().kind == sir::ProcessKind::Cont);
+        (b_.implicitWaits != 0 && b_.timingControls == 0) ||
+        (!b_.isSub &&
+         (proc().kind == sir::ProcessKind::Comb || proc().kind == sir::ProcessKind::Latch ||
+          proc().kind == sir::ProcessKind::CombAt || proc().kind == sir::ProcessKind::Cont));
     if (implicit) unsupported(sl, "triggered in a function or under an implicit sensitivity");
     if (b_.isSub) triggeredReaders_.insert(b_.sub);
     const Operand o = eventOperand(ev, sl);
@@ -1044,8 +1066,8 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::sensitivityOf(const ast::Exp
     // Only @*, comb and latch take an implicit sensitivity; a function keeps
     // the prefix for its eventual comb caller (narrowRead), and @* does not
     // look into the bodies of functions (9.2.2.2.2).
-    bool star = false;
-    if (!b_.isSub) {
+    bool star = b_.implicitWaits != 0;
+    if (!b_.isSub && !star) {
         const sir::ProcessKind kind = proc().kind;
         star = kind == sir::ProcessKind::CombAt;
         if (!star && kind != sir::ProcessKind::Comb && kind != sir::ProcessKind::Latch)

@@ -1311,10 +1311,8 @@ std::vector<Lowerer::ReadRange> Lowerer::readsOf(const std::vector<NotedRead>& r
 }
 
 Val Lowerer::lowerTimingExpr(const ast::Expression& e) {
-    ++b_.timingControls;
-    const Val v = lowerExpr(e);
-    --b_.timingControls;
-    return v;
+    const TimingReads timing(*this);
+    return lowerExpr(e);
 }
 
 // --- Modules and procedures --------------------------------------------------
@@ -4684,13 +4682,20 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 // Instrumented formerly fixed subscriptions must arm before
                 // startup events, just like the ff / ff-plain representation.
                 // Keep the entry as the wait itself, with no executable prefix.
-                proc().armBeforeStart = instrumentedFixed;
-                const sir::BlockId loop = instrumentedFixed ? sir::kEntryBlock : newBlock();
-                if (!instrumentedFixed)
-                    terminate(sir::Op::Br, {sir::Operand::block(loop)}, pb.location);
+                // always @* with a statement that may wait is the same.
+                const bool armed =
+                    instrumentedFixed || (bodyStmt.kind == ast::StatementKind::Timed &&
+                                          bodyStmt.as<ast::TimedStatement>().timing.kind ==
+                                              ast::TimingControlKind::ImplicitEvent);
+                proc().armBeforeStart = armed;
+                const sir::BlockId loop = armed ? sir::kEntryBlock : newBlock();
+                if (!armed) terminate(sir::Op::Br, {sir::Operand::block(loop)}, pb.location);
                 setBlock(loop);
                 lowerStatement(bodyStmt);
-                if (instrumentedFixed && lineCoverage_) hitFixedControl(bodyStmt);
+                if (armed && lineCoverage_) hitFixedControl(bodyStmt);
+                // One that reads nothing waits for no event, and never wakes.
+                proc().armBeforeStart =
+                    armed && proc().blocks[0].instrs.front().op == sir::Op::WaitEvent;
                 if (!b_.dead) terminate(sir::Op::Br, {sir::Operand::block(loop)}, pb.location);
                 break;
             }

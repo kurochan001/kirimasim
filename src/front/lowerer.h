@@ -2932,6 +2932,9 @@ public:
     static const ast::Expression* keptValue(const ast::Expression& e);
     /// A compact static slot element or a loaded typed named-event value.
     sir::Operand eventOperand(const ast::Expression& e, slang::SourceLocation sl);
+    /// The event that a trigger names. The statement reads only its index, not
+    /// the event itself (9.4.2.2, 15.5.1).
+    sir::Operand triggeredEvent(const ast::Expression& e, slang::SourceLocation sl);
     /// `ev.triggered` (15.5.3).
     Val lowerTriggered(const ast::Expression& ev, sir::Type rt, slang::SourceLocation sl);
     /// The ticks of a constant delay (9.4.1).
@@ -3006,6 +3009,18 @@ public:
     void noteWrite(const sir::SlotRange& r);
     void noteRead(const sir::SlotRange& r, bool twoState = false);
     void noteTags(const std::vector<NotedRead>& tags);
+    /// While it lives, the body lowers a timing control: what is read then is
+    /// in no implicit sensitivity (9.2.2.2.1, 9.4.2.2).
+    class TimingReads {
+    public:
+        explicit TimingReads(Lowerer& lowerer) : lowerer_(lowerer) { ++lowerer.b_.timingControls; }
+        TimingReads(const TimingReads&) = delete;
+        TimingReads& operator=(const TimingReads&) = delete;
+        ~TimingReads() { --lowerer_.b_.timingControls; }
+
+    private:
+        Lowerer& lowerer_;
+    };
     /// An expression of a timing control, such as a delay value or the
     /// count of a repeat event control: its value, with nothing it reads
     /// taken for an implicit sensitivity (9.2.2.2.1, 9.4.2.2).
@@ -3124,6 +3139,7 @@ public:
         /// count of a repeat event control): a name read only there is no
         /// part of an implicit sensitivity (SCHEDULER_SPEC.md 6.3, 9.2).
         std::uint32_t timingControls = 0;
+        std::uint32_t implicitWaits = 0;  ///< The statements of @* around (lowerImplicitWait).
         /// Class-reference prefixes are evaluated, but only method arguments
         /// contribute implicit reads (SCHEDULER_SPEC 6.3, class contract 7).
         std::uint32_t classReferenceDepth = 0;
@@ -4303,6 +4319,9 @@ private:
     /// assignment (10.3.2) and the implicit sensitivity of @* (9.4.2.2,
     /// SCHEDULER_SPEC.md 9.2).
     void triggerOnReads(slang::SourceLocation);
+    /// `@* statement` as a wait of its own, for a statement that may wait too
+    /// or is no whole procedure (9.4.2.2, SIR_SPEC.md 7.2).
+    void lowerImplicitWait(const slang::ast::TimedStatement& s);
     /// The next process name for a kind of process in a scope.
     std::string processName(const std::string& prefix, const std::string& kind);
     /// Drops the processes from number `first` on, after an unsupported

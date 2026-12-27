@@ -398,6 +398,8 @@ Whether `cbReadWriteSynch` is called in Pre-NBA or Post-NBA is not set by the st
 
 Unlike `always_comb` (6.3), a variable written within the block is in the sensitivity if it is read on a right side. Variables used in indices of left sides, variables in case items, and arguments of subroutine calls are in the sensitivity too (checked: 9.4.2.2). The bodies of functions are not looked into (checked: 9.2.2.2.2).
 
+`@*` is an event control like any other: it may stand in any procedure, inside a statement, and before a statement that waits; the branches of a fork in the statement are part of it (9.4.2.2; added 2026-12-27, approved). A trigger (`->`, `->>`) reads the index of the event that it names, and does not read the event (interpretation). The statement of an `@*` that is not the whole body of an `always`, or that may wait, may not name an automatic variable declared outside it, nor read a dynamic array, a queue or an associative array (unsupported). With `--state=2`, an `always @*` whose statement may wait does not run at time 0, unlike the others (6.1); it is a wait in a loop, as `always begin @* ... end` is.
+
 What is added is the identifier, not the select around it: `p.b` adds the whole of `p`. So every change of `p` wakes `@*`, also one of the bits of a two-state member `b` from x to 0 when `p` is a value of four states (7.2.1; added 2026-12-26, approved; #384).
 
 ### 9.3 Condition waits (`wait`)
