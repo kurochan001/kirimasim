@@ -15,8 +15,8 @@ class is reached, so that a design never runs with a constraint dropped;
 a class that is never randomized is not stopped by it.
 
 The axes: the construct (randc, static and non-integral rand variables,
-static blocks, foreach, unique, disable soft, a function call, a select at
-a random position, a power, a variable or an expression wider than 64 bits) x how the randomization reaches it
+static blocks, foreach, unique, disable soft, a function call, one with a
+random array as its argument, a select at a random position, a power, a variable or an expression wider than 64 bits) x how the randomization reaches it
 (obj.randomize() of its class, of a class derived from it, of a class
 holding it in a rand handle, or never). Three call forms
 are one design each: randomize() of some variables, which runs, and
@@ -55,6 +55,10 @@ CONSTRUCTS = {
                      "disable soft"),
     "function": (["function int limit(); return 4; endfunction",
                   "constraint c { a < @limit(); }"], "a function call in a constraint"),
+    "array_argument": (["rand bit [3:0] v [4];",
+                        "function int most(bit [3:0] w [4]); return w[0]; endfunction",
+                        "constraint c { a < most(@v); }"],
+                       "a random array that a function in a constraint reads whole"),
     "random_select": (["rand bit [1:0] b;", "constraint c { @a[b] == 1; }"],
                       "a select at a position not fixed in a constraint"),
     "power": (["constraint c { @a ** 2 < 9; }"], "this expression in a constraint"),
@@ -113,9 +117,9 @@ def files():
         out[f"{name}.sv"], table[name] = cell(source(construct, reach), CONSTRUCTS[construct][1],
                                               reach != "unreached")
         # These declarations execute in every reached context (18.4.2, 18.5.4, 18.5.7.1,
-        # 18.5.10, 18.5.13.2).
+        # 18.5.10, 18.5.11, 18.5.13.2).
         if (construct in ("randc", "rand_array", "rand_queue", "foreach", "unique",
-                          "static_block", "disable_soft") and reach != "unreached"):
+                          "static_block", "disable_soft", "function") and reach != "unreached"):
             table[name] = {"errors": [], "stdout": ""}
     subset = ["class item;", "  rand bit [3:0] a, b;", "endclass", "module top;",
               "  item o = new;", "  initial void'(@o.randomize(a));", "endmodule"]

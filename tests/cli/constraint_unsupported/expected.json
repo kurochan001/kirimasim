@@ -1,5 +1,36 @@
 {
  "cells": {
+  "array_argument_derived": {
+   "errors": [
+    {
+     "column": 27,
+     "line": 8,
+     "message": "unsupported: a random array that a function in a constraint reads whole (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "array_argument_handle": {
+   "errors": [
+    {
+     "column": 27,
+     "line": 8,
+     "message": "unsupported: a random array that a function in a constraint reads whole (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "array_argument_member": {
+   "errors": [
+    {
+     "column": 27,
+     "line": 8,
+     "message": "unsupported: a random array that a function in a constraint reads whole (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "array_argument_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
   "disable_soft_derived": {
    "errors": [],
    "stdout": ""
@@ -33,31 +64,16 @@
    "stdout": "0\n"
   },
   "function_derived": {
-   "errors": [
-    {
-     "column": 22,
-     "line": 7,
-     "message": "unsupported: a function call in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "function_handle": {
-   "errors": [
-    {
-     "column": 22,
-     "line": 7,
-     "message": "unsupported: a function call in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "function_member": {
-   "errors": [
-    {
-     "column": 22,
-     "line": 7,
-     "message": "unsupported: a function call in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "function_unreached": {
    "errors": [],

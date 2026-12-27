@@ -471,8 +471,7 @@ endmodule
 class item;
   randc bit [16:0] k;
   rand bit [3:0] a;
-  constraint f { a < get(); }
-  function int get(); return 4; endfunction
+  constraint f { a < 4 ** a; }
 endclass
 module top;
   item o = new;
@@ -485,7 +484,7 @@ endmodule
                                     "[kirima-constraint-unsupported]"),
               std::string::npos)
         << used.diagnostics;
-    EXPECT_NE(used.diagnostics.find(":5:22: error: unsupported: a function call in a constraint"),
+    EXPECT_NE(used.diagnostics.find(":5:22: error: unsupported: this expression in a constraint"),
               std::string::npos)
         << used.diagnostics;
 }
