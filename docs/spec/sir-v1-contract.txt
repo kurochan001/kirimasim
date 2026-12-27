@@ -457,6 +457,7 @@ task $coverage.type_percent CoverageTypePercent 3 0
 task $coverage.type_count CoverageTypeCount 4 0
 task $coverage.overall CoverageOverall 1 0
 task $coverage.database CoverageDatabase 2 0
+task $coverage.load CoverageLoad 2 0
 task $coverage.control CoverageControl 5 0
 task $coverage.items CoverageItems 5 0
 task $coverage.save CoverageSave 3 0
@@ -594,6 +595,7 @@ signature CoverageTypePercent Real Special
 signature CoverageTypeCount Int Special
 signature CoverageOverall Real Fixed
 signature CoverageDatabase Void Fixed String
+signature CoverageLoad Void Fixed String
 signature CoverageControl Int Special
 signature CoverageItems Int Special
 signature CoverageSave Int Fixed Int String

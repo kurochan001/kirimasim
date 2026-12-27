@@ -595,11 +595,13 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         (void)lowerExpr(call);  // its value unused
         return;
     }
-    if (name == "$set_coverage_db_name" && args.size() == 1) {
-        // It names the coverage file (ASSERTION_COVERAGE_SPEC, "Results of
-        // P5.5"); an integral name is read as a string, as $fopen reads one.
+    if ((name == "$set_coverage_db_name" || name == "$load_coverage_db") && args.size() == 1) {
+        // They name the coverage file, or read one (ASSERTION_COVERAGE_SPEC,
+        // "Results of P5.5"); an integral name is read as a string, as $fopen
+        // reads one.
         const auto file = coerce(lowerExpr(*args[0]), Type{sir::TypeKind::String, 0}, sl);
-        emitVoid(Op::Syscall, {Operand::str("$coverage.database"), file.op}, sl);
+        const auto* task = name == "$load_coverage_db" ? "$coverage.load" : "$coverage.database";
+        emitVoid(Op::Syscall, {Operand::str(task), file.op}, sl);
         return;
     }
     if (name == "$monitoron" || name == "$monitoroff") {

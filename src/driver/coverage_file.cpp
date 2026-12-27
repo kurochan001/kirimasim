@@ -3,18 +3,25 @@
 
 #include "coverage_file.h"
 #include "../json_string.h"
+#include "json_reader.h"
 #include "kirimasim/analysis/tables.h"
 #include "kirimasim/sir/text_v1.h"
 #include "result.h"
 #include <algorithm>
+#include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <limits>
 #include <locale>
+#include <map>
 #include <sstream>
 #include <string_view>
+#include <utility>
 
 namespace kirimasim::driver {
 namespace {
+constexpr std::string_view kSchema = "kirimasim.coverage/1", kDefinitions = "functional-1";
+
 std::string sha256Hex(std::string_view bytes) {
     constexpr std::string_view hex = "0123456789abcdef";
     std::string result;
@@ -122,8 +129,8 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
 
     std::ostringstream out;
     out.imbue(std::locale::classic());
-    out << std::setprecision(std::numeric_limits<double>::max_digits10)
-        << "{\"schema\":\"kirimasim.coverage/1\",\"definitions\":\"functional-1\",\"design\":\""
+    out << std::setprecision(std::numeric_limits<double>::max_digits10) << "{\"schema\":\""
+        << kSchema << "\",\"definitions\":\"" << kDefinitions << "\",\"design\":\""
         << sha256Hex(*text) << "\",\"sources\":[";
     const auto& sources = design.design().sources;
     for (std::size_t i = 0; i < sources.size(); ++i) {
@@ -234,5 +241,186 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
     // Another run can replace the path immediately after the rename.
     if (!report.path.empty()) report.coverageFiles.push_back({path, sha256Hex(bytes)});
     return {};
+}
+
+namespace {
+using Status = kernel::CoverageFiles::Status;
+
+/// The rows of a coverage file, in the order in which writeCoverage gives them:
+/// instances by their identities, and points and bins by their numbers.
+class Rows {
+public:
+    explicit Rows(std::vector<kernel::LoadedCoverage>& instances) : instances_(instances) {}
+
+    bool read(const Json& document) {
+        const auto* instances = array(document, "instances");
+        const auto* points = array(document, "points");
+        const auto* unmeasured = array(document, "unmeasured");
+        if (!instances || !points || !unmeasured) return false;
+        for (const auto& row : *instances)
+            if (!instance(row)) return false;
+        for (const auto& row : *points)
+            if (!point(row, false)) return false;
+        for (const auto& row : *unmeasured)
+            if (!point(row, true)) return false;
+        for (std::size_t i = 0; i < instances_.size(); ++i) {
+            for (auto& [ordinal, item] : items_[i]) {
+                if (item.hits.size() < item.bins) return false;
+                instances_[i].items.push_back(std::move(item));
+            }
+            if (instances_[i].items.size() != counts_[i]) return false;
+        }
+        return true;
+    }
+
+private:
+    using Id = std::array<std::uint64_t, 5>;
+    std::vector<kernel::LoadedCoverage>& instances_;
+    std::vector<std::uint64_t> counts_;
+    std::vector<std::map<std::uint32_t, kernel::LoadedCoverage::Item>> items_;
+
+    static const Json::Array* array(const Json& row, std::string_view name) {
+        const auto* member = row.find(name);
+        return member ? member->array() : nullptr;
+    }
+    static const std::string* text(const Json& row, std::string_view name) {
+        const auto* member = row.find(name);
+        return member ? member->text() : nullptr;
+    }
+    static std::optional<Id> identity(const Json::Array* row) {
+        Id id{};
+        if (!row || row->size() != id.size()) return {};
+        for (std::size_t i = 0; i < id.size(); ++i) {
+            const auto n = (*row)[i].natural(i == 4 ? UINT64_MAX : UINT32_MAX);
+            if (!n) return {};
+            id[i] = *n;
+        }
+        return id;
+    }
+    static std::optional<std::uint32_t> count(const Json* row, std::uint32_t limit = UINT32_MAX) {
+        if (!row) return {};
+        const auto n = row->natural(limit);
+        if (!n) return {};
+        return static_cast<std::uint32_t>(*n);
+    }
+    /// An option that is written when it is not the default.
+    static bool option(const Json& row, std::string_view name, std::int32_t& value) {
+        const auto* member = row.find(name);
+        if (!member) return true;
+        const auto n = member->int32();
+        if (n) value = *n;
+        return n.has_value();
+    }
+    static bool option(const Json& row, std::string_view name, std::string& value) {
+        const auto* member = row.find(name);
+        if (!member) return true;
+        const auto* given = member->text();
+        if (given) value = *given;
+        return given;
+    }
+
+    bool instance(const Json& row) {
+        const auto id = identity(array(row, "id"));
+        const auto* type = text(row, "type");
+        const auto items = count(row.find("items"));
+        kernel::LoadedCoverage loaded;
+        if (!id || !type || !items || (!instances_.empty() && instances_.back().id >= *id) ||
+            !option(row, "weight", loaded.options.weight) ||
+            !option(row, "name", loaded.options.name) ||
+            !option(row, "goal", loaded.options.goal) ||
+            !option(row, "comment", loaded.options.comment))
+            return false;
+        loaded.id = *id;
+        loaded.type = *type;
+        instances_.push_back(std::move(loaded));
+        counts_.push_back(*items);
+        items_.emplace_back();
+        return true;
+    }
+
+    bool point(const Json& row, bool empty) {
+        const auto id = identity(array(row, "instance"));
+        if (!id) return false;
+        const auto at = std::ranges::lower_bound(instances_, *id, {}, &kernel::LoadedCoverage::id);
+        if (at == instances_.end() || at->id != *id) return false;
+        const auto ordinal = count(row.find("point"));
+        const auto* kind = text(row, "kind");
+        const auto* label = text(row, "label");
+        const auto* source = array(row, "source");
+        const auto bins = count(row.find("bins"));
+        kernel::LoadedCoverage::Item item;
+        if (!ordinal || !kind || !label || !source || source->size() != item.source.size() ||
+            !bins || !count(row.find("at_least"), INT32_MAX) ||
+            !count(row.find("weight"), INT32_MAX) ||
+            !option(row, "at_least", item.options.atLeast) ||
+            !option(row, "weight", item.options.weight) ||
+            !option(row, "goal", item.options.goal) ||
+            !option(row, "comment", item.options.comment) ||
+            !option(row, "cross_num_print_missing", item.options.crossNumPrintMissing) ||
+            item.options.atLeast < 1)
+            return false;
+        for (std::size_t i = 0; i < item.source.size(); ++i) {
+            const auto n = count(&(*source)[i]);
+            if (!n) return false;
+            item.source[i] = *n;
+        }
+        item.ordinal = *ordinal;
+        item.label = *label;
+        item.bins = *bins;
+        const bool other = *kind == "coverpoint-default-bin";
+        item.cross = *kind == "cross-bin";
+        if (!other && !item.cross && *kind != "coverpoint-bin") return false;
+        auto& items = items_[static_cast<std::size_t>(at - instances_.begin())];
+        const auto [found, added] = items.try_emplace(*ordinal, item);
+        auto& all = found->second;
+        if (!added &&
+            !(all.label == item.label && all.cross == item.cross && all.source == item.source &&
+              all.bins == item.bins && all.options == item.options))
+            return false;
+        // An item without bins has a row that says so, after those of its
+        // default bins.
+        if (empty) return item.bins == 0;
+        const auto bin = count(row.find("bin"));
+        const auto* hits = row.find("hits");
+        const auto n = hits ? hits->natural(UINT64_MAX) : std::nullopt;
+        std::string name;
+        if (!bin || *bin != all.hits.size() || other != (*bin >= *bins) || !n ||
+            !option(row, "name", name))
+            return false;
+        all.hits.push_back(*n);
+        all.names.push_back(std::move(name));
+        return true;
+    }
+};
+}  // namespace
+
+Status CoverageReader::read(const std::string& path, std::vector<kernel::LoadedCoverage>& instances,
+                            std::string& error) {
+    std::error_code ec;
+    std::ifstream in(path, std::ios::binary);
+    if (!in || std::filesystem::is_directory(path, ec)) return Status::Absent;
+    const std::string bytes{std::istreambuf_iterator<char>(in), {}};
+    const auto document = parseJson(bytes);
+    const auto says = [&](std::string_view name, std::string_view text) {
+        const auto* member = document->find(name);
+        return member && member->text() && *member->text() == text;
+    };
+    if (!document || !says("schema", kSchema) || !says("definitions", kDefinitions)) {
+        error = "is no coverage file of this version";
+        return Status::Invalid;
+    }
+    if (design_.empty()) {
+        const auto text = sir::print1WithSourceOrdinals(verified_);
+        if (text) design_ = sha256Hex(*text);
+    }
+    if (design_.empty() || !says("design", design_)) {
+        error = "is the coverage of another design";
+        return Status::Invalid;
+    }
+    if (!Rows(instances).read(*document)) {
+        error = "is malformed";
+        return Status::Invalid;
+    }
+    return Status::Read;
 }
 }  // namespace kirimasim::driver

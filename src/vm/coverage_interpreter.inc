@@ -405,6 +405,181 @@ bool coverageCrossesFit(const sir::Process& process,
     return true;
 }
 
+/// The operands that the bins of a constructor read; none for constant bins.
+const std::vector<std::uint32_t>& coverageReads(const sir::Instr& in) {
+    auto& reads = coverageSites_.at(&in).reads;
+    if (!reads) {
+        reads.emplace();
+        const sir::CoverageConstructorLayout layout(in.operands);
+        for (std::size_t n = layout.firstItem; n < in.operands.size(); ++n)
+            if (in.operands[n].kind == Operand::Kind::Temp)
+                reads->push_back(static_cast<std::uint32_t>(n));
+    }
+    return *reads;
+}
+
+/// The declaration that a constructor names, and the records of its items.
+std::optional<kernel::Coverage::Declaration>
+coverageDeclaration(const sir::Instr& in, const sir::CoverageConstructorLayout& layout) {
+    if (!layout.typed) return {};
+    const auto arg = [&](std::size_t n) { return value(in.operands[n]).a; };
+    // Bit 0 of the flags merges the instances; bit 1 keeps the instance query
+    // individual.
+    const auto flags = layout.merged ? arg(layout.name + 3) : 0;
+    return kernel::Coverage::Declaration{
+        static_cast<std::uint32_t>(arg(layout.name + 1)),
+        static_cast<std::uint32_t>(arg(layout.name + 2)), (flags & 1) != 0, (flags & 2) != 0,
+        layout.merged ? static_cast<std::uint32_t>(arg(layout.name + 4)) : 1U};
+}
+std::optional<std::vector<sir::CoverageItemRecord>>
+coverageRecords(const sir::Process& process, const sir::Instr& in,
+                const sir::CoverageConstructorLayout& layout) {
+    const auto u32 = [&](const Operand& o) { return constantU32(o); };
+    const auto s64 = [&](const Operand& o) { return constantS64(o); };
+    const char* why = nullptr;
+    auto records = sir::parseCoverageItems(in.operands, layout, u32, s64, why);
+    if (!records) fail(process, "invalid coverage definition");
+    return records;
+}
+
+/// The definition that a constructor gives its instance now, or nothing after
+/// an error. Constructions whose bins read equal values share a definition.
+std::optional<kernel::Coverage::Type> coverageDefinition(Frame& f, const sir::Process& process,
+                                                         const sir::Instr& in) {
+    const auto& ops = in.operands;
+    const sir::CoverageConstructorLayout layout(ops);
+    auto& constructor = coverageSites_.at(&in);
+    std::vector<std::uint64_t> read;
+    CoverageArrays arrays;
+    for (const auto n : coverageReads(in)) {
+        if (!sir::isContainer(typeOf(ops[n]))) {
+            for (const auto& word : chunks(ops[n]))
+                read.insert(read.end(), {word.a, word.b});
+            continue;
+        }
+        if (!coverageElements(f, in, ops[n], arrays)) return {};
+        const auto& elements = arrays.at(&ops[n]);
+        read.push_back(elements.size());
+        for (const auto& element : elements) {
+            read.insert(read.end(), element.a.begin(), element.a.end());
+            read.insert(read.end(), element.b.begin(), element.b.end());
+        }
+    }
+    if (const auto type = constructor.types.find(read); type != constructor.types.end())
+        return type->second;
+    const auto records = coverageRecords(process, in, layout);
+    if (!records) return {};
+    CoverageItemsMade made;
+    for (const auto& record : *records) {
+        if (!coverageItem(process, ops, record, arrays, made)) return {};
+        if (layout.merged)
+            made.items.back().typeWeight =
+                static_cast<std::uint32_t>(value(ops[record.at + 9]).a);
+    }
+    for (std::size_t k = 0; k < records->size(); ++k)
+        if (const auto& declared = (*records)[k].groups.declaredCross;
+            declared && !coverageCrossBins(process, *declared, arrays, made, k))
+            return {};
+    if (!constructor.reads->empty() && !coverageCrossesFit(process, made.items)) return {};
+    const auto defined =
+        context_.coverage().define(std::move(made.items), constructor.site, ops[layout.name].text,
+                                   coverageDeclaration(in, layout));
+    if (!defined) {
+        fail(process, "invalid coverage definition");
+        return {};
+    }
+    constructor.types.emplace(std::move(read), *defined);
+    return defined;
+}
+
+/// The definition of an instance of a coverage file that this run has not
+/// constructed: that of its constructor or, when the construction would lay out
+/// the bins, one with those of the file.
+std::optional<kernel::Coverage::Type> loadedDefinition(Frame& f, const sir::Process& process,
+                                                       const sir::Instr& in,
+                                                       const kernel::LoadedCoverage& loaded) {
+    if (coverageReads(in).empty()) return coverageDefinition(f, process, in);
+    const auto& ops = in.operands;
+    const sir::CoverageConstructorLayout layout(ops);
+    const auto records = coverageRecords(process, in, layout);
+    if (!records) return {};
+    const auto number = [&](std::size_t n) {
+        return static_cast<std::uint32_t>(value(ops[n]).a);
+    };
+    std::vector<kernel::CoverageItem> items;
+    for (const auto& record : *records) {
+        auto& item = items.emplace_back();
+        item.label = ops[record.at].text;
+        for (std::size_t k = 0; k < item.source.size(); ++k)
+            item.source[k] = number(record.at + 1 + k);
+        if (number(record.at + 7) != UINT32_MAX) item.cross.emplace();
+        item.counted = !record.groups.onlyInCrosses;
+        if (layout.merged) item.typeWeight = number(record.at + 9);
+    }
+    return context_.coverage().defineLoaded(std::move(items), loaded,
+                                            coverageDeclaration(in, layout));
+}
+
+/// $load_coverage_db (19.9; ASSERTION_COVERAGE_SPEC, "Results of P5.5"): adds
+/// the counts of a coverage file of this design to those of the run. An instance
+/// that the run has not constructed is there from now on.
+bool loadCoverage(Frame& f, const sir::Process& process, const sir::Instr& in,
+                  const std::string& name) {
+    using Status = kernel::CoverageFiles::Status;
+    std::vector<kernel::LoadedCoverage> instances;
+    std::string error;
+    auto* files = context_.coverageFiles();
+    const auto status = files ? files->read(name, instances, error) : Status::Absent;
+    if (status == Status::Absent) {
+        warnOnce(in, "$load_coverage_db cannot read '" + name + "'; no coverage is loaded");
+        return true;
+    }
+    auto& coverage = context_.coverage();
+    std::map<std::array<std::uint64_t, 5>, kernel::Coverage::Handle> present;
+    for (kernel::Coverage::Handle h = 1; h <= coverage.size(); ++h)
+        if (const auto known = coverage.describe(h)) present.emplace(known->id, h);
+    std::map<kernel::Coverage::Site, const sir::Instr*> sites;
+    for (const auto& [site, constructor] : coverageSites_)
+        sites.emplace(constructor.site, site);
+    // Nothing changes before every instance has found its place.
+    std::vector<std::pair<kernel::Coverage::Handle, kernel::Coverage::Type>> places;
+    if (status == Status::Read) {
+        for (const auto& loaded : instances) {
+            const auto handle = present.find(loaded.id);
+            std::optional<kernel::Coverage::Type> type;
+            if (handle != present.end()) {
+                type = coverage.typeOf(handle->second);
+            } else {
+                kernel::Coverage::Site at{};
+                for (std::size_t k = 0; k < at.size(); ++k)
+                    at[k] = static_cast<std::uint32_t>(loaded.id[k]);
+                if (const auto site = sites.find(at); site != sites.end())
+                    type = loadedDefinition(f, process, *site->second, loaded);
+                if (context_.requested()) return false;
+            }
+            if (!type || !coverage.fits(*type, loaded)) {
+                error = "has other bins for an instance of '" + loaded.type + "'";
+                break;
+            }
+            places.emplace_back(handle == present.end() ? 0 : handle->second, *type);
+        }
+    }
+    if (!error.empty()) {
+        designErrorWithResultIn(
+            process, in, "$load_coverage_db: '" + name + "' " + error + "; no coverage is loaded");
+        return true;
+    }
+    for (std::size_t k = 0; k < instances.size(); ++k) {
+        const auto [handle, type] = places[k];
+        const auto at = handle ? handle : coverage.expect(type, instances[k]);
+        if (!at || !coverage.load(*at, instances[k])) {
+            fail(process, "a covergroup instance without a place");
+            return false;
+        }
+    }
+    return true;
+}
+
 bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, SysTask task) {
     const auto& ops = in.operands;
     auto& coverage = context_.coverage();
@@ -428,6 +603,8 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         coverage.setDatabase(std::string(strings_.get(arg(1))));
         return true;
     }
+    if (task == SysTask::CoverageLoad)
+        return loadCoverage(f, process, in, std::string(strings_.get(arg(1))));
     // The others, but for the constructor, take an instance or, for the
     // queries and options of a type, the ordinal of the declaration. No
     // instance has the handle 0, which is null (8.4, 19.3).
@@ -458,72 +635,13 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
             }
             owner = std::move(pin.value);
         }
-        auto& constructor = coverageSites_.at(&in);
-        if (!constructor.reads) {
-            auto& reads = constructor.reads.emplace();
-            for (std::size_t n = layout.firstItem; n < ops.size(); ++n)
-                if (ops[n].kind == Operand::Kind::Temp)
-                    reads.push_back(static_cast<std::uint32_t>(n));
-        }
-        // Constructions whose bins read equal values share a definition.
-        std::vector<std::uint64_t> read;
-        CoverageArrays arrays;
-        for (const auto n : *constructor.reads) {
-            if (!sir::isContainer(typeOf(ops[n]))) {
-                for (const auto& word : chunks(ops[n]))
-                    read.insert(read.end(), {word.a, word.b});
-                continue;
-            }
-            if (!coverageElements(f, in, ops[n], arrays)) return false;
-            const auto& elements = arrays.at(&ops[n]);
-            read.push_back(elements.size());
-            for (const auto& element : elements) {
-                read.insert(read.end(), element.a.begin(), element.a.end());
-                read.insert(read.end(), element.b.begin(), element.b.end());
-            }
-        }
-        auto type = constructor.types.find(read);
-        if (type == constructor.types.end()) {
-            const auto u32 = [&](const Operand& o) { return constantU32(o); };
-            const auto s64 = [&](const Operand& o) { return constantS64(o); };
-            const char* why = nullptr;
-            const auto records = sir::parseCoverageItems(ops, layout, u32, s64, why);
-            if (!records) {
-                fail(process, "invalid coverage definition");
-                return false;
-            }
-            CoverageItemsMade made;
-            for (const auto& record : *records) {
-                if (!coverageItem(process, ops, record, arrays, made)) return false;
-                if (layout.merged)
-                    made.items.back().typeWeight = static_cast<std::uint32_t>(arg(record.at + 9));
-            }
-            for (std::size_t k = 0; k < records->size(); ++k)
-                if (const auto& declared = (*records)[k].groups.declaredCross;
-                    declared && !coverageCrossBins(process, *declared, arrays, made, k))
-                    return false;
-            auto& items = made.items;
-            if (!constructor.reads->empty() && !coverageCrossesFit(process, items)) return false;
-            std::optional<kernel::Coverage::Declaration> declaration;
-            if (layout.typed) {
-                // Bit 0 of the flags merges the instances; bit 1 keeps the
-                // instance query individual.
-                const auto flags = layout.merged ? arg(layout.name + 3) : 0;
-                declaration = kernel::Coverage::Declaration{
-                    static_cast<std::uint32_t>(arg(layout.name + 1)),
-                    static_cast<std::uint32_t>(arg(layout.name + 2)), (flags & 1) != 0,
-                    (flags & 2) != 0,
-                    layout.merged ? static_cast<std::uint32_t>(arg(layout.name + 4)) : 1U};
-            }
-            const auto defined = coverage.define(std::move(items), constructor.site,
-                                                 ops[layout.name].text, declaration);
-            if (!defined) {
-                fail(process, "invalid coverage definition");
-                return false;
-            }
-            type = constructor.types.emplace(std::move(read), *defined).first;
-        }
-        if (auto handle = coverage.construct(type->second)) {
+        const auto type = coverageDefinition(f, process, in);
+        if (!type) return false;
+        bool dropped = false;
+        if (auto handle = coverage.construct(*type, &dropped)) {
+            if (dropped)
+                warnOnce(in, "$load_coverage_db has read other bins for this covergroup instance; "
+                             "its counts are left out");
             if (owned) coverageOwners_.emplace(*handle, std::move(owner));
             temp(in.result) = {*handle, 0};
             return true;
