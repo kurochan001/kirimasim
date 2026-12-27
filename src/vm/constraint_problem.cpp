@@ -1151,10 +1151,15 @@ private:
             const auto fits = [&](std::uint64_t of) {
                 return left.possible(v, {of ^ keys.flip, of ^ keys.flip});
             };
-            auto found = fits(key) ? std::optional{key} : std::nullopt;
+            bool found = fits(key);
+            auto place = key;
+            const auto take = [&](std::uint64_t of) {
+                found = fits(of);
+                if (found) place = of;
+            };
             const auto near = [&](std::uint64_t step) {
-                if (!found && keys.hi - key >= step && fits(key + step)) found = key + step;
-                if (!found && key - keys.lo >= step && fits(key - step)) found = key - step;
+                if (!found && keys.hi - key >= step) take(key + step);
+                if (!found && key - keys.lo >= step) take(key - step);
             };
             // As far as the variable before it moved, or one more; then each
             // place near it, and some further away.
@@ -1167,10 +1172,10 @@ private:
             }
             if (!found) {
                 if (!left.shrink(v)) return false;
-                found = std::clamp(key, keys.lo, keys.hi);
+                place = std::clamp(key, keys.lo, keys.hi);
             }
-            if (*found != key) moved = std::max(*found, key) - std::min(*found, key);
-            values.push_back(*found ^ keys.flip);
+            if (place != key) moved = std::max(place, key) - std::min(place, key);
+            values.push_back(place ^ keys.flip);
             left.restrict(v, {values[v], values[v]});
         }
         return learn(std::move(values), c);
