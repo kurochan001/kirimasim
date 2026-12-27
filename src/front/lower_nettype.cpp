@@ -96,9 +96,7 @@ void Lowerer::noteNettypeNet(const ast::NetSymbol& net, sir::SlotId first, std::
 
 const Lowerer::NettypeNet& Lowerer::nettypeNet(const ast::NetSymbol& net,
                                                slang::SourceLocation sl) {
-    const auto first =
-        recordElement(net.getType()).has_value() ? structSlots(net, sl) : slotOf(net, sl);
-    return nettypeNets_[nettypeOfSlot_.at(first)];
+    return nettypeNets_[nettypeOfSlot_.at(firstSlot(net, sl))];
 }
 
 std::optional<std::vector<std::uint32_t>> Lowerer::nettypeNodes(const ast::Expression& e) {

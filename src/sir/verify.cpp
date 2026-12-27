@@ -6376,13 +6376,13 @@ std::vector<VerifyError> verify(const Design& design) {
         if (object.scopeKind == ForeignScopeKind::GenerateArray)
             generateArrays.emplace(object.name, object.scope);
     // The containers around a structure are around each of its members, with
-    // the same kinds and the same indices (4.2), and its slot is that of its
-    // last member with a value.
+    // the same dimensions around them, the same kinds and the same indices
+    // (4.2), and its slot is that of its last member with a value.
     const auto containerAt = [&](const ForeignObject& row, std::uint32_t level) {
         const TypeEntry* entry = nullptr;
         if (row.slot == kNone || row.slot.index() >= design.slots.size()) return entry;
         const auto& slot = design.slot(row.slot);
-        if (slot.kind != SlotKind::Var || !slot.dims.empty()) return entry;
+        if (slot.kind != SlotKind::Var) return entry;
         auto type = slot.type;
         for (std::uint32_t i = 0; i <= level; ++i) {
             if (!isContainer(type) || type.detail.index() >= design.types.size())
@@ -6395,13 +6395,14 @@ std::vector<VerifyError> verify(const Design& design) {
     const auto inContainers = [&](const ForeignObject& row) {
         for (std::uint32_t level = 0; level < row.containers; ++level) {
             const auto* whole = containerAt(row, level);
-            if (!whole || !row.dims.empty()) return false;
+            if (!whole || design.slot(row.slot).dims != row.dims) return false;
             for (const auto member : row.members) {
                 if (member >= design.foreignObjects.size()) continue;
                 const auto& part = design.foreignObjects[member];
                 const auto* held = containerAt(part, level);
-                if (!held || held->kind != whole->kind || held->keyParts != whole->keyParts ||
-                    (!part.members.empty() && part.containers != row.containers))
+                if (!held || design.slot(part.slot).dims != row.dims || held->kind != whole->kind ||
+                    held->keyParts != whole->keyParts ||
+                    (!part.members.empty() && part.containers < row.containers))
                     return false;
             }
         }

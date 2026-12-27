@@ -1453,8 +1453,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             if (isUnpackedMember(e)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).
-                if (recordElement(*e.type).has_value())
-                    unsupported(sl, "unpacked structure used as a whole here");
+                if (inLeaves(*e.type)) unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<Storage> st = storageOf(e, sl);
                 if (!st) unsupported(sl, "expression 'MemberAccess'");
                 if (isArrayLeaf(*st)) unsupported(sl, "an unpacked array as a value");

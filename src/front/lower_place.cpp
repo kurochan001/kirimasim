@@ -151,8 +151,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 return p;
             }
             if (element && base.type->isUnpackedArray()) {
-                if (recordElement(*lhs.type).has_value())
-                    unsupported(sl, "unpacked structure used as a whole here");
+                if (inLeaves(*lhs.type)) unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<ArrayAccess> acc = arrayAccess(lhs);
                 if (!acc) {
                     const std::optional<Storage> st = storageOf(lhs, sl);
@@ -273,8 +272,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             if (isUnpackedMember(lhs)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).
-                if (recordElement(*lhs.type).has_value())
-                    unsupported(sl, "unpacked structure used as a whole here");
+                if (inLeaves(*lhs.type)) unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<Storage> st = storageOf(lhs, sl);
                 if (!st) unsupported(sl, "assignment to a member of this structure");
                 if (isArrayLeaf(*st)) unsupported(sl, "assignment to a whole unpacked array");

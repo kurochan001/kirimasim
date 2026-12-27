@@ -530,6 +530,15 @@ errors. Existing source bodies and expectations are unchanged.
   elements, types, sources, forms, places and orders.
 - Still refused: nonblocking assignments to containers of structures, and items
   that are associative arrays of structures.
+- A queue, a dynamic array or an associative array of structures can be a member
+  of a structure and an element of a fixed-size array, at any depth, as in
+  `struct {int k; item_t c[$];} p[2], q[$];`
+  ([rule](spec/SIR_SPEC.md#42-aggregate-types)). The
+  [matrix of 62 designs](../tools/gen_enclosed_struct_container_matrix.py) covers
+  the containers, what they are in, and the places. Still refused: a fixed-size
+  array between two containers, as in `struct {item_t r[2][$];} x[$];`, a declared
+  default of such a member inside a container's element, and such a member as a
+  random variable.
 - A whole array, structure or container is the same value wherever it is held: in
   a variable, an object, a parameter, behind a virtual interface, or as an element
   of another array ([assignment](spec/VALUE_SEMANTICS.md#313-aggregate-assignment-unpacked-arrays-and-structures),

@@ -1,0 +1,144 @@
+module empty 0: | 0:
+module filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+module written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+module copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+module equal 0 1 1 0
+module whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+module part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+module pattern 2 30
+module ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+module references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+module inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+module inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+module output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+module result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+module sum 61
+module deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+package empty 0: | 0:
+package filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+package written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+package copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+package equal 0 1 1 0
+package whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+package part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+package pattern 2 30
+package ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+package references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+package inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+package inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+package output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+package result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+package sum 61
+package deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+instance empty 0: | 0:
+instance filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+instance written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+instance copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+instance equal 0 1 1 0
+instance whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+instance part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+instance pattern 2 30
+instance ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+instance references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+instance inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+instance inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+instance output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+instance result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+instance sum 61
+instance deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+interface empty 0: | 0:
+interface filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+interface written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+interface copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+interface equal 0 1 1 0
+interface whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+interface part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+interface pattern 2 30
+interface ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+interface references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+interface inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+interface inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+interface output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+interface result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+interface sum 61
+interface deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+automatic empty 0: | 0:
+automatic filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+automatic written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+automatic copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+automatic equal 0 1 1 0
+automatic whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+automatic part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+automatic pattern 2 30
+automatic ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+automatic references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+automatic inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+automatic inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+automatic output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+automatic result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+automatic sum 61
+automatic deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+static empty 0: | 0:
+static filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+static written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+static copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+static equal 0 1 1 0
+static whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+static part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+static pattern 2 30
+static ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+static references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+static inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+static inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+static output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+static result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+static sum 61
+static deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+property empty 0: | 0:
+property filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+property written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+property copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+property equal 0 1 1 0
+property whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+property part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+property pattern 2 30
+property ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+property references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+property inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+property inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+property output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+property result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+property sum 61
+property deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+static_property empty 0: | 0:
+static_property filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+static_property written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+static_property copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+static_property equal 0 1 1 0
+static_property whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+static_property part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+static_property pattern 2 30
+static_property ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+static_property references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+static_property inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+static_property inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+static_property output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+static_property result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+static_property sum 61
+static_property deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:
+method empty 0: | 0:
+method filled 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+method written 2: k0=1/s1/1/-1 k1=40/s2/0/-2 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+method copy 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+method equal 0 1 1 0
+method whole '{c:'{'{"k0":'{n:1, s:"s1", b:1, d:'{1, -1}}, "k1":'{n:40, s:"s2", b:0, d:'{2, -2}}}, '{"k0":'{n:40, s:"s2", b:0, d:'{2, -2}}, "k1":'{n:5, s:"s5", b:5, d:'{5, -5}}, "k2":'{n:7, s:"s6!", b:6, d:'{6, 1}}}}, n:5}
+method part 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 3: k0=40/s2/0/-2 k1=5/s5/5/-5 k2=7/s6!/6/1
+method pattern 2 30
+method ref 3: k0=4/s4/3/-4 k1=5/s5/5/-5 k2=6/s6/6/-6 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+method references 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+method inout 2: k0=1/s1/1/-1 k1=2/s2/2/-2 | 3: k0=4/s4/4/-4 k1=5/s5/5/-5 k2=6/s6/6/-6
+method inout w 4: k0=4/s4/3/-4 k1=105/s5/5/-5 k2=6/s6/6/-6 zz=20/s20/4/-20 | 2: k1=7/s7/3/-7 z=8/s8/8/-8
+method output 1: k0=30/s30/e/-30 | 1: k0=31/s31/f/-31
+method result 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 2: k0=31/s31/f/-31 k1=32/s32/0/-32
+method sum 61
+method deleted 2: k0=30/s30/e/-30 k1=31/s31/f/-31 | 0:

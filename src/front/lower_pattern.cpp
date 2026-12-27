@@ -72,14 +72,13 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         row.value = typeOf(t, sl);
         row.members.push_back(
             {std::string(first.name), patternLayout(first.getType(), sl), escapedName(first)});
-    } else if (std::vector<ContainerLevel> levels;
-               const auto record = recordContainer(t, &levels)) {
+    } else if (recordContainer(t)) {
         // A container of structures: one operand per member
         // container, the first described by the value (SIR_SPEC.md 5.9).
         if (t.isAssociativeArray() && !printsKey(indexType(t)))
             unsupported(sl, "assignment-pattern formatting of this type");
         std::vector<Leaf> leaves;
-        structLeaves(record->type(), "", leaves);
+        structLeaves(t, "", leaves);
         // A fixed integral row stored in one cell is one column too.
         // Keep its array layout for the renderer (SIR_SPEC 5.9).
         for (const auto& leaf : leaves) {
@@ -89,7 +88,7 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
                 unsupported(sl, "assignment-pattern formatting of this type");
         }
         row.kind = Kind::Container;
-        row.value = wrapLevels(levels, leaves.front(), sl);
+        row.value = leafStorage(leaves.front(), sl).type;
         row.element = patternLayout(*t.getArrayElementType(), sl);
     } else if (isDynamicContainer(t) || (t.isAssociativeArray() && printsKey(indexType(t)))) {
         // An associative array shows '{key:value, ...} in the order of the

@@ -176,7 +176,7 @@ void Lowerer::assignTaggedConstant(const Storage& dst, const Record& type,
 Lowerer::Subject Lowerer::matchSubject(const ast::Expression& e,
                                        ast::CaseStatementCondition condition) {
     const auto sl = e.sourceRange.start();
-    if (isAggregate(*e.type)) {
+    if (returnsInArguments(*e.type)) {
         // A copy, so that what a filter or an item writes does not change it.
         const Storage held = tempStorage(*e.type, sl);
         Stores stores;
@@ -193,7 +193,7 @@ Lowerer::Subject Lowerer::fieldOf(const Subject& whole, const ast::FieldSymbol& 
     const ast::Type& type = field.getType();
     if (const auto* st = std::get_if<Storage>(&whole.at)) {
         Storage at = leafAt(*st, leafOffset(theRecord(*whole.type), field));
-        if (isAggregate(type)) return {&type, std::move(at)};
+        if (returnsInArguments(type)) return {&type, std::move(at)};
         return {&type, loadStorage(at, sl)};
     }
     const Val& bits = std::get<Val>(whole.at);
@@ -273,7 +273,7 @@ Val Lowerer::matchPattern(const ast::Pattern& p, const Subject& subject,
 // own (lowerMatched).
 Lowerer::Storage Lowerer::nameStorage(const ast::PatternVarSymbol& name, slang::SourceLocation sl) {
     const Storage held = tempStorage(name.getType(), sl);
-    if (recordElement(name.getType()).has_value())
+    if (inLeaves(name.getType()))
         b_.structFrames.insert_or_assign(&name, held.var);
     else
         b_.frameVars.insert_or_assign(&name, held.var);
@@ -400,12 +400,10 @@ void Lowerer::lowerMatched(const PatternNames& names, const ast::Statement& body
     pushLexical(true, std::nullopt, sl);
     Stores stores;
     for (const auto* name : names) {
-        const bool record = recordElement(name->getType()).has_value();
-        auto& frames = record ? b_.structFrames : b_.frameVars;
+        auto& frames = inLeaves(name->getType()) ? b_.structFrames : b_.frameVars;
         const Storage from{.frame = true, .var = frames.at(name)};
         frames.erase(name);
-        const Storage to{.frame = true,
-                         .var = record ? structFrameVars(*name, sl) : frameVarOf(*name, sl)};
+        const Storage to{.frame = true, .var = firstFrameVar(*name, sl)};
         copyAggregate(to, from, name->getType(), stores, sl);
     }
     flushStores(stores, false, sl);

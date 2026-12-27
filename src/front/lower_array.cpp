@@ -317,8 +317,6 @@ private:
             if (at.index() != captured.var.index() + k)
                 throw std::logic_error("member frame variables are not consecutive");
         }
-        captured.familyFirst = captured.var.index();
-        captured.family = members;
         captured.selectsAt = sl_;
         walk_.members = std::move(captured);
         walk_.container = values.front();
@@ -395,7 +393,7 @@ private:
         const auto& storage = std::get<Storage>(item);
         std::vector<Val> values;
         if (!storage.selects.empty()) {
-            for (std::uint32_t k = 0; k < storage.family; ++k)
+            for (std::uint32_t k = 0; k < leafCount(element_); ++k)
                 values.push_back(lower_.loadStorage(leafAt(storage, k), sl_));
             return values;
         }
@@ -829,15 +827,12 @@ std::optional<Val> Lowerer::lowerIteratorIndex(const ast::CallExpression& call,
 }
 
 std::vector<Type> Lowerer::containerRows(const ast::Type& t, slang::SourceLocation sl) {
-    std::vector<ContainerLevel> levels;
-    const auto record = recordContainer(t, &levels);
-    if (!record) return {typeOf(t, sl)};
     std::vector<Leaf> leaves;
-    structLeaves(record->type(), "", leaves);
+    structLeaves(t, "", leaves);
     std::vector<Type> rows;
     rows.reserve(leaves.size());
     for (const auto& leaf : leaves)
-        rows.push_back(wrapLevels(levels, leaf, sl));
+        rows.push_back(leafStorage(leaf, sl).type);
     return rows;
 }
 

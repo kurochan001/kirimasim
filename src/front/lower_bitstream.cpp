@@ -351,7 +351,7 @@ Lowerer::ArrayWalk Lowerer::arrayWalk(const ast::Type& type, const ArrayItem& it
         walk.container = *value;
     } else {
         const auto& from = std::get<Storage>(item);
-        const auto count = containerLeaves(type);
+        const auto count = leafCount(type);
         std::vector<Val> values;
         values.reserve(count);
         for (std::uint32_t k = 0; k < count; ++k)
@@ -363,8 +363,6 @@ Lowerer::ArrayWalk Lowerer::arrayWalk(const ast::Type& type, const ArrayItem& it
             if (k == 0) members.var = at;
             emitVoid(Op::Fstore, {Operand::frame(at), values[k].op}, sl);
         }
-        members.familyFirst = members.var.index();
-        members.family = count;
         members.selectsAt = sl;
         walk.members = std::move(members);
         walk.container = values.front();
@@ -407,10 +405,6 @@ Lowerer::Storage Lowerer::rowStorage(std::span<const Type> rows) {
         if (k == 0) held.var = at;
     }
     return held;
-}
-
-Lowerer::Storage Lowerer::valueStorage(const ast::Type& type, slang::SourceLocation sl) {
-    return isAggregate(type) ? tempStorage(type, sl) : rowStorage(containerRows(type, sl));
 }
 
 // --- Bits into a value --------------------------------------------------------
@@ -858,7 +852,7 @@ Lowerer::Storage Lowerer::castStorage(const ast::Expression& e) {
     const auto& operand = e.as<ast::ConversionExpression>().operand();
     BitReader reader(*this, bitsOf(operand, *e.type, sl), sl);
     reader.share(*e.type);
-    const auto held = valueStorage(*e.type, sl);
+    const auto held = tempStorage(*e.type, sl);
     reader.fill(*e.type, held);
     reader.flush();
     return held;

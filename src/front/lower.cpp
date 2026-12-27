@@ -586,6 +586,11 @@ const ast::Type& elementOfArrays(const ast::Type& t) {
 
 std::optional<Record> recordElement(const ast::Type& t) { return recordOf(elementOfArrays(t)); }
 
+bool inLeaves(const ast::Type& t) {
+    const ast::Type& element = elementOfArrays(t);
+    return recordOf(element).has_value() || recordContainer(element).has_value();
+}
+
 Record theRecord(const ast::Type& t) {
     const ast::Type& c = elementOfArrays(t);
     if (const auto* tagged = c.as_if<ast::UnpackedUnionType>()) return Record(*tagged);
@@ -604,12 +609,34 @@ bool hasEventLeaves(const ast::Type& t) {
 void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Leaf>& out,
                   const std::vector<sir::ArrayDim>& outer, bool initialized,
                   const slang::ConstantValue* value, ast::RandMode random) {
+    std::vector<sir::ArrayDim> around = outer;
+    std::vector<ContainerLevel> levels;
+    if (const auto held = recordContainer(arrayElement(t, around), &levels)) {
+        // One container for each leaf of the structure (SIR_SPEC.md 4.2),
+        // whose elements have the defaults that the structure declares.
+        const std::size_t first = out.size();
+        structLeaves(held->type(), prefix, out, {}, false, nullptr, ast::RandMode::None);
+        for (Leaf& leaf : std::span(out).subspan(first)) {
+            leaf.preset = leaf.preset || leaf.filled;
+            leaf.random = random;
+            leaf.levels.insert(leaf.levels.begin(), levels.begin(), levels.end());
+            leaf.dims.insert(leaf.dims.begin(), leaf.outside.begin(), leaf.outside.end());
+            leaf.outside = around;
+            leaf.filled = initialized;
+        }
+        return;
+    }
     // An array of structures adds its dimensions to every leaf of the
     // structure (SIR_SPEC.md 4.2).
     if (!recordElement(t).has_value()) {
         const bool own = !initialized && hasMemberDefaults(t);  // of a union (7.3)
-        out.push_back(
-            {prefix, &t, outer, initialized || own, initialized ? value : nullptr, own, random});
+        out.push_back({.path = prefix,
+                       .type = &t,
+                       .dims = outer,
+                       .initialized = initialized || own,
+                       .value = initialized ? value : nullptr,
+                       .own = own,
+                       .random = random});
         return;
     }
     std::vector<sir::ArrayDim> dims = outer;
@@ -644,6 +671,7 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
 }
 
 std::uint32_t leafCount(const ast::Type& t) {
+    if (const auto held = recordContainer(elementOfArrays(t))) return leafCount(held->type());
     const auto st = recordElement(t);
     if (!st) return 1;
     std::uint32_t n = 0;
@@ -972,9 +1000,8 @@ sir::SlotId Lowerer::slotOf(const ast::ValueSymbol& v, slang::SourceLocation sl)
         owner = subroutineOf(*sub, sl);
         if (auto it = slots_.find(&v); it != slots_.end()) return it->second;
     }
-    if (recordElement(v.getType()).has_value() || recordContainer(v.getType()).has_value())
-        unsupported(sl, "unpacked structure used as a whole here");
-    const sir::SlotId id = newSlot(v, "", v.getType(), {}, sl);
+    if (inLeaves(v.getType())) unsupported(sl, "unpacked structure used as a whole here");
+    const sir::SlotId id = newSlot(v, {"", &v.getType()}, sl);
     if (owner) design_.slot(id).subroutine = *owner;
     slots_.emplace(&v, id);
     return id;
@@ -1123,17 +1150,26 @@ sir::SlotId Lowerer::structSlots(const ast::ValueSymbol& v, slang::SourceLocatio
         unsupported(sl, "variable '" + std::string(v.name) + "' of a structure with no fields");
     const auto first = static_cast<sir::SlotId>(design_.slots.size());
     for (const Leaf& l : leaves)
-        newSlot(v, l.path, *l.type, l.dims, sl, !l.initialized);
+        newSlot(v, l, sl, !l.given());
     structSlots_.emplace(&v, first);
     if (isNettypeNet(v))
         noteNettypeNet(v.as<ast::NetSymbol>(), first, static_cast<std::uint32_t>(leaves.size()));
     return first;
 }
 
-sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& member,
-                             const ast::Type& type, const std::vector<sir::ArrayDim>& outer,
-                             slang::SourceLocation sl, bool defaultEligible,
-                             const sir::Type* memberType) {
+Lowerer::LeafStorage Lowerer::leafStorage(const Leaf& leaf, slang::SourceLocation sl) {
+    // Any fixed-size member of a structure in a container belongs to each
+    // element, not to an array of containers.
+    if (!leaf.levels.empty()) return {wrapLevels(leaf.levels, leaf, sl), leaf.outside, sir::kNone};
+    LeafStorage held{{}, leaf.dims, sir::kNone};
+    const ast::Type& element = arrayElement(*leaf.type, held.dims);
+    held.type = typeOf(element, sl);
+    held.declType = memoryDeclType(element, held.dims, sl);
+    return held;
+}
+
+sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const Leaf& leaf, slang::SourceLocation sl,
+                             bool defaultEligible) {
     if (v.kind == ast::SymbolKind::ClassProperty) {
         for (const ast::Scope* scope = v.getParentScope(); scope != nullptr;
              scope = scope->asSymbol().getParentScope()) {
@@ -1157,32 +1193,28 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
         delayed = delayOf(n);
         kind = *k;
     }
-    const ast::Type* t = &type.getCanonicalType();
-    std::vector<sir::ArrayDim> dims = outer;
-    while (t->kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
-        const auto& a = t->as<ast::FixedSizeUnpackedArrayType>();
-        dims.push_back({a.range.left, a.range.right});
-        t = &a.elementType.getCanonicalType();
-    }
-    if (t->isUnpackedArray() && !isDynamicContainer(*t) && !t->isAssociativeArray())
-        unsupported(sl, "variable of type '" + type.toString() + "'");
-    // A container is held by a variable (the SIR verifier holds it to that). An input port
-    // of a queue or dynamic array type with no var keyword is a net to
-    // slang (23.2.2.3); it has one source, its connection, and is kept as
-    // the variable that "input var" declares.
-    if (kind != sir::SlotKind::Var && isDynamicContainer(*t)) kind = sir::SlotKind::Var;
-    sir::Slot s;
+    const ast::Type& t = elementOfArrays(*leaf.type);
+    if (t.isUnpackedArray() && !isDynamicContainer(t) && !t.isAssociativeArray())
+        unsupported(sl, "variable of type '" + leaf.type->toString() + "'");
     // Static variables of unnamed blocks share a hierarchical path; the
     // second and later get "~2", "~3", ... (names are for diagnostics and
     // the text form, and must be unique; SIR_SPEC.md 3.1). A member of an
     // unpacked structure adds its path, ".x" (SIR_SPEC.md 4.2).
+    sir::Slot s;
     s.name = v.getHierarchicalPath();
     if (row && v.getParentScope() == &instanceSyms_[row->index()]->as<ast::Scope>())
         s.name = design_.instance(*row).scopeName + "::" + std::string(v.name);
-    s.name += member;
+    s.name += leaf.path;
     if (const std::uint32_t n = ++slotNames_[s.name]; n > 1) s.name += "~" + std::to_string(n);
-    // A member container of a container of structures has its own type.
-    s.type = memberType != nullptr ? *memberType : storageLeafType(*t, dims, member, sl);
+    LeafStorage held = leafStorage(leaf, sl);
+    s.type = held.type;
+    s.dims = std::move(held.dims);
+    s.declType = held.declType;
+    // A container is held by a variable (the SIR verifier holds it to that). An input port
+    // of a queue or dynamic array type with no var keyword is a net to
+    // slang (23.2.2.3); it has one source, its connection, and is kept as
+    // the variable that "input var" declares.
+    if (sir::isContainer(s.type)) kind = sir::SlotKind::Var;
     s.kind = kind;
     if (initValues_ && defaultEligible && kind == sir::SlotKind::Var && sir::isFourState(s.type) &&
         isVariable(v)) {
@@ -1192,12 +1224,6 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
                 ? v.as<ast::FormalArgumentSymbol>().direction == ast::ArgumentDirection::Out &&
                       declaredInitializer(variable) == nullptr
                 : declaredInitializer(variable) == nullptr;
-    }
-    // A member container occupies one slot. Any fixed member dimensions
-    // belong to each row inside it, not to an array of container handles.
-    if (memberType == nullptr) {
-        s.declType = memoryDeclType(*t, dims, sl);
-        s.dims = std::move(dims);
     }
     if (sir::elementCount(s) == 0 ||
         sir::elementCount(s) > std::numeric_limits<std::uint32_t>::max())
@@ -1243,12 +1269,12 @@ sir::FrameVarId Lowerer::frameVarOf(const ast::VariableSymbol& v, slang::SourceL
     std::vector<sir::ArrayDim> dims;
     const ast::Type& et = arrayElement(v.getType(), dims);
     if ((et.isUnpackedArray() && !isDynamicContainer(et) && !et.isAssociativeArray()) ||
-        (!dims.empty() && recordOf(et).has_value()))
+        inLeaves(v.getType()))
         unsupported(sl, "automatic variable of type '" + v.getType().toString() + "'");
-    const sir::Type t = storageLeafType(et, dims, {}, sl);
+    LeafStorage held = leafStorage({"", &v.getType()}, sl);
     const auto id = static_cast<sir::FrameVarId>(frameVars().size());
     frameVars().push_back(
-        {std::string(v.name), t, memoryDeclType(et, dims, sl), std::move(dims), {}});
+        {std::string(v.name), held.type, held.declType, std::move(held.dims), {}});
     b_.frameVars.emplace(&v, id);
     ownFrame(v, id);
     return id;
@@ -2454,10 +2480,8 @@ void Lowerer::joinReference(const ast::PortSymbol& port, const ast::ValueSymbol&
             return a.left == b.left && a.right == b.right;
         }))
         unsupported(sl, "ref port of an array whose bounds are not those of its variable");
-    const bool container = recordContainer(inner.getType()).has_value();
-    if (container || recordElement(inner.getType()).has_value()) {
-        const auto first =
-            container ? structContainerSlots(variable, sl) : structSlots(variable, sl);
+    if (inLeaves(inner.getType())) {
+        const auto first = structSlots(variable, sl);
         std::vector<Leaf> leaves;
         structLeaves(inner.getType(), "", leaves);
         for (std::uint32_t k = 0; k < leaves.size(); ++k)
@@ -2640,7 +2664,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             merge(root);
             sir::SlotId view = s;
             if (!sameBounds) {
-                view = newSlot(inner, "", inner.getType(), {}, sl);
+                view = newSlot(inner, {"", &inner.getType()}, sl);
                 design_.slot(view).viewOf = root;
                 design_.slot(view).instance = instanceIds_.at(&child);
             } else {
@@ -2957,14 +2981,7 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                     break;
                 try {
                     if (isFreeVariable(v)) declareFreeVariable(v.as<ast::VariableSymbol>());
-                    if (recordContainer(v.getType()).has_value()) {
-                        // One member container each, empty at first.
-                        const sir::SlotId first = structContainerSlots(v, v.location);
-                        if (declaredInitializer(v) != nullptr)
-                            lowerStaticInit(member.as<ast::VariableSymbol>(), first, v.location);
-                        break;
-                    }
-                    if (recordElement(v.getType()).has_value()) {
+                    if (inLeaves(v.getType())) {
                         // One slot per member; the initial value or the
                         // members' defaults (7.2.2) in static-init.
                         const sir::SlotId first = structSlots(v, v.location);
@@ -4461,12 +4478,7 @@ void Lowerer::lowerStaticInit(const ast::ValueSymbol& v, sir::SlotId slot, slang
     try {
         if (isFreeVariable(v) && declaredInitializer(v) == nullptr) {
             randomInitial(v.as<ast::VariableSymbol>(), sl);
-        } else if (const auto record = recordContainer(v.getType())) {
-            Storage dst;
-            dst.slot = slot;
-            storeMembers(dst, *record, *declaredInitializer(v), sl);
-        } else if (recordElement(v.getType()).has_value() || membersOnly ||
-                   declaredInitializer(v) == nullptr) {
+        } else if (inLeaves(v.getType()) || membersOnly || declaredInitializer(v) == nullptr) {
             // The initializer, or else the members' defaults (7.2.2, 7.3).
             Stores stores;
             Storage dst;

@@ -500,8 +500,7 @@ void Lowerer::buildForeignReflection() {
     std::map<sir::SlotId, const ast::ValueSymbol*> structures;
     for (const auto& [symbol, slot] : structSlots_) {
         const auto* value = symbol->as_if<ast::ValueSymbol>();
-        if (value == nullptr ||
-            (!recordElement(value->getType()) && !recordContainer(value->getType())) ||
+        if (value == nullptr || !inLeaves(value->getType()) ||
             design_.instance(design_.slot(slot).instance).kind == sir::InstanceKind::Checker)
             continue;
         structures.emplace(slot, value);
@@ -530,12 +529,7 @@ void Lowerer::buildForeignReflection() {
             row.slot = sir::kNone;
             row.netWritable = symbol.kind == ast::SymbolKind::Net && !isNettypeNet(symbol);
             const auto whole_ = structureName(symbol, name.slot);
-            std::vector<ContainerLevel> levels;
-            if (const auto held = recordContainer(symbol.getType(), &levels))
-                reflectStructure(row, held->type(), whole_, {}, name.slot,
-                                 static_cast<std::uint32_t>(levels.size()));
-            else
-                reflectStructure(row, symbol.getType(), whole_, {}, name.slot);
+            reflectStructure(row, symbol.getType(), whole_, {}, name.slot);
             continue;
         }
         if (symbol.kind == ast::SymbolKind::Net)
@@ -611,8 +605,7 @@ void Lowerer::reflectInterconnect(const InterconnectNet& net) {
 /// the same full name (SIR_SPEC.md 3.1).
 std::string Lowerer::structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
     std::vector<Leaf> leaves;
-    const auto held = recordContainer(symbol.getType());
-    structLeaves(held ? held->type() : symbol.getType(), "", leaves);
+    structLeaves(symbol.getType(), "", leaves);
     auto name = sir::reflectedName(design_, first);
     const auto& member = leaves.front().path;
     return name.erase(name.rfind(member), member.size());
@@ -651,7 +644,11 @@ std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const a
     auto row = place;
     row.name = name;
     const auto index = static_cast<std::uint32_t>(design_.foreignObjects.size());
-    const auto record = recordOf(arrayElement(type, dims));
+    const auto& element = arrayElement(type, dims);
+    std::vector<ContainerLevel> levels;
+    const auto held = recordContainer(element, &levels);
+    const auto record = held ? held : recordOf(element);
+    containers += static_cast<std::uint32_t>(levels.size());
     if (!record) {
         row.slot = first;
         row.netWritable = place.netWritable && sir::isNetWriteSlot(design_, first);

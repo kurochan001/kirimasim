@@ -23,6 +23,7 @@ typedef struct {int a; logic [3:0] b; string s; bit [2:0] f [1:2];} record;
 typedef struct {real r; int n;} measure;
 typedef struct {parts p; struct {byte c; color d;} in; logic [70:0] w;} deep;
 typedef struct {int n; int l[$]; string t[string];} holder;
+typedef struct {int n; struct {byte c; string s;} r[$]; bit [3:0] w[string];} nest;
 typedef union tagged {logic [4:0] a; void v; struct {byte c; shortint d;} s;} choice;
 '''
 
@@ -71,6 +72,14 @@ def holder(rng):
              *(f'.t[{quoted(k)}]' for k in sorted(keys))])
 
 
+def nest(rng):
+    rows = [(vector(8, '01')(rng)[0], words(rng)[0]) for _ in range(rng.randrange(1, 3))]
+    return (f"'{{n: {vector(32, '01')(rng)[0]}, r: '{{"
+            + ', '.join(f"'{{{c}, {s}}}" for c, s in rows) + f"}}, w: '{{\"k\": 4'd5}}}}",
+            ['.n', *(f'.r[{i}]{part}' for i in range(len(rows)) for part in ('.c', '.s')),
+             '.w["k"]'])
+
+
 def choice(rng):
     # The design reads only the member that the tag names (11.9).
     return rng.choice([(f"tagged a 5'b{bits(rng, 5)}", ['.a']),
@@ -112,6 +121,8 @@ ELEMENTS = {
     'deep': ('deep', '', deep, {'.p': 8, '.p.h': 3, '.p.m': -4, '.p.l': 1, '.in.c': -8,
                                 '.in.d': 'color', '.w': 71}),
     'holder': ('holder', '', holder, {'.n': -32, '.l': -32, '.t': 'string'}),
+    'nest': ('nest', '', nest, {'.n': -32, '.r[0].c': -8, '.r[1].c': -8, '.r[0].s': 'string',
+                                '.r[1].s': 'string', '.w': -4}),
     'choice': ('choice', '', choice, {'.a': 5, '.s.c': -8, '.s.d': -16})}
 
 
@@ -246,7 +257,8 @@ PLACES = {
     'static': ('class box;\nstatic {v}\nstatic {s}\nendclass\nmodule top;', 'box::{0}',
                '$unit::box::v'),
     'member': ('module top; struct {{\n{v}\n{s}\n}} r;', 'r.{0}', 'top.r.v'),
-    'element': ('module top; struct {{\n{v}\n{s}\n}} r[2];', 'r[1].{0}', 'top.r[1].v')}
+    'element': ('module top; struct {{\n{v}\n{s}\n}} r[2];', 'r[1].{0}', 'top.r[1].v'),
+    'array': ('module top;\n{v}\n{s}', '{0}[1]', 'top.v[1]')}
 
 
 def write():
@@ -257,7 +269,8 @@ def write():
              for levels in (('queue',), ('dynamic',), ('string',), ('queue', 'queue'))
              for element in ('vector', 'string', 'packed', 'record')
              # Properties that are unpacked structures are no objects yet.
-             if element != 'record' or place == 'package']
+             if element != 'record' or place not in ('object', 'static')]
+    rows += [(place, ('queue',), 'nest') for place in ('member', 'element', 'array')]
     for place, levels, element in rows:
         rng = random.Random(f'write {place} {levels} {element}')
         head, name, called = PLACES[place]
@@ -283,7 +296,8 @@ def write():
                     pairs += len(value.parts)
         yield (f'write_{place}_{"_".join(levels)}_{element}', '\n'.join([
             TYPES * (place != 'package') + head.format(
-                types=TYPES, v=declare('v', levels, element), s=declare('s', levels, element)),
+                types=TYPES, v=declare('v' + '[2]' * (place == 'array'), levels, element),
+                s=declare('s' + '[2]' * (place == 'array'), levels, element)),
             'task show;', *report(v, value.parts, 'vpi', 'v'), *report(s, value.parts, 'sv', 'v'),
             'endtask', 'initial begin', *lines, 'end', 'endmodule', '']), [f'same {pairs}'])
 
@@ -526,6 +540,8 @@ def watch():
         ('queue', 'queue'), ('dynamic', 'string'), ('string', 'queue'), ('queue', 'dynamic'))]
     rows += [(place, levels, 'vector') for place in ('package', 'object', 'static', 'member')
              for levels in (('queue',), ('int',), ('queue', 'dynamic'))]
+    rows += [(place, levels, 'record') for place in ('member', 'element')
+             for levels in (('queue',), ('string', 'queue'))]
     for (place, levels, element), seed in itertools.product(rows, range(3)):
         rng = random.Random(f'watch {place} {levels} {element} {seed}')
         head, name, called = PLACES[place]

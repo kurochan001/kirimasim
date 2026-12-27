@@ -614,7 +614,7 @@ void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, Cons
             const auto* field =
                 !name.path.empty() ? &classField(design, name.path.back()) : nullptr;
             if (field == nullptr || !rankOf(design, *field) || name.handleMatch ||
-                recordElement(*array->type) ||
+                inLeaves(*array->type) ||
                 !randomValue(sir::isContainer(field->type)
                                  ? design.typeEntry(field->type.detail).value
                                  : field->type))

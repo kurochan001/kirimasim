@@ -185,12 +185,8 @@ Lowerer::Storage Lowerer::interfaceStorage(const ast::MemberAccessExpression& me
     const auto interface = receiver.type.detail.index();
     // One binding for each single variable the member is stored in, as a
     // static reference has (SIR_SPEC.md 3.2.3, 4.2).
-    const auto record = recordContainer(type);
     std::vector<Leaf> leaves;
-    if (record)
-        structLeaves(record->type(), "", leaves);
-    else
-        structLeaves(type, "", leaves);
+    structLeaves(type, "", leaves);
     const auto found = [&] {
         return std::ranges::find(design_.interfaces[interface].members, name + leaves.front().path,
                                  &sir::InterfaceMember::name);
@@ -208,21 +204,14 @@ Lowerer::Storage Lowerer::interfaceStorage(const ast::MemberAccessExpression& me
                 decl = b->as<ast::ClockingBlockSymbol>().find(target->name);
             if (!decl || !decl->isValue()) unsupported(sl, "unbound virtual interface member");
             const auto& value = decl->as<ast::ValueSymbol>();
-            firsts.push_back(record                            ? structContainerSlots(value, sl)
-                             : recordElement(type).has_value() ? structSlots(value, sl)
-                                                               : slotOf(value, sl));
+            firsts.push_back(firstSlot(value, sl));
         }
         for (std::uint32_t k = 0; k < leaves.size(); ++k) {
             sir::InterfaceMember m{name + leaves[k].path, {}, {}};
             for (const sir::SlotId first : firsts)
                 m.slots.push_back(sir::SlotId{first.index() + k});
-            std::vector<sir::ArrayDim> dims;
-            if (!m.slots.empty())
-                m.type = design_.slot(m.slots.front()).type;
-            else if (!record)
-                m.type = typeOf(arrayElement(*leaves[k].type, dims), sl);
-            else
-                unsupported(sl, "unbound virtual interface member");
+            m.type = m.slots.empty() ? leafStorage(leaves[k], sl).type
+                                     : design_.slot(m.slots.front()).type;
             design_.interfaces[interface].members.push_back(std::move(m));
         }
     }
@@ -296,8 +285,7 @@ void Lowerer::throughInterface(Place& p) const {
 
 Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& member,
                                         slang::SourceLocation sl) {
-    if (recordElement(*member.type).has_value())
-        unsupported(sl, "unpacked structure used as a whole here");
+    if (inLeaves(*member.type)) unsupported(sl, "unpacked structure used as a whole here");
     return storagePlace(interfaceStorage(member, sl));
 }
 

@@ -208,35 +208,7 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                                                    : allXConstant(t);
                 return constant(t, 0);
             };
-            if (const auto record = recordContainer(v.getType())) {
-                // One member container each, empty at first (SIR_SPEC.md 4.2).
-                if (v.lifetime == ast::VariableLifetime::Static) {
-                    const sir::SlotId first = structContainerSlots(v, sl);
-                    std::vector<Leaf> leaves;
-                    structLeaves(record->type(), "", leaves);
-                    for (std::uint32_t k = 0; k < leaves.size(); ++k)
-                        b_.locals.insert(
-                            sir::physicalSlot(design_, sir::SlotId{first.index() + k}));
-                    if (v.getInitializer() != nullptr) lowerStaticInit(v, first, sl);
-                    return;
-                }
-                const sir::FrameVarId first = structContainerFrameVars(v, sl);
-                std::vector<Leaf> leaves;
-                structLeaves(record->type(), "", leaves);
-                for (std::uint32_t k = 0; k < leaves.size(); ++k) {
-                    const sir::FrameVarId leaf{first.index() + k};
-                    emitVoid(Op::Fstore, {Operand::frame(leaf), initial(frameVar(leaf).type).op},
-                             sl);
-                }
-                if (v.getInitializer() != nullptr) {
-                    Storage dst;
-                    dst.frame = true;
-                    dst.var = first;
-                    storeMembers(dst, *record, *v.getInitializer(), sl);
-                }
-                return;
-            }
-            if (recordElement(v.getType()).has_value()) {
+            if (inLeaves(v.getType())) {
                 // One slot or frame variable per member (SIR_SPEC.md 4.2),
                 // set from the initializer or else the members' defaults
                 // (7.2.2).
@@ -261,17 +233,16 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                         arrayPlaces({Place::Home::Frame, leaf}, {}, places);
                         Stores defaults;
                         for (Place& place : places)
-                            defaults.emplace_back(
-                                std::move(place),
-                                initial(frameVar(leaf).type,
-                                        init == nullptr && !leaves[k].initialized));
+                            defaults.emplace_back(std::move(place),
+                                                  initial(frameVar(leaf).type,
+                                                          init == nullptr && !leaves[k].given()));
                         flushStores(defaults, false, sl);
                         continue;
                     }
                     emitVoid(Op::Fstore,
                              {Operand::frame(sir::FrameVarId{first.index() + k}),
                               initial(frameVar(sir::FrameVarId{first.index() + k}).type,
-                                      init == nullptr && !leaves[k].initialized)
+                                      init == nullptr && !leaves[k].given())
                                   .op},
                              sl);
                 }

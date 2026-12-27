@@ -72,12 +72,13 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
         return;
     }
     if (r->kind == ast::ExpressionKind::TaggedUnion && st) return assignedValues(*r, ct, out, sl);
+    if (recordContainer(ct)) return assignedValues(e, ct, out, sl);
     if (!isAggregate(ct)) {
         out.push_back(coerce(soughtExpr(*r), typeOf(ct, sl), sl));
         return;
     }
     if (recordOf(ct).has_value() && structContainerPop(*r, out, sl)) return;
-    if (recordElement(ct).has_value()) {
+    if (inLeaves(ct)) {
         const std::optional<Storage> src =
             r->kind == ast::ExpressionKind::ConditionalOp ? std::nullopt : storageOf(*r, sl, true);
         if (!src) return assignedValues(*r, ct, out, sl);
@@ -557,8 +558,7 @@ std::optional<Lowerer::ArrayTarget> Lowerer::arrayTarget(const ast::Expression& 
     }
     // An array member of an element of an array of structures is the
     // sub-array of its slot at the element's indices.
-    if (!e.type->getCanonicalType().isUnpackedArray() || recordElement(*e.type).has_value())
-        return std::nullopt;
+    if (!e.type->getCanonicalType().isUnpackedArray() || inLeaves(*e.type)) return std::nullopt;
     const std::optional<Storage> st = storageOf(e, e.sourceRange.start());
     if (!st || st->dynamic || !isArrayLeaf(*st)) return std::nullopt;
     if (st->object) {

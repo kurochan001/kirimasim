@@ -548,7 +548,7 @@ private:
             rows_[row].declared = slot != l_.slots_.end()
                                       ? sir::reflectedName(l_.design_, slot->second)
                                   : structure != l_.structSlots_.end() && value != nullptr &&
-                                          recordElement(value->getType()).has_value()
+                                          inLeaves(value->getType())
                                       ? l_.structureName(*value, structure->second)
                                       : l_.foreignPath(symbol);
         } else if (classAround(symbol) != nullptr)
@@ -4451,7 +4451,7 @@ private:
                 const auto field = l_.classFields_.find(property);
                 // An unpacked structure has a field for each member instead.
                 if (row == kNoRow || field == l_.classFields_.end() ||
-                    recordElement(property->getType()) || recordContainer(property->getType()))
+                    inLeaves(property->getType()))
                     continue;
                 one.fields.emplace_back(row, field->second.index);
             }

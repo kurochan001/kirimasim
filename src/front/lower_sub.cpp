@@ -147,8 +147,8 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             std::vector<Leaf> leaves;
             structLeaves(v.getType(), "", leaves);
             const bool automatic = v.lifetime == ast::VariableLifetime::Automatic;
-            const std::uint32_t first = automatic ? structFrameVars(v, v.location).index()
-                                                  : structSlots(v, v.location).index();
+            const std::uint32_t first =
+                automatic ? firstFrameVar(v, v.location).index() : firstSlot(v, v.location).index();
             const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
             for (std::size_t k = 0; k < leaves.size(); ++k) {
                 sir::Param prm;
@@ -160,7 +160,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                     prm.type = frameVar(prm.frameVar).type;
                     frameVar(prm.frameVar).defaultInit =
                         initValues_ && dir == sir::Direction::Output &&
-                        sir::isFourState(prm.type) && !leaves[k].initialized;
+                        sir::isFourState(prm.type) && !leaves[k].given();
                 } else {
                     prm.slot = sir::SlotId{leaf};
                     prm.type = design_.slots[leaf].type;
@@ -183,38 +183,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             // type here is its element's (SIR_SPEC.md 8).
             std::vector<sir::ArrayDim> dims;
             const ast::Type& et = arrayElement(a->getType(), dims);
-            std::vector<ContainerLevel> levels;
-            if (const auto record = recordContainer(a->getType(), &levels)) {
-                // A container of structures: one argument per member
-                // container, with the formal's direction (SIR_SPEC.md 8).
-                std::vector<Leaf> leaves;
-                structLeaves(record->type(), "", leaves);
-                const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
-                const auto count = static_cast<std::uint32_t>(leaves.size());
-                const bool automatic = a->lifetime == ast::VariableLifetime::Automatic;
-                const std::uint32_t first = automatic
-                                                ? structContainerFrameVars(*a, a->location).index()
-                                                : structContainerSlots(*a, a->location).index();
-                for (std::uint32_t k = 0; k < count; ++k) {
-                    sir::Param leaf;
-                    leaf.name = prm.name + leaves[k].path;
-                    leaf.dir = prm.dir;
-                    if (automatic) {
-                        leaf.frameVar = sir::FrameVarId{first + k};
-                        leaf.type = frameVar(leaf.frameVar).type;
-                    } else {
-                        leaf.slot = sir::SlotId{first + k};
-                        leaf.type = design_.slots[first + k].type;
-                        noteWrite({leaf.slot, 0, 0, 0, 0});  // written by every call
-                    }
-                    design_.subroutine(id).params.push_back(std::move(leaf));
-                }
-                shape.emplace_back(at, count);
-                continue;
-            }
-            if (recordOf(et).has_value()) {
-                // A structure, or an array of them whose leaves have its
-                // dimensions in front (SIR_SPEC.md 4.2, 8).
+            if (inLeaves(a->getType())) {
+                // A structure, or an array or a container of them: one per
+                // leaf, with the formal's direction (SIR_SPEC.md 4.2, 8).
                 shape.push_back(leafParams(*a, prm.name, prm.dir));
                 continue;
             }
@@ -240,25 +211,14 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             // static storage belongs to the declaration, not to a call.
             const ast::VariableSymbol& rv = *sym.returnValVar;
             const bool automatic = design_.subroutine(id).automatic;
-            // A structure, or an array of them, per leaf (SIR_SPEC.md 4.2);
-            // a container of structures, per member container.
-            const bool isStruct = recordElement(ret).has_value();
-            const auto record = recordContainer(ret);
             Storage held;
             held.frame = rv.lifetime == ast::VariableLifetime::Automatic;
             if (held.frame)
-                held.var = record     ? structContainerFrameVars(rv, rv.location)
-                           : isStruct ? structFrameVars(rv, rv.location)
-                                      : frameVarOf(rv, rv.location);
+                held.var = firstFrameVar(rv, rv.location);
             else
-                held.slot = record     ? structContainerSlots(rv, rv.location)
-                            : isStruct ? structSlots(rv, rv.location)
-                                       : slotOf(rv, rv.location);
+                held.slot = firstSlot(rv, rv.location);
             std::vector<Leaf> leaves;
-            if (isStruct || record)
-                structLeaves(record ? record->type() : ret, "", leaves);
-            else
-                leaves.push_back({"", &ret, {}});
+            structLeaves(ret, "", leaves);
             const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
             for (std::size_t k = 0; k < leaves.size(); ++k) {
                 sir::Param prm;
@@ -269,13 +229,12 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                                       : design_.slot(sir::SlotId{held.slot.index() + leaf}).type;
                 if (held.frame)
                     frameVar(sir::FrameVarId{held.var.index() + leaf}).defaultInit =
-                        initValues_ && sir::isFourState(prm.type) && !leaves[k].initialized;
+                        initValues_ && sir::isFourState(prm.type) && !leaves[k].given();
                 if (automatic) {
                     prm.frameVar = sir::FrameVarId{held.var.index() + leaf};
                 } else {
-                    prm.slot = newSlot(rv, "$return" + leaves[k].path, *leaves[k].type,
-                                       record ? std::vector<sir::ArrayDim>{} : leaves[k].dims,
-                                       rv.location, false, record ? &prm.type : nullptr);
+                    leaves[k].path.insert(0, "$return");
+                    prm.slot = newSlot(rv, leaves[k], rv.location, false);
                     if (k == 0) b_.retSlots = prm.slot;
                 }
                 design_.subroutine(id).params.push_back(std::move(prm));
@@ -379,10 +338,12 @@ std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSy
     const bool isConst = v.flags.has(ast::VariableFlags::Const);
     const auto first = static_cast<sir::FrameVarId>(frameVars().size());
     const auto at = static_cast<std::uint32_t>(design_.subroutine(b_.sub).params.size());
-    const auto add = [&](const std::string& path, sir::Type type,
-                         const std::vector<sir::ArrayDim>& dims, const ast::Type& element) {
+    std::vector<Leaf> leaves;
+    structLeaves(v.getType(), "", leaves);
+    for (const Leaf& leaf : leaves) {
+        const auto [type, dims, declType] = leafStorage(leaf, v.location);
         sir::Param prm;
-        prm.name = std::string(v.name) + path;
+        prm.name = std::string(v.name) + leaf.path;
         prm.dir = isConst ? sir::Direction::ConstRef : sir::Direction::Ref;
         prm.type = type;
         prm.frameVar = static_cast<sir::FrameVarId>(frameVars().size());
@@ -393,32 +354,14 @@ std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSy
                  ? sir::classRefType(type.object, isConst)
                  : sir::refType(sir::isContainer(type) && dims.empty() ? type.detail
                                                                        : sir::TypeId{sir::kNone}),
-             memoryDeclType(element, dims, v.location), dims, type});
+             declType, dims, type});
         design_.subroutine(b_.sub).params.push_back(std::move(prm));
-    };
-    std::vector<sir::ArrayDim> outer;
-    const ast::Type& et = arrayElement(v.getType(), outer);
-    std::vector<ContainerLevel> levels;
-    const auto record = recordContainer(v.getType(), &levels);
-    if (!record && !recordOf(et).has_value()) {
-        add("", typeOf(et, v.location), outer, et);
-        b_.frameVars.insert_or_assign(&v, first);
-        ownFrame(v, first);
-        return {at, 1};
-    }
-    std::vector<Leaf> leaves;
-    structLeaves(record ? record->type() : v.getType(), "", leaves);
-    for (const Leaf& l : leaves) {
-        std::vector<sir::ArrayDim> dims = l.dims;
-        const ast::Type& element = arrayElement(*l.type, dims);
-        // The dimensions of a member row belong to the element. The
-        // argument is the single container that holds those rows (4.2).
-        if (record) dims.clear();
-        add(l.path, record ? wrapLevels(levels, l, v.location) : typeOf(element, v.location), dims,
-            element);
     }
     const auto count = static_cast<std::uint32_t>(leaves.size());
-    b_.structFrames.insert_or_assign(&v, first);
+    if (inLeaves(v.getType()))
+        b_.structFrames.insert_or_assign(&v, first);
+    else
+        b_.frameVars.insert_or_assign(&v, first);
     ownFrame(v, first, count);
     return {at, count};
 }
@@ -436,7 +379,7 @@ void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& forma
         }
         return;
     }
-    if (recordElement(formal).has_value()) {
+    if (inLeaves(formal)) {
         // A reference to each leaf of the actual, whose indices are
         // evaluated once (SIR_SPEC.md 8).
         const std::optional<Storage> st = storageOf(actual, sl);
@@ -478,9 +421,7 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
             Storage out;
             out.slot = *b_.retSlots;
             Stores stores;
-            for (std::uint32_t k = 0; record && k < leafCount(record->type()); ++k)
-                stores.emplace_back(storagePlace(leafAt(out, k)), loadStorage(leafAt(held, k), sl));
-            if (!record) copyAggregate(out, held, *b_.retAggregateType, stores, sl);
+            copyAggregate(out, held, *b_.retAggregateType, stores, sl);
             flushStores(stores, false, sl);
         }
         finishReturn();
@@ -1033,17 +974,15 @@ Lowerer::Storage Lowerer::tempStorage(const ast::Type& t, slang::SourceLocation 
     std::vector<Leaf> leaves;
     structLeaves(t, "", leaves);
     for (const Leaf& leaf : leaves) {
-        std::vector<sir::ArrayDim> dims = leaf.dims;
-        const ast::Type& element = arrayElement(*leaf.type, dims);
-        frameVars().push_back(
-            {"", typeOf(element, sl), memoryDeclType(element, dims, sl), std::move(dims), {}});
+        LeafStorage held = leafStorage(leaf, sl);
+        frameVars().push_back({"", held.type, held.declType, std::move(held.dims), {}});
     }
     return st;
 }
 
 Lowerer::Storage Lowerer::callAggregate(const ast::CallExpression& call) {
     const slang::SourceLocation sl = call.sourceRange.start();
-    const Storage tmp = valueStorage(std::get<0>(call.subroutine)->getReturnType(), sl);
+    const Storage tmp = tempStorage(std::get<0>(call.subroutine)->getReturnType(), sl);
     (void)lowerCallTo(call, &tmp);
     return tmp;
 }
@@ -1241,15 +1180,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         // slot lists them (virtualSlotOf).
         std::size_t next = 0;
         for (const auto* formal : sym.getArguments()) {
-            std::uint32_t count = 1;
-            std::vector<sir::ArrayDim> outer;
-            if (const auto record = recordContainer(formal->getType())) {
-                count = leafCount(record->type());  // One per member container.
-            } else if (recordOf(arrayElement(formal->getType(), outer)).has_value()) {
-                std::vector<Leaf> leaves;
-                structLeaves(formal->getType(), "", leaves);
-                count = static_cast<std::uint32_t>(leaves.size());
-            }
+            const std::uint32_t count = leafCount(formal->getType());
             const auto at = static_cast<std::uint32_t>(signature.params.size());
             for (std::uint32_t k = 0; k < count; ++k) {
                 if (next == contract.parameters.size())
@@ -1417,7 +1348,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             }
             continue;
         }
-        if (recordElement(ft).has_value()) {
+        if (inLeaves(ft)) {
             // One operand per leaf (SIR_SPEC.md 8): the values of an input,
             // frame variables for an output or inout, copied back after.
             Storage tmp = tempStorage(ft, sl);

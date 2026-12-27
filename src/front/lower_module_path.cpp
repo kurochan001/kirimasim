@@ -33,7 +33,7 @@ sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
         return found->second;
     const auto root = sir::physicalSlot(design_, slots_.at(&value));
     const auto names = design_.names.size();
-    const auto view = newSlot(value, "", value.getType(), {}, value.location);
+    const auto view = newSlot(value, {"", &value.getType()}, value.location);
     design_.slot(view).viewOf = root;
     design_.slot(view).instance = instance_;
     design_.names.resize(names);

@@ -323,16 +323,32 @@ std::optional<Record> recordElement(const ast::Type& t);
 Record theRecord(const ast::Type& t);
 /// Whether a value contains an event, including array and unpacked-structure leaves.
 bool hasEventLeaves(const ast::Type& t);
+/// One container around the structure of a dynamic container of unpacked
+/// structures, outermost first (SIR_SPEC.md 4.2).
+struct ContainerLevel {
+    enum class Kind { Queue, DynArray, Assoc } kind;
+    const ast::Type* key = nullptr;  ///< The index type of an associative array.
+    std::uint32_t bound = 0;         ///< A queue's bound; 0 for none.
+};
 /// An innermost member of an unpacked structure: its path from the
 /// structure (".a.b"), its type, and the dimensions of the arrays of
 /// structures around it, outermost first (SIR_SPEC.md 4.2). Anything else
-/// is its own one leaf.
+/// is its own one leaf. leafStorage says what holds one.
 struct Leaf {
     std::string path;
     const ast::Type* type = nullptr;
     std::vector<sir::ArrayDim> dims;
-    /// An enclosing member declaration supplies this leaf's initial value.
+    /// Of a member of a structure in dynamic containers: these, outermost
+    /// first, and the dimensions of the fixed-size arrays around them. The
+    /// leaf is then one container, and `dims` are of arrays in its element.
+    std::vector<ContainerLevel> levels = {};
+    std::vector<sir::ArrayDim> outside = {};
+    /// An enclosing member declaration supplies this leaf's initial value: in
+    /// a container that of an element, and `filled` that of the container.
     bool initialized = false;
+    bool filled = false;
+    /// The same for a container inside an element of the outermost one.
+    bool preset = false;
     /// When initialized, that value: the leaf's part of the structure's
     /// default value (7.2.2; slang's UnpackedStructType::getDefaultValue),
     /// held by the compilation. Null when slang did not fold the member's
@@ -345,6 +361,8 @@ struct Leaf {
     /// Whether the leaf is random in a structure that is, and how: every member
     /// on the way to it is declared rand, or the last one randc (18.4).
     ast::RandMode random = ast::RandMode::Rand;
+    /// Whether a declaration gives what holds the leaf its initial value.
+    [[nodiscard]] bool given() const { return levels.empty() ? initialized : filled; }
 };
 /// The leaves of a type, in declaration order (SIR_SPEC.md 4.2). `value` is
 /// the constant that an enclosing member declaration gives `t`, if any.
@@ -355,31 +373,24 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
 /// The element type of a fixed-size unpacked array (of any dimensions), its
 /// dimensions added to `dims` outermost first; any other type is itself.
 const ast::Type& arrayElement(const ast::Type& type, std::vector<sir::ArrayDim>& dims);
-/// The number of leaves of a type: 1 unless it is an unpacked structure
-/// or an array of them.
+/// The number of leaves of a type: 1 unless it is an unpacked structure, or a
+/// fixed-size array or a dynamic container of them.
 std::uint32_t leafCount(const ast::Type& t);
+/// Whether a value of a type is kept leaf by leaf (SIR_SPEC.md 4.2): that of
+/// such a type, however many leaves it has.
+bool inLeaves(const ast::Type& t);
 /// The number of leaves before member f of a structure.
 std::uint32_t leafOffset(const Record& st, const ast::FieldSymbol& f);
 /// Whether an unpacked structure type gives some member a default value
 /// (7.2.2), itself or in a nested structure, or an untagged union its first
 /// member (7.3). memberDefaults gives a variable of the type these values.
 bool hasMemberDefaults(const ast::Type& t);
-/// Whether a type is the built-in std::process class (SCHEDULER_SPEC.md 10.6),
-/// the one built-in class kirimasim supports (SIR_SPEC.md 7.7).
-/// One container around the structure of a dynamic container of unpacked
-/// structures, outermost first (SIR_SPEC.md 4.2).
-struct ContainerLevel {
-    enum class Kind { Queue, DynArray, Assoc } kind;
-    const ast::Type* key = nullptr;  ///< The index type of an associative array.
-    std::uint32_t bound = 0;         ///< A queue's bound; 0 for none.
-};
 /// The structure of a dynamic container of unpacked structures, with the
 /// containers around it; nothing for any other type.
 std::optional<Record> recordContainer(const ast::Type& t,
                                       std::vector<ContainerLevel>* levels = nullptr);
-/// How many leaves the structure or tagged union in a container has, which
-/// is one container each; 1 for a container of anything else.
-std::uint32_t containerLeaves(const ast::Type& t);
+/// Whether a type is the built-in std::process class (SCHEDULER_SPEC.md 10.6),
+/// the one built-in class kirimasim supports (SIR_SPEC.md 7.7).
 bool isProcessClass(const ast::Type& t);
 /// process::suspend (9.7).
 bool isProcessSuspend(const ast::SubroutineSymbol& sub);
@@ -541,8 +552,15 @@ public:
     /// The SIR value type of a slang type; unsupported for anything other
     /// than integral types of 1 to 64 bits.
     sir::Type typeOf(const ast::Type& t, slang::SourceLocation sl);
-    sir::Type storageLeafType(const ast::Type& element, std::span<const sir::ArrayDim> dims,
-                              std::string_view member, slang::SourceLocation sl);
+    /// What holds a leaf in a slot, in a frame variable and in a class
+    /// property, and what passes it to a subroutine: the one place that
+    /// says so.
+    struct LeafStorage {
+        sir::Type type;
+        std::vector<sir::ArrayDim> dims;
+        sir::TypeId declType{sir::kNone};
+    };
+    LeafStorage leafStorage(const Leaf& leaf, slang::SourceLocation sl);
     // Canonical class discovery precedes executable lowering.
     // A class without a place in the source is reported at `use`.
     sir::ClassId classOf(const ast::Type& type, slang::SourceLocation use = {});
@@ -2341,6 +2359,9 @@ public:
     /// The slots of a static variable of an unpacked structure type, one
     /// per leaf in order, created on first use: the first one.
     sir::SlotId structSlots(const ast::ValueSymbol& v, slang::SourceLocation sl);
+    /// Its first slot, whatever the type; the same of an automatic variable.
+    sir::SlotId firstSlot(const ast::ValueSymbol& v, slang::SourceLocation sl);
+    sir::FrameVarId firstFrameVar(const ast::VariableSymbol& v, slang::SourceLocation sl);
     /// The slot that holds an unpacked array parameter read at an index
     /// known when it runs, filled by the static-init of the scope it is
     /// declared in (SIR_SPEC.md 6); made on first use.
@@ -2349,19 +2370,11 @@ public:
     /// unit's row, or else the nearest instance body above it (slang gives
     /// every instance a body of its own). Nothing for a symbol outside both.
     std::optional<sir::InstanceId> declaringInstance(const ast::Symbol& s);
-    /// A new slot for variable v, or for the member of it at path `member`
-    /// (empty for v itself) of the given type, inside arrays of structures
-    /// of dimensions `outer`.
-    sir::SlotId newSlot(const ast::ValueSymbol& v, const std::string& member, const ast::Type& type,
-                        const std::vector<sir::ArrayDim>& outer, slang::SourceLocation sl,
-                        bool defaultEligible = true, const sir::Type* memberType = nullptr);
-    /// The slots and frame variables of a dynamic container of structures:
-    /// one member container each (SIR_SPEC.md 4.2).
-    sir::SlotId structContainerSlots(const ast::ValueSymbol& v, slang::SourceLocation sl);
-    sir::FrameVarId structContainerFrameVars(const ast::VariableSymbol& v,
-                                             slang::SourceLocation sl);
-    /// The frame variables of an automatic variable of an unpacked
-    /// structure type, one per leaf in order: the first one.
+    /// A new slot for a leaf of variable v; {"", &type} is v itself.
+    sir::SlotId newSlot(const ast::ValueSymbol& v, const Leaf& leaf, slang::SourceLocation sl,
+                        bool defaultEligible = true);
+    /// The frame variables of an automatic variable of a type that is kept
+    /// leaf by leaf, one per leaf in order: the first one.
     sir::FrameVarId structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl);
     /// Where the value an expression names lives: a frame variable or a
     /// slot. For an unpacked structure, its first leaf, the others
@@ -2397,10 +2410,16 @@ public:
         /// index, or the key parts, each; and where they are written.
         std::vector<std::vector<sir::Operand>> selects;
         slang::SourceLocation selectsAt;
-        /// The member containers selected together: the first one's slot,
-        /// frame variable or field index, and how many there are.
-        std::uint32_t familyFirst = 0;
-        std::uint32_t family = 0;
+        /// The member containers selected together: the slot, frame variable
+        /// or field index of the first one, how many there are, and how many
+        /// of the selects from the first are into all of them. One entry for
+        /// each container that is a member of the last one's elements.
+        struct Family {
+            std::uint32_t first = 0;
+            std::uint32_t count = 0;
+            std::size_t selects = 0;
+        };
+        std::vector<Family> families;
         /// In slots: what a read of any of its leaves adds to the implicit
         /// sensitivity, when not each leaf's own range (sensitivityOf).
         std::vector<sir::SlotRange> reads;
@@ -2563,9 +2582,6 @@ public:
     /// fixed array (`map`, 7.12.5), evaluated now; nothing for another
     /// expression.
     std::optional<Storage> arrayMethodStorage(const ast::Expression& e, slang::SourceLocation sl);
-    /// Such frame variables for a value of a type that a function returns in
-    /// arguments, made now.
-    Storage valueStorage(const ast::Type& type, slang::SourceLocation sl);
     /// A call of a function that returns its value in arguments: the frame
     /// variables in the caller that receive it (SIR_SPEC.md 8).
     Storage callAggregate(const ast::CallExpression& call);
@@ -2633,6 +2649,10 @@ public:
     std::optional<LaterWork> laterWork(const ast::SubroutineSymbol& f);
     /// The storage `off` leaves after s, in the same element.
     static Storage leafAt(Storage s, std::uint32_t off);
+    /// The number of its slot, frame variable or class field.
+    static std::uint32_t firstNumber(const Storage& s) {
+        return s.object ? s.field.index : s.frame ? s.var.index() : s.slot.index();
+    }
     /// The reference a ref argument passes, to `st` (SIR_SPEC.md 8).
     Val refTo(const Storage& st, bool isConst, slang::SourceLocation sl);
     /// The element of a container of structures that `select` names in each
@@ -2955,9 +2975,6 @@ public:
     /// 1", and slang keeps it there (23.2.2.1, 23.2.2.2); an input port's
     /// is its default value, not an initial value (23.2.2.4).
     static const ast::Expression* declaredInitializer(const ast::ValueSymbol& v);
-    std::vector<sir::Type> structContainerTypes(const ast::ValueSymbol& v,
-                                                std::vector<Leaf>& leaves,
-                                                slang::SourceLocation sl);
     /// The single values of an aggregate expression of type t, in order.
     void aggregateValues(const ast::Expression& e, const ast::Type& t, std::vector<Val>& out,
                          slang::SourceLocation sl);
@@ -3039,6 +3056,16 @@ public:
         sir::Type value;
     };
     std::optional<PackedRow> packedRow(const ast::Type& element, slang::SourceLocation sl);
+    /// The same of a member of the structures in a container: nothing for one
+    /// that is in a container of its own.
+    std::optional<PackedRow> memberRow(const Leaf& leaf, slang::SourceLocation sl) {
+        return leaf.levels.empty() ? packedRow(*leaf.type, sl) : std::nullopt;
+    }
+    /// A constant of a type as one for each leaf: that of a container of
+    /// structures as one for each member container (SIR_SPEC.md 4.2).
+    std::vector<slang::ConstantValue> leafConstants(const ast::Type& type,
+                                                    const slang::ConstantValue& value,
+                                                    slang::SourceLocation sl);
     static std::optional<slang::ConstantValue> packedConstant(const slang::ConstantValue& array,
                                                               std::uint32_t width);
     sir::Type elementType(const ast::Type& element, std::optional<sir::FixedRow>& fixed,

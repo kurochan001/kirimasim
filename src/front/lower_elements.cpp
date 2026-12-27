@@ -265,7 +265,7 @@ void Lowerer::packMemberRows(const Record& record, std::vector<Val>& values,
     std::vector<Val> members;
     members.reserve(leaves.size());
     for (const auto& leaf : leaves) {
-        const auto row = packedRow(*leaf.type, sl);
+        const auto row = memberRow(leaf, sl);
         const auto count = row ? row->value.width / row->row.leaf.width : 1U;
         if (count > values.size() - first) unsupported(sl, "structure value of another shape");
         members.push_back(row ? packRow(std::span(values).subspan(first, count), row->value, sl)
@@ -630,7 +630,7 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
         std::vector<Leaf> members;
         structLeaves(record->type(), "", members);
         for (const auto& leaf : members)
-            rows.push_back(packedRow(*leaf.type, sl));
+            rows.push_back(memberRow(leaf, sl));
     } else if (const auto row = packedRow(element, sl)) {
         rows.push_back(row);
     } else {

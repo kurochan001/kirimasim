@@ -2675,12 +2675,36 @@ MUTANTS = [
     ("front ref argument: bits of an element leaf are taken from a slot", "src/front/lower_place.cpp",
      "                    p.home = leaf.home;\n                    p.slot = leaf.slot;",
      "                    p.slot = leaf.slot;"),
-    ('front array of structures: an automatic one is rejected', 'src/front/lower_struct.cpp',
-     '        // front (SIR_SPEC.md 4.2).\n        std::vector<sir::ArrayDim> dims = l.dims;\n',
-     '        // front (SIR_SPEC.md 4.2).\n        if (!l.dims.empty()) unsupported(sl, "automatic array of structures");\n        std::vector<sir::ArrayDim> dims = l.dims;\n'),
-    ('front array of structures: an argument passes its first member only', 'src/front/lower_sub.cpp', '        if (recordElement(ft).has_value()) {\n            // One operand per leaf', '        if (recordOf(ft).has_value()) {\n            // One operand per leaf'),
-    ("front array of structures: a ref argument loses the array's dimensions", 'src/front/lower_sub.cpp', 'structLeaves(record ? record->type() : v.getType(), "", leaves);', 'structLeaves(record ? record->type() : et, "", leaves);'),
-    ("front array of structures: a function's value is not per member", 'src/front/lower_sub.cpp', '            const bool isStruct = recordElement(ret).has_value();', '            const bool isStruct = recordOf(ret).has_value();'),
+    ("front array of structures: an automatic one is rejected",
+     "src/front/lower_struct.cpp",
+     "        LeafStorage held = leafStorage(l, sl);\n"
+     "        frameVars().push_back(\n",
+     "        LeafStorage held = leafStorage(l, sl);\n"
+     "        if (!l.dims.empty()) unsupported(sl, \"automatic array of structures\");\n"
+     "        frameVars().push_back(\n"),
+    ("front array of structures: an argument passes its first member only",
+     "src/front/lower_sub.cpp",
+     "        if (inLeaves(ft)) {\n"
+     "            // One operand per leaf",
+     "        if (recordOf(ft).has_value()) {\n"
+     "            // One operand per leaf"),
+    ("front array of structures: a ref argument loses the array's dimensions",
+     "src/front/lower_sub.cpp",
+     "    structLeaves(v.getType(), \"\", leaves);\n"
+     "    for (const Leaf& leaf : leaves) {\n"
+     "        const auto [type, dims, declType]",
+     "    structLeaves(v.getType().isUnpackedArray() ? *v.getType().getArrayElementType()\n"
+     "                                               : v.getType(),\n"
+     "                 \"\", leaves);\n"
+     "    for (const Leaf& leaf : leaves) {\n"
+     "        const auto [type, dims, declType]"),
+    ("front array of structures: a function's value is not per member",
+     "src/front/lower_sub.cpp",
+     "            structLeaves(ret, \"\", leaves);\n",
+     "            if (recordOf(ret))\n"
+     "                structLeaves(ret, \"\", leaves);\n"
+     "            else\n"
+     "                leaves.push_back({\"\", &ret});\n"),
     ("front array slice: a constant slice starts at the array's left bound",
      "src/front/lower_struct.cpp",
      "    if (!slice.leftAt) return elementAt(std::move(s), slice.left + step, d, *slice.element);",
@@ -4411,9 +4435,10 @@ MUTANTS = [
     ("front: a net that holds a real is dumped with the type of its net kind", "src/front/lower_dump.cpp",
      "        if (sir::isIntegral(design_.slot(it->second).type)) shape->type = *t;\n",
      "        shape->type = *t;\n"),
-    ("front: a net port of a container type stays a net", "src/front/lower.cpp",
-     "    if (kind != sir::SlotKind::Var && isDynamicContainer(*t)) kind = sir::SlotKind::Var;\n",
-     "    (void)outer;\n"),
+    ("front: a net port of a container type stays a net",
+     "src/front/lower.cpp",
+     "    if (sir::isContainer(s.type)) kind = sir::SlotKind::Var;\n",
+     ""),
     ("front: %v takes a 2-state value as it is", "src/front/lower_strength_format.cpp",
      "        if (!sir::isFourState(value.type))\n",
      "        if (false)\n"),
@@ -5012,7 +5037,8 @@ MUTANTS = [
      "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member + 1});\n"),
     # P5.1 references to associative entries
     # (docs/notes/p5-associative-entry-references-proposal.md).
-    ("vm: assoc.cell names the key word instead of the element", "src/vm/vm.cpp",
+    ("vm: assoc.cell names the key word instead of the element",
+     "src/vm/vm.cpp",
      "                           (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U) |\n",
      "                           (std::uint64_t{0} << refWordShift) | (localRef(ref) ? 1U : 0U) |\n"),
     ("vm: assoc.cell does not create a missing entry", "src/vm/vm.cpp",
@@ -5020,10 +5046,15 @@ MUTANTS = [
      "        if (false) {\n            // The array's default or the element's after the key (7.8.7, 7.9.11).\n"),
     # Unpacked-structure arguments of virtual methods
     # (tools/gen_virtual_struct_argument_matrix.py).
-    ("front: a pure virtual call takes one parameter per structure argument", "src/front/lower_sub.cpp",
-     "                count = static_cast<std::uint32_t>(leaves.size());\n",
-     "                count = 1;\n"),
-    ('front: a virtual slot lists a structure argument as one parameter', 'src/front/lower_class.cpp', '        if (recordOf(arrayElement(argument->getType(), outer)).has_value()) {\n', '        if (false) {\n'),
+    ("front: a pure virtual call takes one parameter per structure argument",
+     "src/front/lower_sub.cpp",
+     "const std::uint32_t count = leafCount(formal->getType());",
+     "const std::uint32_t count = 1;"),
+    ("front: a virtual slot lists a structure argument as one parameter",
+     "src/front/lower_class.cpp",
+     "        addLeaves(argument->getType(), parameter, argument->location);\n",
+     "        parameter.type = sir::voidType();\n"
+     "        slot.parameters.push_back(parameter);\n"),
     # Unpacked structures held by class properties
     # (tools/gen_class_struct_property_matrix.py).
     ("front: the leaves of a structure property share its first field", "src/front/lower_struct.cpp",
@@ -5107,8 +5138,8 @@ MUTANTS = [
     # (docs/notes/p5-struct-containers-proposal.md).
     ("front: a member write creates the entry only in its own member container",
      "src/front/lower_struct.cpp",
-     "            if (sibling.container.kind != sir::TypeKind::Assoc) continue;\n",
-     "            if (true) continue;\n"),
+     "            if (sibling.container.kind != sir::TypeKind::Assoc) return;\n",
+     "            if (true) return;\n"),
     ("front: a read of a container element's member creates the entry", "src/front/lower_struct.cpp",
      "    if (st.selects.empty()) return loadPlace(storagePlace(st), sl);\n",
      "    return loadPlace(storagePlace(st), sl);\n"),
@@ -5117,7 +5148,12 @@ MUTANTS = [
      "    for (std::size_t k = 0; k < members.size(); ++k) {\n        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};\n",
      "    for (std::size_t k = 0; k < 1; ++k) {\n        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};\n"),
     # Virtual methods that return aggregates (tools/gen_virtual_aggregate_return_matrix.py).
-    ('front: a virtual slot leaves out the hidden $return arguments', 'src/front/lower_class.cpp', '    } else if (aggregateRet) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n', '    } else if (false) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n'),
+    ("front: a virtual slot leaves out the hidden $return arguments",
+     "src/front/lower_class.cpp",
+     "    if (aggregateRet) {\n"
+     "        sir::ClassParameter result;\n",
+     "    if (false) {\n"
+     "        sir::ClassParameter result;\n"),
     # Static properties of parameterized classes
     # (tools/gen_generic_class_statics_matrix.py).
     ("front: the initializers of a specialization's static properties are left out",
@@ -5382,9 +5418,10 @@ MUTANTS = [
     ('stream range: a dynamic array loses its elements when it grows', 'src/front/lower_stream_range.cpp',
      '{lower_.coerce(needed, sir::s4(64), sl_).op, old.op}',
      '{lower_.coerce(needed, sir::s4(64), sl_).op, lower_.constant(member.type, 0).op}'),
-    ('stream range: only the first container of structures grows', 'src/front/lower_stream_range.cpp',
-     '        for (std::uint32_t k = 0; k < containerLeaves(type); ++k)',
-     '        for (std::uint32_t k = 0; k < 1; ++k)'),
+    ("stream range: only the first container of structures grows",
+     "src/front/lower_stream_range.cpp",
+     "        for (std::uint32_t k = 0; k < leafCount(type); ++k)",
+     "        for (std::uint32_t k = 0; k < 1; ++k)"),
     ('stream range: too few bits for a range are not noticed', 'src/front/lower_stream.cpp',
      '    if (!knownLength(operand)) {\n        const auto needed',
      '    if (false) {\n        const auto needed'),
@@ -7313,9 +7350,10 @@ MUTANTS = [
      "    sir::ConstId preset = sir::kNone;\n    (void)memberElementDefault(leaf, t, sl);\n"),
     # Member defaults in a class property of one structure
     # (tools/gen_class_struct_default_matrix.py).
-    ('front: a class property of a structure takes no member defaults', 'src/front/lower_class.cpp',
-     'property.getInitializer() != nullptr || l.initialized ||',
-     'property.getInitializer() != nullptr ||'),
+    ("front: a class property of a structure takes no member defaults",
+     "src/front/lower_class.cpp",
+     "const bool set = l.given() || held.type.kind == sir::TypeKind::Event;",
+     "const bool set = held.type.kind == sir::TypeKind::Event;"),
     # Whole copies of containers of structures (tools/gen_struct_container_copy_matrix.py).
     ('front: a copy of a container of structures writes only its first member', 'src/front/lower_assign.cpp', '        for (std::uint32_t k = 0; k < leafCount(record.type()); ++k)\n            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);', '        for (std::uint32_t k = 0; k < 1; ++k)\n            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);'),
     # The conditional operator on unpacked structures (tools/gen_struct_conditional_matrix.py).
@@ -7346,9 +7384,13 @@ MUTANTS = [
     ('front event value: the elements of a class array share one event', 'src/front/lower_class.cpp',
      '            for (; n != 0; --n)\n                operands.push_back(emit(Op::EventNew, event, {}, field.location).op);\n',
      '            const auto shared = emit(Op::EventNew, event, {}, field.location).op;\n            for (; n != 0; --n)\n                operands.push_back(shared);\n'),
-    ('front event value: a structure of a class has null events', 'src/front/lower_class.cpp',
-     '                if (init == nullptr && !leaves[k].initialized) {\n                    newEvents(leaf);\n                    continue;\n                }\n',
-     ''),
+    ("front event value: a structure of a class has null events",
+     "src/front/lower_class.cpp",
+     "                if (init == nullptr && !leaves[k].given()) {\n"
+     "                    newEvents(leaf);\n"
+     "                    continue;\n"
+     "                }\n",
+     ""),
     ('front event value: a container row takes events', 'src/front/lower_container.cpp',
      '    if (value.kind == sir::TypeKind::Event)\n        unsupported(sl, "dynamic container element of type \'event\'");\n',
      ''),
@@ -7481,8 +7523,8 @@ MUTANTS = [
     # (tools/gen_struct_container_result_matrix.py).
     ("struct results: a static function returns an empty container",
      "src/front/lower_sub.cpp",
-     "for (std::uint32_t k = 0; record && k < leafCount(record->type()); ++k)",
-     "for (std::uint32_t k = 0; record && k < 0U * leafCount(record->type()); ++k)"),
+     "            copyAggregate(out, held, *b_.retAggregateType, stores, sl);\n",
+     "            if (!record) copyAggregate(out, held, *b_.retAggregateType, stores, sl);\n"),
     ("struct results: a return statement leaves the function's name as it is",
      "src/front/lower_sub.cpp",
      "            storeMembers(held, *record, *e, sl);\n",
@@ -10984,10 +11026,12 @@ MUTANTS = [
      'src/front/lower_bitstream.cpp',
      '{text.op, coerce(k, sir::s2(32), sl).op}',
      '{text.op, coerce(emit(Op::Add, kSize, {k.op, constant(kSize, 1).op}, sl), sir::s2(32), sl).op}'),
-    ('whole values: an initial value of a container of structures is ignored',
-     'src/front/lower_stmt.cpp',
-     'if (v.getInitializer() != nullptr) lowerStaticInit(v, first, sl);',
-     ''),
+    ("whole values: an initial value of a container of structures is ignored",
+     "src/front/lower_stmt.cpp",
+     "                    if (init != nullptr || hasMemberDefaults(v.getType()))\n"
+     "                        lowerStaticInit(v, first, sl);\n",
+     "                    if (init != nullptr && !recordContainer(v.getType()))\n"
+     "                        lowerStaticInit(v, first, sl);\n"),
     ('hidden virtual: a member that hides a method ends the search for it', 'src/front/virtual_methods.cpp',
      'if (method != nullptr && isVirtualMethod(*method)) return method;',
      'if (method == nullptr || isVirtualMethod(*method)) return method;'),
@@ -11008,8 +11052,11 @@ MUTANTS = [
      'for (std::size_t k = 0; k < 1; ++k)\n                push(parts[k], load(message[k]));'),
     ('mailbox: get gives every member to the place of the first', 'src/front/lower_sub.cpp',
      'to.frame = targets[k];', 'to.frame = targets[0];'),
-    ('mailbox: messages with arrays are taken as messages without', 'src/front/lower_class.cpp',
-     'if (!dims.empty()) unsupported(sl, "mailbox of messages with fixed-size arrays");', ''),
+    ("mailbox: messages with arrays are taken as messages without",
+     "src/front/lower_class.cpp",
+     "        if (!dims.empty() || !leaf.outside.empty())\n"
+     "            unsupported(sl, \"mailbox of messages with fixed-size arrays\");\n",
+     ""),
     ('mailbox: a report on its messages names no place', 'src/front/lower_class.cpp',
      'messageFields(*element, use.valid() ? use : canonical.location);',
      'messageFields(*element, canonical.location);'),
@@ -11542,8 +11589,9 @@ MUTANTS = [
      'design.foreignObjects[*last].slot == row.slot;',
      'design.foreignObjects[*last].slot != kNone;'),
     ('VPI containers: the members have the containers of the structure', 'src/sir/verify.cpp',
-     'if (!held || held->kind != whole->kind || held->keyParts != whole->keyParts ||',
-     'if (!held ||'),
+     'held->kind != whole->kind ||\n'
+     '                    held->keyParts != whole->keyParts ||\n',
+     '\n'),
     ('VPI containers: a container is an argument only as one', 'src/sir/verify.cpp',
      '!(isContainer(ty(i)) && i + 4 < ops.size() &&\n'
      '                                                     ops[i + 4].text == "container")',
@@ -12760,6 +12808,69 @@ MUTANTS = [
      "src/front/lower_container.cpp",
      "coerce(defaults[k], element, sl)",
      "defaults[k]"),
+    # Containers of structures inside other types
+    # (tools/gen_enclosed_struct_container_matrix.py, gen_vpi_container_matrix.py).
+    ("enclosed containers: only the innermost one makes the entries of its members",
+     "src/front/lower_struct.cpp",
+     "        for (const auto& family : st.families)\n",
+     "        for (const auto& family : std::span(st.families).last(1))\n"),
+    ("enclosed containers: an inner dimension is another container",
+     "src/front/lower_struct.cpp",
+     "    if (!s.families.empty() && s.families.back().first == family.first &&\n",
+     "    if (false && s.families.back().first == family.first &&\n"),
+    ("enclosed containers: a property's container gets no value of its own",
+     "src/front/lowerer.h",
+     "return levels.empty() ? initialized : filled; }",
+     "return initialized; }"),
+    ("enclosed containers: a default inside an element is left out",
+     "src/front/lower_container.cpp",
+     "    if (leaf.preset)\n",
+     "    if (false)\n"),
+    ("enclosed containers: a default inside a deeper element is left out",
+     "src/front/lower.cpp",
+     "leaf.preset = leaf.preset || leaf.filled;",
+     "leaf.preset = leaf.filled;"),
+    ("enclosed containers: randomize() leaves them as they are",
+     "src/front/lower_random.cpp",
+     "        if (!leaf.levels.empty()) return outside;\n",
+     "        if (!leaf.levels.empty()) continue;\n"),
+    ("enclosed containers: a container in a random structure is random",
+     "src/front/lower.cpp",
+     "            leaf.random = random;\n",
+     "            leaf.random = ast::RandMode::Rand;\n"),
+    ("enclosed containers: a mailbox keeps one container of a message",
+     "src/front/lower_class.cpp",
+     "        levels.insert(levels.end(), leaf.levels.begin(), leaf.levels.end());\n",
+     ""),
+    ("enclosed containers: a pattern has no container for its subject",
+     "src/front/lower_match.cpp",
+     "    if (returnsInArguments(*e.type)) {\n        // A copy,",
+     "    if (isAggregate(*e.type)) {\n        // A copy,"),
+    ("enclosed containers: a pattern has no container for a member",
+     "src/front/lower_match.cpp",
+     "if (returnsInArguments(type)) return {&type, std::move(at)};",
+     "if (isAggregate(type)) return {&type, std::move(at)};"),
+    ("enclosed containers: a constant loses the default of its entries",
+     "src/front/lower_container.cpp",
+     "        split(value.map()->defaultValue,\n"
+     "              [](slang::ConstantValue& leaf) -> auto& { return leaf.map()->defaultValue; });\n",
+     ""),
+    ("enclosed containers: VPI counts the containers of a member alone",
+     "src/front/lower_foreign.cpp",
+     "    containers += static_cast<std::uint32_t>(levels.size());\n",
+     "    containers = static_cast<std::uint32_t>(levels.size());\n"),
+    ("enclosed containers: VPI has a member in as many containers only",
+     "src/sir/verify.cpp",
+     "(!part.members.empty() && part.containers < row.containers)",
+     "(!part.members.empty() && part.containers != row.containers)"),
+    ("enclosed containers: a member of a container has other dimensions",
+     "src/sir/verify.cpp",
+     "design.slot(part.slot).dims != row.dims || ",
+     ""),
+    ("enclosed containers: a structure in containers has other dimensions",
+     "src/sir/verify.cpp",
+     "if (!whole || design.slot(row.slot).dims != row.dims) return false;",
+     "if (!whole) return false;"),
 ]
 
 

@@ -196,8 +196,7 @@ std::vector<Lowerer::Place> Lowerer::keyPlaces(const ast::VariableSymbol& iterat
     const auto& type = iterator.getType();
     Storage variable;
     variable.frame = true;
-    variable.var =
-        recordElement(type).has_value() ? structFrameVars(iterator, sl) : frameVarOf(iterator, sl);
+    variable.var = firstFrameVar(iterator, sl);
     std::vector<Place> places;
     storagePlaces(variable, type, places, sl);
     return places;

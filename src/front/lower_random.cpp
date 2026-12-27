@@ -105,7 +105,7 @@ std::vector<Lowerer::RandomLeaf>
 Lowerer::randomLeaves(const ast::ClassPropertySymbol& property) const {
     const auto first = classFields_.at(&property);
     const auto& type = property.getType();
-    if (!recordElement(type)) return {{first, &type, property.randMode == ast::RandMode::RandC}};
+    if (!inLeaves(type)) return {{first, &type, property.randMode == ast::RandMode::RandC}};
     std::vector<Leaf> leaves;
     structLeaves(type, "", leaves);
     std::vector<RandomLeaf> random;
@@ -143,11 +143,12 @@ std::string_view Lowerer::randomLimit(const ast::ClassPropertySymbol& property) 
     if (record->tag() != nullptr || property.randMode == ast::RandMode::RandC) return outside;
     std::vector<Leaf> leaves;
     structLeaves(type, "", leaves);
-    for (const auto& leaf : leaves)
-        if (leaf.random != ast::RandMode::None)
-            if (const auto what = limit(*leaf.type, leaf.random == ast::RandMode::RandC);
-                !what.empty())
-                return what;
+    for (const auto& leaf : leaves) {
+        if (leaf.random == ast::RandMode::None) continue;
+        if (!leaf.levels.empty()) return outside;
+        if (const auto what = limit(*leaf.type, leaf.random == ast::RandMode::RandC); !what.empty())
+            return what;
+    }
     return {};
 }
 

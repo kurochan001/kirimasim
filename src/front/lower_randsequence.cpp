@@ -1391,12 +1391,7 @@ void Lowerer::lowerProductionReturn(const ast::Expression* e, SourceLocation sl)
 }
 
 void Lowerer::reserveFrame(const ast::VariableSymbol& v, SourceLocation sl) {
-    if (recordContainer(v.getType()).has_value())
-        structContainerFrameVars(v, sl);
-    else if (recordElement(v.getType()).has_value())
-        structFrameVars(v, sl);
-    else
-        frameVarOf(v, sl);
+    firstFrameVar(v, sl);
 }
 
 const Lowerer::ProductionSub* Lowerer::findProduction(const ast::Symbol& production) const {

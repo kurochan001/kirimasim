@@ -49,7 +49,15 @@ CLASS = ("class c; {T} m; static {T} s; {T} w[3]; struct {{ int z; {T} m; }} n; 
          "{OWN} {METHODS} endclass class e; c o = new; endclass")
 # Each container is declared only in the places that use it.
 CONTAINERS = {"queue": "{T} q[$];", "dynamic array": "{T} d[];",
-              "associative array": "{T} h[int];", "string key": "{T} hs[string];"}
+              "associative array": "{T} h[int];", "string key": "{T} hs[string];",
+              "queue in an array": "{T} qa[2][$];",
+              "associative array in rows": "{T} ha[1:0][2][int];",
+              "queue in a structure": "struct {{ int z; {T} q[$]; }} nq;",
+              "associative array in a structure": "struct {{ int z; {T} h[int]; }} nh;",
+              "queue in a structure of an array": "struct {{ {T} q[$]; int z; }} aq[2];",
+              "queue in a structure of a dynamic array": "struct {{ int z; {T} q[$]; }} dq[];",
+              "associative array in a structure of an associative array":
+                  "struct {{ {T} h[int]; int z; }} hh[int];"}
 
 # name: (the path, what the case declares, what it does first). The module
 # declares the rest (design()).
@@ -84,6 +92,20 @@ PLACES = {
     "static local": ("y", "static {T} y;", ""),
     "ref argument": ("y", "", ""),
     "inout argument": ("y", "", ""),
+    "queue in an array": ("qa[j][1]", "", "qa[1] = {z, z};"),
+    "associative array in rows": ("ha[1][j][k]", "", ""),
+    "queue in a structure": ("nq.q[1]", "", "nq.q = {z, z};"),
+    "associative array in a structure": ("nh.h[k]", "", ""),
+    "queue in a structure of an array": ("aq[j].q[1]", "", "aq[1].q = {z, z};"),
+    "queue in a structure of a dynamic array":
+        ("dq[j].q[1]", "", "dq = new[2]; dq[1].q = {z, z};"),
+    "associative array in a structure of an associative array": ("hh[j].h[k]", "", ""),
+    "queue in an array property": ("o.qa[j][1]", "", "o.qa[1] = {z, z};"),
+    "queue in a structure property": ("o.nq.q[1]", "", "o.nq.q = {z, z};"),
+    "associative array in a structure property": ("o.nh.h[k]", "", ""),
+    "automatic queue in an array": ("y[j][1]", "{T} y[2][$];", "y[1] = {z, z};"),
+    "automatic queue in a structure": ("y.q[1]", "struct {{ int z; {T} q[$]; }} y;",
+                                       "y.q = {z, z};"),
     "queue last": ("q[$]", "", "q = {z, z};"),
     "queue last property": ("o.q[$-1]", "", "o.q = {z, z};"),
     "ref port": ("y", "", ""),
@@ -178,7 +200,7 @@ ROW_SELECTIONS = {"whole row": (".a", 4, 6, A)}
 ROW_STATEMENTS = {"ref": ("next_row(L);", step),
                   "const ref": ("r = read_row(L);", lambda o, v, m: (o, o))}
 
-DYNAMIC = "(queue( last)?|dynamic array|associative array|string key)( property)?"
+DYNAMIC = "(automatic )?(queue( last)?|dynamic array|associative array|string key)( in .*)?( property)?"
 AUTOMATIC = "automatic|automatic array|ref argument|inout argument"
 PROPERTY = "property|array property|structure property|object of an (object|array)|method"
 PARTS = ("part|bit at i|part at i|part of int|packed member|part of packed|part of element|"
@@ -274,11 +296,11 @@ def design(place, cases):
     container = place.removesuffix(" property").removesuffix(" last")
     own = CONTAINERS.get(container, "").format(T=kind)
     head, tail = CLASS.split("{METHODS}")
-    head = head.replace("{OWN}", own if place.endswith("property") else "")
+    head = head.format(OWN=own if place.endswith("property") else "", T=kind)
     lines = [*TYPES.splitlines(), BUS.format(T=kind), f"package store; import types::*; {kind} m; "
              "endpackage", f"module sub; import types::*; {kind} m; endmodule",
              "package values; int i = 2, j = 1, k = 2, r; logic [3:0] r4; endpackage",
-             "module top; import types::*; import values::*;", *helpers, head.format(T=kind)]
+             "module top; import types::*; import values::*;", *helpers, head]
     if place in CONNECTED:
         lines[-len(helpers) - 2] = (f"module part import types::*, values::*; (ref {kind} y);")
     where = {}

@@ -276,7 +276,7 @@ void Lowerer::RangeTarget::resize() {
     // A variable-size array grows to hold the range (11.4.14.4).
     std::vector<Place> members;
     if (storage_)
-        for (std::uint32_t k = 0; k < containerLeaves(type); ++k)
+        for (std::uint32_t k = 0; k < leafCount(type); ++k)
             members.push_back(lower_.storagePlace(leafAt(*storage_, k)));
     else
         members.push_back(whole_);

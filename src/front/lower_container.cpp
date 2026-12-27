@@ -237,7 +237,8 @@ sir::ConstId Lowerer::ownElementDefault(const ast::Type& element, Type value,
                                         slang::SourceLocation sl) {
     // Only a union has a default of its own as a single value (7.3).
     if (!isOverlay(element) || !hasMemberDefaults(element)) return sir::kNone;
-    return memberElementDefault({"", &element, {}, true, nullptr, true}, value, sl);
+    return memberElementDefault({.path = "", .type = &element, .initialized = true, .own = true},
+                                value, sl);
 }
 
 // The row of a queue (with its capacity, 0 for none) or a dynamic array of
@@ -323,17 +324,14 @@ std::optional<Record> recordContainer(const ast::Type& type, std::vector<Contain
     return st;
 }
 
-std::uint32_t containerLeaves(const ast::Type& t) {
-    const auto record = recordContainer(t);
-    return record ? leafCount(record->type()) : 1;
-}
-
 // A member's type in the containers around a structure, innermost first
 // (SIR_SPEC.md 4.2, dynamic containers of structures). The innermost row
 // holds the member's default, so every element that a member container makes
 // or reads without a value takes it, at every nesting (4.2, 4.3).
 Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
                          slang::SourceLocation sl) {
+    if (leaf.preset)
+        unsupported(sl, "container of unpacked structures with a default of a container member");
     std::vector<sir::ArrayDim> dims = leaf.dims;
     const auto& element = arrayElement(*leaf.type, dims);
     const auto row = packedRow(*leaf.type, sl);
@@ -377,6 +375,45 @@ std::optional<slang::ConstantValue> Lowerer::packedConstant(const slang::Constan
     };
     if (!append(append, array) || bits != width) return std::nullopt;
     return slang::SVInt::concat(elements);
+}
+
+std::vector<slang::ConstantValue> Lowerer::leafConstants(const ast::Type& type,
+                                                         const slang::ConstantValue& value,
+                                                         slang::SourceLocation sl) {
+    const auto& t = type.getCanonicalType();
+    std::vector<slang::ConstantValue> leaves;
+    if (const auto record = recordOf(t)) {
+        const auto parts = record->parts();
+        if (record->tag() != nullptr || !value.isUnpacked() || value.size() != parts.size())
+            unsupported(sl, "a constant of this structure");
+        for (std::size_t k = 0; k < parts.size(); ++k)
+            for (auto& leaf : leafConstants(parts[k].getType(), value.elements()[k], sl))
+                leaves.push_back(std::move(leaf));
+        return leaves;
+    }
+    if (!recordContainer(t)) return {value};
+    // The same elements, or the same keys, in each member container.
+    const auto& element = *t.getArrayElementType();
+    leaves.assign(leafCount(t), value);
+    const auto split = [&](const slang::ConstantValue& one, const auto& place) {
+        if (one.bad()) return;
+        const auto members = leafConstants(element, one, sl);
+        for (std::size_t k = 0; k < leaves.size(); ++k)
+            place(leaves[k]) = members[k];
+    };
+    if (value.isMap()) {
+        for (const auto& [key, one] : *value.map())
+            split(one, [&](slang::ConstantValue& leaf) -> auto& { return leaf.map()->at(key); });
+        split(value.map()->defaultValue,
+              [](slang::ConstantValue& leaf) -> auto& { return leaf.map()->defaultValue; });
+    } else {
+        for (std::size_t at = 0; at < value.size(); ++at)
+            split(value.isQueue() ? (*value.queue())[at] : value.elements()[at],
+                  [&](slang::ConstantValue& leaf) -> auto& {
+                      return leaf.isQueue() ? (*leaf.queue())[at] : leaf.elements()[at];
+                  });
+    }
+    return leaves;
 }
 
 // A member's default (7.2.2) as the element default of its container's row
