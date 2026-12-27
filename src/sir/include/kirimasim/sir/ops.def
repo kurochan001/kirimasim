@@ -265,6 +265,9 @@ KIRIMASIM_SIR_OP(ProcessAwait, "process.await", None, Wait, Custom, Other, Local
 KIRIMASIM_SIR_OP(ProcessRandstate, "process.randstate", Required, Next, Custom, Other, Local)  ///< %r:string = process.randstate <handle>
 KIRIMASIM_SIR_OP(ProcessRandstateSet, "process.randstate.set", None, Next, Custom, Other, External)  ///< process.randstate.set <handle>, <string>
 KIRIMASIM_SIR_OP(ProcessSrandom, "process.srandom", None, Next, Custom, Other, External)  ///< process.srandom <handle>, <i2<32> seed>
+KIRIMASIM_SIR_OP(ProcessSuspend, "process.suspend", None, Wait, Custom, Other, External)  ///< process.suspend <handle>, bbN
+KIRIMASIM_SIR_OP(ProcessSuspendOther, "process.suspend.other", None, Next, Custom, Other, External)  ///< process.suspend.other <handle>
+KIRIMASIM_SIR_OP(ProcessResume, "process.resume", None, Next, Custom, Other, External)  ///< process.resume <handle>
 // Semaphores and mailboxes (SIR_SPEC.md 7.8).
 KIRIMASIM_SIR_OP(SemaphoreNew, "semaphore.new", None, Next, Custom, Other, External)  ///< semaphore.new <handle>, <s2<32> keys>
 KIRIMASIM_SIR_OP(SemaphorePut, "semaphore.put", None, Next, Custom, Other, External)  ///< semaphore.put <handle>, <s2<32> n>

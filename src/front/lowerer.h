@@ -115,7 +115,8 @@ sir::TimeScale timeScaleOf(const ast::Scope& scope);
 /// The exponent of a slang time value: 1ns is -9, 100ps is -10.
 int exponentOf(const slang::TimeScaleValue& v);
 /// Whether a statement may wait (unknown statements count as waiting).
-bool mayWait(const ast::Statement& s);
+/// Whether a statement may wait; `suspends`: or suspend the process that runs it.
+bool mayWait(const ast::Statement& s, bool suspends = true);
 bool hasWaitingDpiExport(ast::Compilation& compilation);
 
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
@@ -352,6 +353,8 @@ std::optional<Record> recordContainer(const ast::Type& t,
 /// is one container each; 1 for a container of anything else.
 std::uint32_t containerLeaves(const ast::Type& t);
 bool isProcessClass(const ast::Type& t);
+/// process::suspend (9.7).
+bool isProcessSuspend(const ast::SubroutineSymbol& sub);
 /// std::semaphore, and the element type of a typed std::mailbox (else nullptr),
 /// built-in classes of SIR_SPEC.md 7.8, and the class that a
 /// std::weak_reference refers to (8.30; else nullptr). isRuntimeClass is any

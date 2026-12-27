@@ -747,7 +747,10 @@ void Scheduler::expectProperty(ProcessId p, std::uint32_t property,
 void Scheduler::endExpect(Property::Expect& e, ExpectEnd how) {
     if (processes_[e.process.index()].gen != e.gen) return;
     e.ended(e.frame, how);
-    wake(e.process, true);
+    if (processes_[e.process.index()].suspended) [[unlikely]]
+        endSuspendedWait(e.process, true);
+    else
+        wake(e.process, true);
 }
 
 void Scheduler::endDisabledExpects(std::uint32_t id) {

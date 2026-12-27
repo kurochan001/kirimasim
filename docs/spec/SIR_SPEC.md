@@ -1008,7 +1008,7 @@ runtime writes these elements; no process does.
 
 ### 7.7 The process class (approved 2026-12-02)
 
-As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it (SCHEDULER_SPEC 10.6), `std::process` is a class descriptor with no fields that only the runtime constructs, and its built-in methods are these instructions, added to format 1 by the rule of section 1:
+As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it (SCHEDULER_SPEC 10.6), `std::process` is a class descriptor with no fields that only the runtime constructs, and its built-in methods are these instructions, added to format 1 by the rule of section 1 (`process.suspend`, `process.suspend.other` and `process.resume` on 2026-12-27, approved):
 
 | Instruction | Operands and result |
 | --- | --- |
@@ -1019,6 +1019,9 @@ As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it 
 | `process.randstate` | handle; result `string`: the state of its generator |
 | `process.randstate.set` | handle, `string`; sets the state from such a string |
 | `process.srandom` | handle, an integral seed; sets the state from the seed's low 32 bits |
+| `process.suspend` | handle, continuation block; suspends the process. A wait: when it is the process that runs, that one goes on at the block when it is resumed |
+| `process.suspend.other` | handle; the same in a body that cannot wait (a function, or a process of a kind that section 10, rule 5 names), where suspending the process that runs is a run-time error |
+| `process.resume` | handle; resumes the process |
 
 A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks that each handle operand has the process class and the result types. Bodies with these instructions stay on tier 1.
 

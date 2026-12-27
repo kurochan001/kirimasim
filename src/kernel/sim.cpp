@@ -451,6 +451,7 @@ void Scheduler::markProcessDone(ProcessId p) {
     Process& process = processes_[p.index()];
     if (process.done) return;
     process.done = true;
+    process.suspended = process.due = false;
     if (process.runtimeCreated) --liveRuntime_;
 }
 
@@ -563,6 +564,47 @@ void Scheduler::kill(ProcessId p) {
     ++proc.gen;
     counters_.increment(cFinished_);
     initialEnded(p);
+}
+
+void Scheduler::suspend(ProcessId p) {
+    flushHeapChanges();  // What changed before still counts.
+    Process& proc = processes_[p.index()];
+    if (proc.done || proc.suspended) return;
+    proc.suspended = true;
+    // The process that runs stops where it stands, which is no flush point.
+    proc.due = proc.resuming;
+    if (proc.resuming) proc.flushOnResume = false;
+}
+
+void Scheduler::resume(ProcessId p) {
+    flushHeapChanges();  // What changed while it was suspended does not count.
+    Process& proc = processes_[p.index()];
+    if (proc.done || !proc.suspended) return;
+    proc.suspended = false;
+    if (std::exchange(proc.due, false)) {
+        begin();
+        wake(p, proc.flushOnResume);
+        return;
+    }
+    // Its wait goes on: a condition that is true now ends it, and an event
+    // control on an expression sees the changes from here (9.7).
+    const auto monitors = proc.monitors;
+    const auto gen = proc.gen;
+    for (const auto id : monitors) {
+        if (processes_[p.index()].gen != gen) return;
+        if (monitors_[id].spec.untilTrue)
+            evaluateMonitor(id);
+        else
+            restartMonitor(id);
+    }
+}
+
+void Scheduler::endSuspendedWait(ProcessId p, bool flushPoint) {
+    if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
+    Process& proc = processes_[p.index()];
+    proc.flushOnResume = flushPoint;
+    proc.due = true;
+    ++proc.gen;
 }
 
 void Scheduler::ended(ProcessId p) {
@@ -887,6 +929,11 @@ void Scheduler::freeMonitor(ProcessId p) {
 }
 
 void Scheduler::wake(ProcessId p, bool flushPoint) {
+    if (processes_[p.index()].suspended) [[unlikely]] {
+        // An event is lost to it; the end of what it waits for is not.
+        if (!flushPoint) endSuspendedWait(p, false);
+        return;
+    }
     if (batchLevels_ && batchLevels_->wake(p)) return;
     if (levelMarks_ && processes_[p.index()].island != UINT32_MAX) {
         if (markedBatches_ && levels_->marked(p)) return;
@@ -2480,6 +2527,10 @@ void Scheduler::execute(const Event& e) {
         case Kind::Resume: {
             const auto& proc = processes_[e.id];
             if (proc.done || proc.gen != e.gen) return;
+            if (proc.suspended) [[unlikely]] {
+                processes_[e.id].due = true;
+                return;
+            }
             counters_.increment(cWakeups_);
             executeMember(ProcessId{e.id});
             return;
@@ -3650,7 +3701,9 @@ void Scheduler::deliverShared(SlotId s, const SlotLayout& layout, std::uint32_t 
         if (processes_[sub.process.index()].gen != sub.gen) continue;
         visitBefore(sub.order);
         bool matches;
-        if (sub.prepared == UINT32_MAX) {
+        if (processes_[sub.process.index()].suspended) [[unlikely]] {
+            matches = false;  // It stays at its wait (SCHEDULER_SPEC.md 10.6).
+        } else if (sub.prepared == UINT32_MAX) {
             const auto& item = list.dynamic[i];
             matches = slotEventMatches(item, s, layout, elem, lsb, width, old, now) &&
                       (item.guard == nullptr || item.guard(toC(ctx_), item.guardFrame) != 0);
@@ -4094,7 +4147,18 @@ void Scheduler::evaluateMonitor(std::uint32_t id) {
     }
     const auto process = monitors_[id].process;
     if (processes_[process.index()].gen != monitors_[id].gen) return;
-    if (updateMonitor(id)) wake(process, true);  // frees the record; a flush point (15.4)
+    if (processes_[process.index()].suspended) return;  // Evaluated when it is resumed.
+    if (updateMonitor(id)) wake(process, true);         // frees the record; a flush point (15.4)
+}
+
+void Scheduler::restartMonitor(std::uint32_t id) {
+    if (monitors_[id].spec.implicitContainer) {
+        observeContainer(id, true);
+        return;
+    }
+    const MonitorRef ref{id, monitors_[id].serial};
+    MonitorScratch value(scratch_, monitors_[id].last.size());
+    if (evalMonitorValue(id, value.words) && live(ref)) monitors_[id].last = value.words;
 }
 
 void Scheduler::scheduleNba(ProcessId p, SlotBits at, const std::uint64_t* value,
@@ -4400,10 +4464,12 @@ void Scheduler::trigger(EventId e) {
     events_[e.index()].waiters.clear();
     for (const Waiter& w : waiters) {
         if (processes_[w.process.index()].gen != w.gen) continue;
-        if (w.guard == nullptr || w.guard(toC(ctx_), w.guardFrame)) {
+        const bool lost = w.flushPoint && processes_[w.process.index()].suspended;
+        if (!lost && (w.guard == nullptr || w.guard(toC(ctx_), w.guardFrame))) {
             if (processes_[w.process.index()].gen == w.gen) wake(w.process, w.flushPoint);
         } else if (processes_[w.process.index()].gen == w.gen) {
-            // A false iff leaves this subscription live for the next trigger.
+            // A false iff leaves this subscription live for the next trigger,
+            // and so does a suspended process.
             pushSwept(events_[e.index()].waiters, events_[e.index()].waiterLimit, w,
                       [&](const Waiter& x) { return processes_[x.process.index()].gen != x.gen; });
         }

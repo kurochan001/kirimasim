@@ -269,6 +269,24 @@ bool isWait(const Instr& in) {
     return info->flow == OpFlow::Wait;
 }
 
+bool waitsForbidden(ProcessKind k) {
+    switch (k) {
+        case ProcessKind::Cont:
+        case ProcessKind::Comb:
+        case ProcessKind::Latch:
+        case ProcessKind::CombAt:
+        case ProcessKind::Ff:
+        case ProcessKind::FfPlain:
+        case ProcessKind::Final:
+        case ProcessKind::StaticInit:
+        case ProcessKind::Override:
+        case ProcessKind::Postponed: return true;
+        case ProcessKind::Initial:
+        case ProcessKind::General: return false;
+    }
+    return true;
+}
+
 const char* kindName(ProcessKind k) {
     switch (k) {
         case ProcessKind::Cont: return "cont";

@@ -7451,7 +7451,9 @@ private:
                     case Op::ProcessKill:
                     case Op::ProcessRandstate:
                     case Op::ProcessRandstateSet:
-                    case Op::ProcessSrandom: {
+                    case Op::ProcessSrandom:
+                    case Op::ProcessSuspendOther:
+                    case Op::ProcessResume: {
                         const Exit e = processInstruction(f, in);
                         if (e != Exit::Ret) return e;
                         break;
@@ -7599,6 +7601,15 @@ private:
                             binding->endEvent = sched_.addEvent();
                         sched_.waitNamed(f.kernelId, binding->endEvent, false);
                         return Exit::Waiting;
+                    }
+                    case Op::ProcessSuspend: {
+                        noteWait(f, in.loc);
+                        resumeAt(f) = ops[1].asBlock();
+                        const Exit e = processInstruction(f, in);
+                        if (e != Exit::Ret) return e;
+                        b = resumeAt(f);
+                        jumped = true;
+                        break;
                     }
                     case Op::WaitDelay: {
                         noteWait(f, in.loc);
@@ -9769,7 +9780,10 @@ private:
         Frame* target = binding->frame;
         switch (in.op) {
             case Op::ProcessStatus: {
-                const std::int32_t status = binding->ended ? binding->status : target == &f ? 1 : 2;
+                const std::int32_t status = binding->ended                       ? binding->status
+                                            : target == &f                       ? 1
+                                            : sched_.suspended(target->kernelId) ? 3
+                                                                                 : 2;
                 temp(in.result) = {static_cast<std::uint32_t>(status), 0};
                 return Exit::Ret;
             }
@@ -9783,6 +9797,22 @@ private:
                 }
                 disableFork(*target);
                 return target == &f ? Exit::Killed : Exit::Ret;
+            }
+            case Op::ProcessSuspend:
+            case Op::ProcessSuspendOther: {
+                if (binding->ended || target == nullptr) return Exit::Ret;
+                if (target == &f && in.op == Op::ProcessSuspendOther) {
+                    designError(f, in,
+                                "suspend of the process that runs, in a function or a procedure "
+                                "that cannot wait (IEEE 1800-2023 9.7)");
+                    return Exit::Error;
+                }
+                sched_.suspend(target->kernelId);
+                return target == &f ? Exit::Waiting : Exit::Ret;
+            }
+            case Op::ProcessResume: {
+                if (!binding->ended && target != nullptr) sched_.resume(target->kernelId);
+                return Exit::Ret;
             }
             case Op::ProcessRandstate: {
                 const auto state =

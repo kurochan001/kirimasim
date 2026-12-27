@@ -1986,6 +1986,10 @@ bool writesSlot(Op op);
 /// Whether the terminator can suspend the process (SIR_SPEC.md 7.2). A
 /// fork is a wait unless it is join_none.
 bool isWait(const Instr& in);
+/// Process kinds whose body may not contain wait instructions. The leading
+/// edge wait of ff and ff-plain is held in the process's triggers, so the
+/// body of those kinds has no waits either (SIR_SPEC.md 10, rule 5).
+bool waitsForbidden(ProcessKind k);
 /// Text name of a process kind (cont, comb, ff-plain, ...).
 const char* kindName(ProcessKind k);
 /// Text name of a slot kind (var, wire, ...).

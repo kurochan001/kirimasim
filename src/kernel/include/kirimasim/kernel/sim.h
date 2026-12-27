@@ -858,6 +858,13 @@ public:
     /// fork): it is never resumed again. Ending a finished process does
     /// nothing.
     void kill(ProcessId p);
+    /// process::suspend and resume (SCHEDULER_SPEC.md 10.6). A suspended
+    /// process keeps its wait: the events it waits for do not count, and
+    /// anything else that would let it go on, such as the end of a delay,
+    /// does so when it is resumed. Both do nothing where the standard says so.
+    void suspend(ProcessId p);
+    void resume(ProcessId p);
+    [[nodiscard]] bool suspended(ProcessId p) const { return processes_[p.index()].suspended; }
     /// Whether a process has finished or been killed.
     [[nodiscard]] bool finished(ProcessId p) const { return processes_[p.index()].done; }
     /// A process that its tier ran outside the scheduler, as static-init
@@ -1604,6 +1611,8 @@ private:
             return !monitors.empty() || !eventPins.empty() || !strengthWaits.empty();
         }
         bool done = false;
+        bool suspended = false;  ///< By process::suspend (SCHEDULER_SPEC.md 10.6).
+        bool due = false;        ///< Suspended, and goes on when it is resumed.
         bool resuming = false;
         bool runtimeCreated = false;  ///< Counts until done, independent of record retention.
         bool flushOnResume = false;   ///< Woken by an event: a flush point.
@@ -2682,6 +2691,8 @@ private:
     void evaluateIsland(std::uint32_t batch);
     void executeMember(ProcessId process);
     void wake(ProcessId p, bool flushPoint);
+    /// What a suspended process waited for is over: it goes on when resumed.
+    void endSuspendedWait(ProcessId p, bool flushPoint);
     /// Puts pendingOrder_ in creation order (15.4, 10.8).
     void sortPending();
     static constexpr std::uint32_t regionBit(Region r) {
@@ -2749,6 +2760,8 @@ private:
     /// whether the value changed.
     bool showHeld(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uint32_t width);
     void evaluateMonitor(std::uint32_t id);
+    /// Starts an event control on an expression anew from the present value.
+    void restartMonitor(std::uint32_t id);
     bool evalMonitorValue(std::uint32_t id, std::span<std::uint64_t> out);
     bool evalMonitorBody(std::uint32_t id, std::span<std::uint64_t> out);
     static void changedHeap(void* frame, HeapRoot root) noexcept;

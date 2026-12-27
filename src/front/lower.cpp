@@ -365,8 +365,14 @@ sir::TimeScale timeScaleOf(const ast::Scope& scope) {
 }
 
 /// Whether a statement may wait (a timing control, wait, fork with join or
-/// join_any). Unknown statements count as waiting.
-bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, bool checkDpi) {
+/// join_any). Unknown statements count as waiting. `dpi`: look into what C may
+/// call. `suspends`: a call of process::suspend counts, as it may stop the
+/// process that makes it (9.7).
+struct WaitSearch {
+    bool dpi = true;
+    bool suspends = true;
+};
+bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, WaitSearch how) {
     switch (s.kind) {
         case ast::StatementKind::Empty:
         case ast::StatementKind::VariableDeclaration:
@@ -384,12 +390,12 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
                 return false;
             seen.push_back(start);
             return std::ranges::any_of(randSequenceBlocks(sequence), [&](const auto* block) {
-                return mayWaitIn(*block, seen, checkDpi);
+                return mayWaitIn(*block, seen, how);
             });
         }
         case ast::StatementKind::RandCase:
             for (const auto& item : s.as<ast::RandCaseStatement>().items)
-                if (mayWaitIn(*item.stmt, seen, checkDpi)) return true;
+                if (mayWaitIn(*item.stmt, seen, how)) return true;
             return false;
         case ast::StatementKind::ExpressionStatement: {
             const ast::Expression& e = s.as<ast::ExpressionStatement>().expr;
@@ -400,21 +406,22 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
             const auto& call = e.as<ast::CallExpression>();
             if (call.isSystemCall()) return false;
             const ast::SubroutineSymbol& sub = *std::get<0>(call.subroutine);
-            if (sub.subroutineKind == ast::SubroutineKind::Function) return false;
+            if (sub.subroutineKind == ast::SubroutineKind::Function)
+                return how.suspends && isProcessSuspend(sub);
             // Built-in tasks (process.await, semaphore.get and blocking mailbox
             // methods) can suspend even though slang supplies no SV body.
             if (sub.flags.has(ast::MethodFlags::DPIContext))
-                return checkDpi && hasWaitingDpiExport(sub.getParentScope()->getCompilation());
+                return how.dpi && hasWaitingDpiExport(sub.getParentScope()->getCompilation());
             if (isVirtualMethod(sub) || sub.flags.has(ast::MethodFlags::BuiltIn)) return true;
             if (isBroadcast(sub)) return true;  // The join of its fork.
             const auto& body = definitionOf(sub);
             if (std::find(seen.begin(), seen.end(), &body) != seen.end()) return false;
             seen.push_back(&body);
-            return mayWaitIn(body.getBody(), seen, checkDpi);
+            return mayWaitIn(body.getBody(), seen, {.dpi = how.dpi});
         }
         case ast::StatementKind::List:
             for (const ast::Statement* item : s.as<ast::StatementList>().list)
-                if (mayWaitIn(*item, seen, checkDpi)) return true;
+                if (mayWaitIn(*item, seen, how)) return true;
             return false;
         case ast::StatementKind::Block: {
             const auto& b = s.as<ast::BlockStatement>();
@@ -422,44 +429,44 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
                 b.blockKind != ast::StatementBlockKind::JoinNone)
                 return true;
             return b.blockKind == ast::StatementBlockKind::Sequential &&
-                   mayWaitIn(b.body, seen, checkDpi);
+                   mayWaitIn(b.body, seen, how);
         }
         case ast::StatementKind::Conditional: {
             const auto& c = s.as<ast::ConditionalStatement>();
-            return mayWaitIn(c.ifTrue, seen, checkDpi) ||
-                   (c.ifFalse != nullptr && mayWaitIn(*c.ifFalse, seen, checkDpi));
+            return mayWaitIn(c.ifTrue, seen, how) ||
+                   (c.ifFalse != nullptr && mayWaitIn(*c.ifFalse, seen, how));
         }
         case ast::StatementKind::Case: {
             const auto& c = s.as<ast::CaseStatement>();
             for (const auto& g : c.items)
-                if (mayWaitIn(*g.stmt, seen, checkDpi)) return true;
-            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, checkDpi);
+                if (mayWaitIn(*g.stmt, seen, how)) return true;
+            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, how);
         }
         case ast::StatementKind::PatternCase: {
             const auto& c = s.as<ast::PatternCaseStatement>();
             for (const auto& g : c.items)
-                if (mayWaitIn(*g.stmt, seen, checkDpi)) return true;
-            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, checkDpi);
+                if (mayWaitIn(*g.stmt, seen, how)) return true;
+            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, how);
         }
         case ast::StatementKind::ForLoop:
-            return mayWaitIn(s.as<ast::ForLoopStatement>().body, seen, checkDpi);
+            return mayWaitIn(s.as<ast::ForLoopStatement>().body, seen, how);
         case ast::StatementKind::ForeachLoop:
-            return mayWaitIn(s.as<ast::ForeachLoopStatement>().body, seen, checkDpi);
+            return mayWaitIn(s.as<ast::ForeachLoopStatement>().body, seen, how);
         case ast::StatementKind::RepeatLoop:
-            return mayWaitIn(s.as<ast::RepeatLoopStatement>().body, seen, checkDpi);
+            return mayWaitIn(s.as<ast::RepeatLoopStatement>().body, seen, how);
         case ast::StatementKind::WhileLoop:
-            return mayWaitIn(s.as<ast::WhileLoopStatement>().body, seen, checkDpi);
+            return mayWaitIn(s.as<ast::WhileLoopStatement>().body, seen, how);
         case ast::StatementKind::DoWhileLoop:
-            return mayWaitIn(s.as<ast::DoWhileLoopStatement>().body, seen, checkDpi);
+            return mayWaitIn(s.as<ast::DoWhileLoopStatement>().body, seen, how);
         case ast::StatementKind::ForeverLoop:
-            return mayWaitIn(s.as<ast::ForeverLoopStatement>().body, seen, checkDpi);
+            return mayWaitIn(s.as<ast::ForeverLoopStatement>().body, seen, how);
         case ast::StatementKind::ImmediateAssertion: {
             // The action blocks of a simple assertion run here (16.3); the
             // action of a deferred one runs later, not in this thread (16.4).
             const auto& a = s.as<ast::ImmediateAssertionStatement>();
             if (a.isDeferred) return false;
-            return (a.ifTrue != nullptr && mayWaitIn(*a.ifTrue, seen, checkDpi)) ||
-                   (a.ifFalse != nullptr && mayWaitIn(*a.ifFalse, seen, checkDpi));
+            return (a.ifTrue != nullptr && mayWaitIn(*a.ifTrue, seen, how)) ||
+                   (a.ifFalse != nullptr && mayWaitIn(*a.ifFalse, seen, how));
         }
         // A concurrent assertion is queued; its property and its actions run in
         // processes of their own (16.14.6).
@@ -478,14 +485,14 @@ bool hasWaitingDpiExport(ast::Compilation& compilation) {
         if (sub.subroutineKind != ast::SubroutineKind::Task) continue;
         std::vector<const ast::Symbol*> seen;
         // Look for actual SV waits without following another chain through C.
-        if (mayWaitIn(sub.getBody(), seen, false)) return true;
+        if (mayWaitIn(sub.getBody(), seen, {.dpi = false})) return true;
     }
     return false;
 }
 
-bool mayWait(const ast::Statement& s) {
+bool mayWait(const ast::Statement& s, bool suspends) {
     std::vector<const ast::Symbol*> seen;
-    return mayWaitIn(s, seen, true);
+    return mayWaitIn(s, seen, {.suspends = suspends});
 }
 
 bool isNamedEvent(const ast::Expression& e) {
@@ -4572,7 +4579,9 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 if (bodyStmt.kind == ast::StatementKind::Timed) {
                     const auto& ts = bodyStmt.as<ast::TimedStatement>();
                     items = eventTerms(ts.timing);
-                    bool fixed = !items.empty() && !mayWait(ts.stmt);
+                    // always_ff has the one event control: its process cannot
+                    // stop elsewhere, not even by process::suspend.
+                    bool fixed = !items.empty() && !mayWait(ts.stmt, !ff);
                     if (fixed) controlled = &ts;
                     bool instrumentedEvents = false;
                     for (const auto* item : items) {

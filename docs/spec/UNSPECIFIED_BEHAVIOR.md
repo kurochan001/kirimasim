@@ -250,7 +250,7 @@ The presence, number and order of evaluations of expressions with side effects a
 | I2 | A killed process is removed from subscriptions, monitor records and event waits | — | 9.7 | P1 | in force (SCHEDULER_SPEC.md 10.7) |
 | I2 | And from the waits of semaphores and mailboxes | — | 15.3, 15.4 | P5 | in force (SCHEDULER_SPEC.md 10.7) |
 | I3 | `wait fork` waits for direct children; `disable fork` ends every descendant | — | 9.6.1, 9.6.3 | P1 | in force (SCHEDULER_SPEC.md 10.3, 10.5) |
-| I4 | `suspend` and `resume` | — | 9.7 | P5 | in force (SCHEDULER_SPEC.md 10.6); implemented in P5 |
+| I4 | `suspend` and `resume` | — | 9.7 | P5 | in force (SCHEDULER_SPEC.md 10.6); implemented 2026-12-27 |
 | I5 | `final` runs on every ending but the second SIGINT and an internal error | — | 9.2.3 | P1 | in force (SCHEDULER_SPEC.md 16.2) |
 | I6 | Exit codes gain 6 for the resource limits | Reason resource_limit | 20.2 | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 5) |
 | I6 | The argument of `$finish` changes only what is printed; `$stop` prints its line and ends with code 0 | — | 20.2 | P1 | in force (SCHEDULER_SPEC.md 16.2; SYSTEM_TASKS.md 10.2) |
@@ -260,6 +260,8 @@ The presence, number and order of evaluations of expressions with side effects a
 | I9 | `process::self()` outside a process (static initializers, continuous assignments, arguments of `$strobe` and `$monitor`) returns null | — | 9.7 | P5 | approved 2026-12-02 (SCHEDULER_SPEC.md 10.6) |
 | I10 | `get_randstate()` gives the 64-bit generator state as 16 lowercase hexadecimal digits; `set_randstate()` of another string warns and changes nothing | Run-time warning | 18.13.3, 18.13.4 | P5 | approved 2026-12-02 (SCHEDULER_SPEC.md 10.6) |
 | I11 | A semaphore's `try_get` succeeds only when no `get` waits, so a nonblocking request does not pass a waiting one in the FIFO queue | — | 15.3.3 | P5 | approved 2026-12-02 (SIR_SPEC.md 7.8) |
+| I12 | A suspended process keeps its place among those that wait for a semaphore, and keys given to it stay its own. It takes no message from a mailbox before it is resumed, so a process that runs may take it. The end of a delay is a time slot of the simulation even while the process that waits for it is suspended | — | 9.7, 15.3, 15.4 | P5 | approved 2026-12-27 (SCHEDULER_SPEC.md 10.6) |
+| I13 | The standard forbids a function to suspend the process that runs it. The same holds for `final`, `always_comb`, `always_latch` and `always_ff` procedures, which cannot wait | Run-time error | 9.2.2, 9.7 | P5 | approved 2026-12-27 (SCHEDULER_SPEC.md 10.6) |
 
 ### 6.10 J: classes and memory
 

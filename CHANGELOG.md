@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `process::suspend()` and `process::resume()` (9.7). A suspended process does not see the events it waits for; when it is resumed it waits on, or goes on at once when its wait condition is true or its delay has passed.
 - Modules, interfaces and programs may have `ref` ports, of every variable type, connected to a variable, an element of an array or a member of a structure (23.3.3.2). The port is a second name of what it is connected to, and costs nothing while the design runs.
 - VPI gives a `ref` port as a `vpiRefObj` with its `vpiActual`, in the ports, in the declarations, in statements and as an argument of a system task, with the value of what it stands for (37.15).
 - A module may define the tasks and functions that an interface declares `extern` or that a modport exports, as `task bus.read(...)`, and calls through the interface run them (25.7). A call of an `extern forkjoin` task runs the definitions of all modules at once and waits for them, `disable` ends all of them or that of one module, and VPI gives the declarations as `vpiInterfaceTfDecl` (37.8).

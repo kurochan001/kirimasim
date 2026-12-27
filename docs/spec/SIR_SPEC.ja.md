@@ -930,7 +930,7 @@ program ポートに関する規則をこのように具体化する（4.9.6、2
 
 ### 7.7 process クラス（2026-12-02 承認）
 
-[process クラスの提案](../notes/p5-process-class-proposal.ja.md)のとおり（SCHEDULER_SPEC 10.6）、`std::process` は実行時だけが作るフィールドなしのクラスの記述子とし、その組み込みのメソッドは次の命令とする。これらは 1 節の決まりで形式 1 に加える。
+[process クラスの提案](../notes/p5-process-class-proposal.ja.md)のとおり（SCHEDULER_SPEC 10.6）、`std::process` は実行時だけが作るフィールドなしのクラスの記述子とし、その組み込みのメソッドは次の命令とする。これらは 1 節の決まりで形式 1 に加える（`process.suspend`、`process.suspend.other`、`process.resume` は 2026-12-27 に追加、承認済み）。
 
 | 命令 | オペランドと結果 |
 | --- | --- |
@@ -941,6 +941,9 @@ program ポートに関する規則をこのように具体化する（4.9.6、2
 | `process.randstate` | ハンドル。結果 `string`：その生成器の状態 |
 | `process.randstate.set` | ハンドル、`string`。そのような文字列から状態を設定する |
 | `process.srandom` | ハンドル、整数の seed。seed の下位 32 ビットから状態を設定する |
+| `process.suspend` | ハンドル、続きのブロック。プロセスを一時停止する。待ちの命令であり、実行中のプロセス自身を止めたときは、再開されるとそのブロックから続ける |
+| `process.suspend.other` | ハンドル。待てない本体（関数と、10 節の規則 5 が挙げる種類のプロセス）で使う同じ命令。そこで実行中のプロセス自身を止めるのは実行時エラーとする |
+| `process.resume` | ハンドル。プロセスを再開する |
 
 null のハンドルは実行時のエラーとする（UNSPECIFIED_BEHAVIOR J2）。検証器は、各ハンドルのオペランドが process クラスであることと結果の型を確かめる。これらの命令を含む本体は tier 1 に残る。
 

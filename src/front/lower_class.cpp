@@ -56,6 +56,12 @@ bool isProcessClass(const ast::Type& type) {
     return t.isClass() && t.as<ast::ClassType>().getSyntax() == nullptr &&
            t.toString() == "std::process";
 }
+
+bool isProcessSuspend(const ast::SubroutineSymbol& sub) {
+    const auto& scope = sub.getParentScope()->asSymbol();
+    return sub.name == "suspend" && scope.kind == ast::SymbolKind::ClassType &&
+           isProcessClass(scope.as<ast::ClassType>());
+}
 bool isSemaphoreClass(const ast::Type& type) {
     const auto& t = type.getCanonicalType();
     return t.isClass() && t.as<ast::ClassType>().getSyntax() == nullptr &&

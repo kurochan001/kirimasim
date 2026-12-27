@@ -764,7 +764,9 @@ from the [P5.1 semaphore and mailbox proposal](p5-semaphore-mailbox-proposal.md)
 [P5.4 clocking-block proposal](p5-clocking-vif-proposal.md).
 P12 M1 adds `code.hit` for line and branch coverage (199 entries).
 With `code.expr` for P12 M4 expression coverage and `assoc.default` for the
-defaults of associative arrays the table now has 202 entries.
+defaults of associative arrays the table had 202 entries.
+`process.suspend`, `process.suspend.other` and `process.resume` (2026-12-27, SCHEDULER_SPEC.md 10.6)
+followed after `process.srandom` (209 entries).
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -965,6 +967,9 @@ separate policy change.
 | `ProcessRandstate` / `process.randstate` | process handle | result string | no | no | result only: the generator state | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
 | `ProcessRandstateSet` / `process.randstate.set` | process handle, string | string operand | no | no | sets the generator state | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
 | `ProcessSrandom` / `process.srandom` | process handle, seed | i2<32> seed | no | no | sets the generator state from the seed | 7.7 (P5.1); Verifier::checkInstr, [P5.1 process class](p5-process-class-proposal.md) |
+| `ProcessSuspend` / `process.suspend` | process handle, continuation block | handle of the process class | yes | yes | suspends the process; waits if it is the one that runs | 7.7 (P5.1); Verifier::checkInstr, SCHEDULER_SPEC.md 10.6 |
+| `ProcessSuspendOther` / `process.suspend.other` | process handle | handle of the process class | no | no | suspends another process | 7.7 (P5.1); Verifier::checkInstr, SCHEDULER_SPEC.md 10.6 |
+| `ProcessResume` / `process.resume` | process handle | handle of the process class | no | no | resumes the process | 7.7 (P5.1); Verifier::checkInstr, SCHEDULER_SPEC.md 10.6 |
 | `SemaphoreNew` / `semaphore.new` | semaphore handle, s2<32> keys | handle of std::semaphore | no | no | sets the keys of a new semaphore | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
 | `SemaphorePut` / `semaphore.put` | semaphore handle, s2<32> n | handle of std::semaphore | no | no | returns n keys; serves waiting gets in order | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |
 | `SemaphoreTryget` / `semaphore.tryget` | semaphore handle, s2<32> n | result s2<32> | no | no | takes n keys when there and no get waits: 1, else 0 | 7.8 (P5.1); Verifier::checkInstr, [P5.1 semaphores and mailboxes](p5-semaphore-mailbox-proposal.md) |

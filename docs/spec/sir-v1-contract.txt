@@ -191,6 +191,9 @@ op ProcessAwait process.await None Wait Custom Other Local
 op ProcessRandstate process.randstate Required Next Custom Other Local
 op ProcessRandstateSet process.randstate.set None Next Custom Other External
 op ProcessSrandom process.srandom None Next Custom Other External
+op ProcessSuspend process.suspend None Wait Custom Other External
+op ProcessSuspendOther process.suspend.other None Next Custom Other External
+op ProcessResume process.resume None Next Custom Other External
 op SemaphoreNew semaphore.new None Next Custom Other External
 op SemaphorePut semaphore.put None Next Custom Other External
 op SemaphoreTryget semaphore.tryget Required Next Custom Other External

@@ -160,27 +160,6 @@ constexpr bool typeEntryWrites(TypeEntryKind kind, Field TypeEntry::* member) {
     return false;
 }
 
-/// Process kinds whose body may not contain wait instructions. The leading
-/// edge wait of ff and ff-plain is held in the process's triggers, so the
-/// body of those kinds has no waits either (SIR_SPEC.md 10, rule 5).
-bool waitsForbidden(ProcessKind k) {
-    switch (k) {
-        case ProcessKind::Cont:
-        case ProcessKind::Comb:
-        case ProcessKind::Latch:
-        case ProcessKind::CombAt:
-        case ProcessKind::Ff:
-        case ProcessKind::FfPlain:
-        case ProcessKind::Final:
-        case ProcessKind::StaticInit:
-        case ProcessKind::Override:
-        case ProcessKind::Postponed: return true;
-        case ProcessKind::Initial:
-        case ProcessKind::General: return false;
-    }
-    return true;
-}
-
 /// Process kinds whose writes no other process may write (SIR_SPEC.md 10,
 /// rule 6; SCHEDULER_SPEC.md 6.4).
 bool exclusiveWriter(ProcessKind k) {
@@ -3392,7 +3371,10 @@ private:
             case Op::ProcessAwait:
             case Op::ProcessRandstate:
             case Op::ProcessRandstateSet:
-            case Op::ProcessSrandom: {
+            case Op::ProcessSrandom:
+            case Op::ProcessSuspend:
+            case Op::ProcessSuspendOther:
+            case Op::ProcessResume: {
                 // SIR_SPEC.md 7.7: handles of the built-in process class.
                 const auto processClass = [&](Type t) {
                     return isClass(t) && t.object.index() < d_.classes.size() &&
@@ -3403,8 +3385,9 @@ private:
                     if (!processClass(rt)) bad("process.self needs a result of the process class");
                     break;
                 }
-                const bool second = in.op == Op::ProcessAwait || in.op == Op::ProcessRandstateSet ||
-                                    in.op == Op::ProcessSrandom;
+                const bool wait = in.op == Op::ProcessAwait || in.op == Op::ProcessSuspend;
+                const bool second =
+                    wait || in.op == Op::ProcessRandstateSet || in.op == Op::ProcessSrandom;
                 if (!nOps(second ? 2 : 1)) break;
                 if (!isValue(0) || !processClass(ty(0))) bad("needs a handle of the process class");
                 if (in.op == Op::ProcessStatus && rt != s2(32)) bad("process.status gives s2<32>");
@@ -3415,7 +3398,7 @@ private:
                     bad("process.randstate.set needs a string");
                 if (in.op == Op::ProcessSrandom && (!isValue(1) || ty(1) != u2(32)))
                     bad("process.srandom needs an i2<32> seed");
-                if (in.op == Op::ProcessAwait) continuation();
+                if (wait) continuation();
                 break;
             }
             case Op::FormatPattern: {

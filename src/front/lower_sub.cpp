@@ -548,7 +548,8 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
 }
 
 // The built-in methods of std::process (SIR_SPEC.md 7.7; SCHEDULER_SPEC.md
-// 10.6): one instruction each; suspend and resume are not implemented yet.
+// 10.6): one instruction each, but two for suspend, which stops a process
+// that suspends itself where that process can wait.
 Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                                 slang::SourceLocation sl) {
     const std::string_view name = sym.name;
@@ -556,8 +557,7 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
     Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     const auto process = typeOf(sym.getParentScope()->asSymbol().as<ast::ClassType>(), sl);
     if (name == "self") return emit(Op::ProcessSelf, process, {}, sl);
-    if (name == "suspend" || name == "resume" || !call.thisClass())
-        unsupported(sl, "process method '" + std::string(name) + "'");
+    if (!call.thisClass()) unsupported(sl, "process method '" + std::string(name) + "'");
     const auto handle = coerce(lowerClassReference(*call.thisClass()), process, sl);
     if (name == "status")
         return coerce(emit(Op::ProcessStatus, sir::s2(32), {handle.op}, sl), typeOf(*call.type, sl),
@@ -570,6 +570,22 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
         const auto cont = newBlock();
         terminate(Op::ProcessAwait, {handle.op, Operand::block(cont)}, sl);
         setBlock(cont);
+        return none;
+    }
+    if (name == "suspend") {
+        const bool waits =
+            b_.isSub ? design_.subroutine(b_.sub).mayWait : !sir::waitsForbidden(proc().kind);
+        if (!waits) {
+            emitVoid(Op::ProcessSuspendOther, {handle.op}, sl);
+            return none;
+        }
+        const auto cont = newBlock();
+        terminate(Op::ProcessSuspend, {handle.op, Operand::block(cont)}, sl);
+        setBlock(cont);
+        return none;
+    }
+    if (name == "resume") {
+        emitVoid(Op::ProcessResume, {handle.op}, sl);
         return none;
     }
     if (name == "get_randstate")
