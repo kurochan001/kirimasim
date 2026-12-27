@@ -60,6 +60,12 @@ bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bo
         return true;
     };
     if (!observe(clock)) return false;
+    for (auto& item : state.items) {
+        if (item.subject.width > 64) continue;
+        for (auto* bins : {&item.bins, &item.illegal})
+            for (auto& bin : *bins)
+                orderCoverageRanges(bin.ranges, item.subject.width, item.subject.isSigned);
+    }
     for (std::size_t i = 0; i < state.items.size(); ++i) {
         const auto& item = state.items[i];
         const auto& declared = definition->items[i];

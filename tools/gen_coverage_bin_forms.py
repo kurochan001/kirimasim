@@ -454,6 +454,9 @@ def forms(kind):
         "default_array_iff": [Values("a", [("r", v(2), v(13))]), Default("d", array="open", iff=True)],
         "trans_plain": [Trans("t1", [[([("v", v(1))], None), ([("v", v(2))], None), ([("v", v(3))], None)]]),
                         Trans("t2", [[([("v", v(1)), ("v", v(2))], None), ([("r", v(4), v(5))], None)]])],
+        # Steps whose values do not stand in rising order.
+        "trans_unordered": [Trans("t", [[([("v", v(9)), ("r", v(1), v(3)), ("v", v(0))], None),
+                                         ([("v", v(14)), ("v", v(5)), ("r", v(7), v(8))], None)]])],
         "trans_consecutive": [Trans("r1", [[([("v", v(3))], ("*", 3, 3))]]),
                               Trans("r2", [[([("v", v(3))], ("*", 2, 3)), ([("v", v(4))], None)]])],
         "trans_goto": [Trans("g", [[([("v", v(1))], None), ([("v", v(3))], ("->", 2, 2)), ([("v", v(5))], None)]]),
@@ -568,6 +571,10 @@ def error_cells():
     cases = [
         ("illegal_value", [Values("a", [("r", v(0), v(9))]), Values("bad", [("v", v(12))], role="illegal_bins")],
          [1, 2, 12, 3]),
+        # Values that do not stand in rising order.
+        ("illegal_values", [Values("a", [("r", v(0), v(9))]),
+                            Values("bad", [("v", v(14)), ("r", v(10), v(11)), ("v", v(12))], role="illegal_bins")],
+         [1, 2, 14, 3]),
         ("illegal_transition", [Values("a", [("r", v(0), v(15))]),
                                 Trans("bad", [[([("v", v(7))], None), ([("v", v(7))], None)]], role="illegal_bins")],
          [7, 1, 7, 7, 2]),

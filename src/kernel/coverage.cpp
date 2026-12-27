@@ -174,9 +174,54 @@ std::string* CoverageOptions::text(CoverageOption option) {
     return nullptr;
 }
 
+namespace {
+// Whether the bounds are known, so that the range has a place in the order.
+bool hasPlace(const CoverageRange& range) {
+    return range.kind == CoverageRange::Kind::Range && !range.low.b && !range.high.b;
+}
+// The place of a known value of `width` bits in the order of its type.
+struct CoverageOrder {
+    unsigned width;
+    bool isSigned;
+    std::uint64_t operator()(W4 value) const {
+        const auto top = std::uint64_t{1} << (width - 1);
+        return (value.a ^ (isSigned ? top : 0)) & (top | (top - 1));
+    }
+};
+}  // namespace
+
+void orderCoverageRanges(std::vector<CoverageRange>& ranges, unsigned width, bool isSigned) {
+    if (width == 0) return;
+    const CoverageOrder place{width, isSigned};
+    const auto low = [&](const CoverageRange& range) { return place(range.low); };
+    const auto others = std::ranges::stable_partition(ranges, hasPlace).begin();
+    std::ranges::stable_sort(ranges.begin(), others, {}, low);
+    auto kept = ranges.begin();
+    for (auto next = ranges.begin(); next != others; ++next) {
+        if (kept != ranges.begin()) {
+            auto& last = *std::prev(kept);
+            if (place(next->low) <= place(last.high) || place(next->low) - place(last.high) == 1) {
+                if (place(next->high) > place(last.high)) last.high = next->high;
+                continue;
+            }
+        }
+        *kept++ = *next;
+    }
+    ranges.erase(kept, others);
+}
+
 bool coverageMatches(std::span<const CoverageRange> ranges, W4 value, unsigned width,
                      bool isSigned) {
-    return std::ranges::any_of(ranges, [&](const CoverageRange& range) {
+    const auto others = std::ranges::partition_point(ranges, hasPlace);
+    if (!value.b && others != ranges.begin()) {
+        const CoverageOrder place{width, isSigned};
+        const auto above =
+            std::partition_point(ranges.begin(), others, [&](const CoverageRange& range) {
+                return place(range.low) <= place(value);
+            });
+        if (above != ranges.begin() && place(value) <= place(std::prev(above)->high)) return true;
+    }
+    return std::any_of(others, ranges.end(), [&](const CoverageRange& range) {
         switch (range.kind) {
             case CoverageRange::Kind::Exact:
                 return value.a == range.low.a && value.b == range.low.b;
@@ -387,6 +432,13 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
     for (std::size_t i = 0; i < items.size(); ++i) {
         auto& item = items[i];
         if (item.threshold == 0) return {};
+        if (item.width <= 64) {
+            for (auto& set : item.sets)
+                orderCoverageRanges(set, item.width, item.isSigned);
+            for (auto& d : item.defaults)
+                for (auto& set : d.sets)
+                    orderCoverageRanges(set, item.width, item.isSigned);
+        }
         auto& table = descriptor.crosses.emplace_back();
         if (item.cross) {
             const auto& points = item.cross->points;

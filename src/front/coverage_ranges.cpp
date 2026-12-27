@@ -253,7 +253,9 @@ struct Ordered {
 std::vector<CoverageRange> mergeCoverageRanges(std::span<const CoverageRange> ranges) {
     std::vector<CoverageRange> plain, rest;
     for (const auto& range : ranges)
-        (range.wildcard || range.exact ? rest : plain).push_back(range);
+        (range.wildcard || range.exact || range.low.hasUnknown() || range.high.hasUnknown() ? rest
+                                                                                            : plain)
+            .push_back(range);
     if (plain.empty()) return rest;
     const auto width = plain.front().low.getBitWidth();
     if (width > 64) {

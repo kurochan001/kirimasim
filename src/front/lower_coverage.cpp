@@ -1251,6 +1251,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             }
             if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
             excludeCoverageValues(item.bins, excluded);
+            // Values that an array of bins shares out become ranges again.
+            for (auto& bin : item.bins)
+                bin.ranges = mergeCoverageRanges(bin.ranges);
             // A sequence of a transition bin that cannot be matched without
             // matching an ignored or illegal transition is removed, and a
             // bin left with none is empty (19.5.5, 19.5.6), as a counted

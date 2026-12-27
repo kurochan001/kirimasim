@@ -38,8 +38,12 @@ struct CoverageRange {
                x.high.a == y.high.a && x.high.b == y.high.b;
     }
 };
-/// Whether a sample of `width` bits lies in one of the ranges. Only an
-/// exact value with x or z matches a sample with unknown bits.
+/// Puts the ranges with known bounds first, in rising order of `width` bits,
+/// joined where they touch or overlap; the others follow as they were.
+void orderCoverageRanges(std::vector<CoverageRange>& ranges, unsigned width, bool isSigned);
+/// Whether a sample of `width` bits lies in one of the ranges, which
+/// orderCoverageRanges has ordered. Only an exact value with x or z matches a
+/// sample with unknown bits.
 bool coverageMatches(std::span<const CoverageRange> ranges, W4 value, unsigned width,
                      bool isSigned);
 

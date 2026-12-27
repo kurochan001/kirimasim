@@ -87,6 +87,75 @@ TEST(CoverageKernel, CrossCountsOnlyWhenEveryPointSamples) {
     EXPECT_EQ(counts(coverage, handleOf(h)), (std::vector<std::uint64_t>{2, 0, 0, 1, 0, 1, 0, 0}));
 }
 
+// 19.5: a value lies in a bin if it lies in one of its ranges, however many
+// there are and in whatever order they are written. Every value of a small
+// type is looked up in ordered ranges and compared with a look at each range
+// as written.
+TEST(CoverageKernel, OrderedRangesHoldTheSameValues) {
+    using Kind = k::CoverageRange::Kind;
+    std::uint64_t state = 0x9E3779B97F4A7C15ULL;
+    const auto next = [&](std::uint64_t below) {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return state % below;
+    };
+    for (const unsigned width : {1U, 5U, 64U}) {
+        for (const bool isSigned : {false, true}) {
+            // The small values and, of a wide type, those next to its limits.
+            std::vector<std::uint64_t> values;
+            for (std::uint64_t v = 0; v < (width == 1 ? 2U : 32U); ++v) {
+                values.push_back(v);
+                if (width == 64) values.push_back(~v);
+                if (width == 64) values.push_back((std::uint64_t{1} << 63) - 16 + v);
+            }
+            const auto inside = [&](const k::CoverageRange& r, k::W4 v) {
+                if (r.kind == Kind::Exact) return v.a == r.low.a && v.b == r.low.b;
+                if (v.b != 0) return false;
+                if (r.kind == Kind::Wildcard) return ((v.a ^ r.low.a) & ~r.low.b) == 0;
+                const auto extended = [&](std::uint64_t x) {
+                    return static_cast<std::int64_t>(x << (64 - width)) >> (64 - width);
+                };
+                return isSigned ? extended(r.low.a) <= extended(v.a) &&
+                                      extended(v.a) <= extended(r.high.a)
+                                : r.low.a <= v.a && v.a <= r.high.a;
+            };
+            for (int round = 0; round < 300; ++round) {
+                std::vector<k::CoverageRange> written(next(9));
+                for (auto& r : written) {
+                    r.low = {values[next(values.size())], 0};
+                    r.high = next(3) == 0 ? r.low : k::W4{values[next(values.size())], 0};
+                    const auto kind = next(8);
+                    if (kind == 0) r.kind = Kind::Wildcard;
+                    if (kind == 1) r.kind = Kind::Exact;
+                    if (kind <= 1) r.low.b = next(2);
+                }
+                auto ordered = written;
+                k::orderCoverageRanges(ordered, width, isSigned);
+                EXPECT_LE(ordered.size(), written.size());
+                for (const auto v : values) {
+                    for (const std::uint64_t unknown : {0U, 1U}) {
+                        const k::W4 value{v, unknown};
+                        const bool expected = std::ranges::any_of(
+                            written, [&](const auto& r) { return inside(r, value); });
+                        ASSERT_EQ(k::coverageMatches(ordered, value, width, isSigned), expected)
+                            << "width " << width << " signed " << isSigned << " round " << round
+                            << " value " << v << " unknown " << unknown;
+                    }
+                }
+            }
+        }
+    }
+    // Neighbours are joined, also when they come in any order.
+    std::vector<k::CoverageRange> single;
+    for (const std::uint64_t v : {7U, 3U, 5U, 4U, 6U, 12U})
+        single.push_back({Kind::Range, {v, 0}, {v, 0}});
+    k::orderCoverageRanges(single, 8, false);
+    ASSERT_EQ(single.size(), 2U);
+    EXPECT_EQ(single[0], (k::CoverageRange{Kind::Range, {3, 0}, {7, 0}}));
+    EXPECT_EQ(single[1], (k::CoverageRange{Kind::Range, {12, 0}, {12, 0}}));
+}
+
 // Kernel-matched value bins (a covergroup with constructor arguments):
 // counted bins take the first counters in order, a false guard keeps the
 // count, and an illegal bin that matches makes the sample an error.
@@ -138,6 +207,31 @@ TEST(CoverageKernel, ValueBinsMatchTheSampledValue) {
     both.guards = guards;
     const std::vector<k::CoverageSample> inputs{both};
     EXPECT_FALSE(coverage.sample(handleOf(h), inputs).valid);
+}
+
+// The kernel orders the ranges of a definition itself, those of its default
+// bins too.
+TEST(CoverageKernel, SetsMayBeWrittenInAnyOrder) {
+    k::CoverageItem item;
+    item.bins = 1;
+    item.width = 8;
+    std::vector<k::CoverageRange> falling;
+    for (const std::uint64_t v : {200U, 100U, 50U, 7U})
+        falling.push_back({k::CoverageRange::Kind::Range, {v, 0}, {v, 0}});
+    item.sets = {falling};
+    item.values = {{k::CoverageValueBin::Role::Counted, {}, UINT32_MAX, 0}};
+    item.defaults = {{k::CoverageDefault::Kind::Bin, "rest", UINT32_MAX, {falling}}};
+    k::Coverage coverage;
+    const auto h = coverage.construct(typeOf(coverage.define({item})));
+    ASSERT_TRUE(h.has_value());
+    for (const std::uint64_t v : {200U, 100U, 50U, 7U, 201U, 8U}) {
+        k::CoverageSample input;
+        input.value = {v, 0};
+        input.width = 8;
+        const std::vector<k::CoverageSample> inputs{input};
+        ASSERT_TRUE(coverage.sample(handleOf(h), inputs).valid);
+    }
+    EXPECT_EQ(counts(coverage, handleOf(h)), (std::vector<std::uint64_t>{4, 2}));
 }
 
 // A definition whose kernel-matched value bins are not all the item's value

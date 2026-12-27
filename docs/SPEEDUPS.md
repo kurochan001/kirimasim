@@ -86,6 +86,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | 0.7.4 |
 | [Large queues and associative arrays](#large-queues-and-associative-arrays) | 84% to 97% fewer instructions with 100,000 entries | 0.7.5 |
 | [Random values](#random-values) | 100 to 1,600 times fewer instructions for usual constraints on wide variables | 0.7.5 |
+| [Bins with many values](#bins-with-many-values) | 30 times fewer instructions in a test bench whose bins hold 61,184 values | Unreleased |
 
 A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -255,6 +256,23 @@ The values for a seed are the same as before. The tests compare them with the ru
 | `a * b == 5040`, 16 bits each: most questions still go to Z3 | 158 million | 54 million | 2.9 |
 
 Constraints that ranges say little about, such as products and remainders of several variables, gain least.
+
+### Bins with many values
+
+An array of bins of a fixed size, as `bins page[8] = {[256:65535]}`, shares its values out one by one, as 19.5.1 says. kirimasim kept them that way, as a list of single values, and compared each sample with one after the other. In the bench `coverage_cross` of the [M0 measurements](notes/native-testbench-m0-measurements.md), this one line took 95% of the run.
+
+Two changes make the length of the list matter little:
+
+- **Ranges.** After the values are shared out, the neighbours in a bin become one range again. `page[0]` holds one range and not 8,160 values.
+- **A search.** The kernel keeps the ranges of each bin in rising order and finds the one that can hold the sample by halving the list. Bins of scattered values gain from this too. Wildcard patterns and values with x or z are still compared one by one.
+
+| Test bench, interpreter | Instructions before | After | Before / after |
+| --- | ---: | ---: | ---: |
+| `coverage_cross`: four covergroups with crosses, 20,000 cycles | 81,193 million | 2,677 million | 30 |
+| One covergroup with `page[8]`, 5,000 cycles | 21,338 million | 904 million | 24 |
+| Odd and even values in arrays of four bins, 2,000 cycles | 6,304 million | 1,116 million | 5.6 |
+
+The bins, their names and their counts are the same as before.
 
 ## Tried, and not kept or not useful yet
 
