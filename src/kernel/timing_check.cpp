@@ -24,28 +24,33 @@ bool validEvent(const TimingCheckEventSpec& e, const Store& store) {
     if (e.terminal.slot.index() >= store.size() || e.terminal.width == 0 || e.edges > 63)
         return false;
     const auto& layout = store.layout(e.terminal.slot);
-    if (layout.domain != Domain::Four || e.terminal.elem >= layout.elements ||
-        e.terminal.lsb > layout.width || e.terminal.width > layout.width - e.terminal.lsb)
+    if ((layout.domain != Domain::Four && layout.domain != Domain::Two) ||
+        e.terminal.elem >= layout.elements || e.terminal.lsb > layout.width ||
+        e.terminal.width > layout.width - e.terminal.lsb)
         return false;
     return e.condition == kNoTimingCondition ? e.enable == 0 : e.enable != 0 && e.enable < 16;
 }
 
-unsigned bitOf(const std::uint64_t* words, std::uint32_t bit) {
-    const auto word = std::size_t{2} * (bit / 64);
+/// The words that each 64 bits of a terminal take: a net and a four-state
+/// variable have two, a two-state variable one.
+std::size_t planesOf(const SlotLayout& layout) { return layout.domain == Domain::Four ? 2 : 1; }
+
+unsigned bitOf(const std::uint64_t* words, std::uint32_t bit, std::size_t planes) {
+    const auto word = planes * (bit / 64);
     return logicOf(((words[word] >> (bit % 64)) & 1U) != 0,
-                   ((words[word + 1] >> (bit % 64)) & 1U) != 0);
+                   planes == 2 && ((words[word + 1] >> (bit % 64)) & 1U) != 0);
 }
 
 bool rangeChanged(const std::uint64_t* old, const std::uint64_t* now, std::uint32_t lsb,
-                  std::uint32_t width) {
+                  std::uint32_t width, std::size_t planes) {
     for (std::uint32_t bit = lsb; bit < lsb + width;) {
-        const auto word = std::size_t{2} * (bit / 64);
+        const auto word = planes * (bit / 64);
         const auto shift = bit % 64;
         const auto count = std::min<std::uint32_t>(64 - shift, lsb + width - bit);
         const auto mask = (count == 64 ? ~std::uint64_t{0} : ((std::uint64_t{1} << count) - 1))
                           << shift;
-        if (((old[word] ^ now[word]) & mask) != 0 || ((old[word + 1] ^ now[word + 1]) & mask) != 0)
-            return true;
+        for (std::size_t plane = 0; plane < planes; ++plane)
+            if (((old[word + plane] ^ now[word + plane]) & mask) != 0) return true;
         bit += count;
     }
     return false;
@@ -94,8 +99,8 @@ bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
         std::pmr::vector<PathSpan> sources(store_.size(), PathSpan{}, memory);
         std::pmr::vector<std::uint32_t> order(memory);
         // P6 M6 step 2b: each line's slots have one element, the queue and
-        // the delayed signal the layout of the original, the delays 64
-        // two-state bits per bit and the mask one.
+        // the delayed signal the width of the original and four states, the
+        // delays 64 two-state bits per bit and the mask one.
         std::pmr::vector<TimingLine> staging(memory);
         staging.reserve(lines.size());
         for (const auto& line : lines) {
@@ -110,10 +115,10 @@ bool Scheduler::configureTimingChecks(std::span<const TimingCheckSpec> checks,
             };
             const auto& delays = store_.layout(line.delays);
             const auto& mask = store_.layout(line.mask);
-            if (original.domain != Domain::Four || original.width > UINT32_MAX / 64 ||
-                !same(line.queue) || !same(line.delayed) || delays.domain != Domain::Two ||
-                delays.width != 64 * original.width || mask.domain != Domain::Two ||
-                mask.width != original.width)
+            if ((original.domain != Domain::Four && original.domain != Domain::Two) ||
+                original.width > UINT32_MAX / 64 || !same(line.queue) || !same(line.delayed) ||
+                delays.domain != Domain::Two || delays.width != 64 * original.width ||
+                mask.domain != Domain::Two || mask.width != original.width)
                 return false;
             TimingLine staged_line;
             staged_line.spec = line;
@@ -263,6 +268,8 @@ void Scheduler::captureTimingChecks(SlotId slot, std::uint32_t elem, std::uint32
                                     const std::uint64_t* now) noexcept {
     if (slot.index() >= timingSources_.size()) return;
     const auto span = timingSources_[slot.index()];
+    if (span.count == 0) return;
+    const auto planes = planesOf(store_.layout(slot));
     for (std::uint32_t i = 0; i < span.count; ++i) {
         const auto entry = timingSourceOrder_[span.first + i];
         const auto& check = timingChecks_[entry / 2];
@@ -272,8 +279,9 @@ void Scheduler::captureTimingChecks(SlotId slot, std::uint32_t elem, std::uint32
         // A check on a delay line reads one of its two sources (P6 M6 step 2b).
         if (at.slot != slot || at.elem != elem) continue;
         if (width != 0 && (at.lsb >= lsb + width || lsb >= at.lsb + at.width)) continue;
-        if (!rangeChanged(old, now, at.lsb, at.width)) continue;
-        const auto transition = timingTransition(bitOf(old, at.lsb), bitOf(now, at.lsb));
+        if (!rangeChanged(old, now, at.lsb, at.width, planes)) continue;
+        const auto transition =
+            timingTransition(bitOf(old, at.lsb, planes), bitOf(now, at.lsb, planes));
         // $width and $nochange also see the opposite edge of their reference.
         auto edges = event.edges;
         if (reference && (check.spec.kind == TimingCheckKind::Width ||
@@ -774,6 +782,7 @@ void Scheduler::applyTimingLine(TimingLine& line, const std::vector<std::uint64_
     // before the write had no delay.
     const auto& layout = store_.layout(line.spec.queue);
     const auto* original = store_.element(line.spec.original, 0);
+    const auto planes = planesOf(store_.layout(line.spec.original));
     const auto* current = store_.element(line.spec.queue, 0);
     std::vector<std::uint64_t> queue(current, current + layout.elemWords);
     auto mask = line.mask;
@@ -781,9 +790,11 @@ void Scheduler::applyTimingLine(TimingLine& line, const std::vector<std::uint64_
         if (bitOf(mask, b) || delays[b] == 0) continue;
         mask[b / 64] |= std::uint64_t{1} << (b % 64);
         const auto word = std::size_t{2} * (b / 64);
+        const auto from = planes * (b / 64);
         const auto bit = std::uint64_t{1} << (b % 64);
         for (std::size_t plane = 0; plane < 2; ++plane)
-            queue[word + plane] = (queue[word + plane] & ~bit) | (original[word + plane] & bit);
+            queue[word + plane] =
+                (queue[word + plane] & ~bit) | (plane < planes ? original[from + plane] & bit : 0);
     }
     const bool started = mask != line.mask;
     line.delays = delays;

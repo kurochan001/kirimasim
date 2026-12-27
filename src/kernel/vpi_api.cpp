@@ -523,6 +523,12 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 if (const auto* routine = routineOf(h, *object)) return routine->handle;
             if (relation == vpiUse && object->kind == Kind::Iterator) return object->parent;
             if (object->timing) return timingHandle(h, relation, *object);
+            if ((relation == vpiPathTerm || relation == vpiTchkTerm) &&
+                kirimasim::kernel::variableType(object->info.kind)) {
+                // 37.17 draws one; vpi_iterate gives every one, as for a net.
+                const auto terms = h.timingTerms(reference, h.info(reference), relation);
+                return terms.empty() ? vpiHandle{} : terms.front();
+            }
             if (const auto target = h.modelRelation(reference, relation)) return *target;
             if (object->kind == Kind::Model) {
                 h.fail("unsupported VPI handle relation");

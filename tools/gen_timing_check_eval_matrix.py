@@ -21,16 +21,20 @@ code is built once for them. The matrix is:
   violations (31.6);
 * the width of vector terminals and constant selects (31.8);
 * the skew checks' flags and dormancy, and $nochange's offsets;
+* the terminal's port: a net, a four-state variable and a two-state one
+  (23.2.2.3), each with the stimulus of every family above;
 * undeclared names in events and conditions, an error (6.10), and in
   delayed signals, which may be undeclared (31.9.4).
 
 The expected violations and notifier values come from
 tools/timing_check_reference.py, which reads the tables alone; never from
 simulator output. Terminal changes at time 0 count (9.4.2): a terminal
-with a known initial value changes from x at time 0.
+with a known initial value changes from x at time 0. A two-state variable
+starts from 0 instead (6.8), and takes 0 for x and z (6.3.1).
 """
 
 import argparse
+import itertools
 import json
 from pathlib import Path
 
@@ -56,11 +60,16 @@ class Scenario:
         self.init = {'r': value_bits(r0, rw), 'd': value_bits(d0, dw), 'c': c0}
         self.notifier = notifier  # None: the check has no notifier
         self.steps = list(steps)  # (time, signal, value, how): how is seq, zero or proc
+        self.port = 'wire'  # what the ports r and d are: wire, logic or bit
         # The bits of r and d that the check names: (lsb, width) or whole.
         self.selects = selects or {'r': (0, rw), 'd': (0, dw)}
 
     def width(self, signal):
         return {'r': self.rw, 'd': self.dw, 'c': 1}[signal]
+
+    def held(self, value):
+        """What a port holds of a value: a two-state one no x or z."""
+        return value.replace('x', '0').replace('z', '0') if self.port == 'bit' else value
 
     def events(self):
         """The events of the reference: changes of the named bits, in commit order."""
@@ -75,14 +84,16 @@ class Scenario:
         for t in times:
             value = settled.get((t, 'c'), value)
             cond_at[t] = value
-        # Time 0: x to the initial value of each terminal (9.4.2).
+        # Time 0: x to the initial value of each terminal (9.4.2), or 0 to it.
+        start = self.held('x')
+        current = {signal: self.held(value) for signal, value in current.items()}
         for role, signal in (('ref', 'r'), ('data', 'd')):
             lsb, width = self.selects[signal]
             bits = current[signal][::-1][lsb:lsb + width]
-            if any(b != 'x' for b in bits):
-                out.append((0, role, 'x', bits[0], True, cond_at[0]))
+            if any(b != start for b in bits):
+                out.append((0, role, start, bits[0], True, cond_at[0]))
         for time, signal, value, _ in self._visible():
-            new = value_bits(value, self.width(signal))
+            new = self.held(value_bits(value, self.width(signal)))
             old = current[signal]
             current[signal] = new
             if signal == 'c':
@@ -153,8 +164,9 @@ class Scenario:
         return text + ' [kirima-timing-violation]'
 
     def module(self):
-        lines = [f'module m_{self.name}(input wire [{self.rw - 1}:0] r, '
-                 f'input wire [{self.dw - 1}:0] d, input wire c);']
+        port = 'input ' + ('' if self.port == 'wire' else 'var ') + self.port
+        lines = [f'module m_{self.name}({port} [{self.rw - 1}:0] r, '
+                 f'{port} [{self.dw - 1}:0] d, input wire c);']
         if self.notifier is not None:
             lines.append(f"  reg notifier = 1'b{self.notifier};")
         lines.append(f'  specify\n    {self.spec}\n  endspecify')
@@ -682,8 +694,10 @@ FAMILIES = {
 
 
 def cases():
-    for family, make in FAMILIES.items():
+    for port, (family, make) in itertools.product(('wire', 'logic', 'bit'), FAMILIES.items()):
         scenarios = list(make())
+        for s in scenarios:
+            s.port = port
         assert len({s.name for s in scenarios}) == len(scenarios)
         source = '`timescale 1ns/1ns\n' + ''.join(s.module() for s in scenarios)
         source += 'module top;\n' + ''.join(s.top() for s in scenarios) + 'endmodule\n'
@@ -692,7 +706,8 @@ def cases():
             found, notifier = s.expected()
             violations += found
             lines.append(f'{s.name} {notifier}')
-        yield {'name': 'eval_' + family, 'source': source, 'flags': [],
+        name = 'eval_' + family + ('' if port == 'wire' else '_' + port)
+        yield {'name': name, 'source': source, 'flags': [],
                'expected_lines': lines, 'expected_violations': violations,
                'scenarios': len(scenarios)}
     yield from separate()

@@ -244,8 +244,13 @@ set_tests_properties(cli/net_join PROPERTIES LABELS Cli TIMEOUT 900)
 # tools/gen_negative_timing_matrix.py.
 add_test(NAME cli/timing_checks
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_timing_checks_tests.py
-            --kirimasim $<TARGET_FILE:kirimasim>)
+            --kirimasim $<TARGET_FILE:kirimasim> --ports nets)
 set_tests_properties(cli/timing_checks PROPERTIES LABELS Cli TIMEOUT 900)
+# The same with ports that are variables (23.2.2.3).
+add_test(NAME cli/timing_checks_variables
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_timing_checks_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --ports variables)
+set_tests_properties(cli/timing_checks_variables PROPERTIES LABELS Cli TIMEOUT 900)
 
 add_test(NAME cli/relaxed_warnings
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_relaxed_warning_tests.py

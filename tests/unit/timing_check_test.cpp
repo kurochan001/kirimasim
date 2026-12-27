@@ -687,6 +687,56 @@ TEST(NegativeTimingRows, VerifierRefusesLinesThatDisagree) {
     }
 }
 
+// SIR_SPEC.md, P6 M3 and P6 M6 step 2b (amended 2026-12-28, #274): the
+// terminals may be variables of the instance, whose lines hold four states
+// also for a variable of two.
+TEST(NegativeTimingRows, ATerminalMayBeAVariableOfItsInstance) {
+    for (const std::string_view type : {"logic", "bit"}) {
+        const auto text = "`timescale 1ns/1ns\nmodule m(input var " + std::string(type) +
+                          " r, x); reg n;\n  specify\n"
+                          "    $setuphold(posedge r, x, -4, 9, n);\n    $hold(posedge r, x, 1);\n"
+                          "  endspecify\nendmodule\n"
+                          "module top; reg r = 0, x = 0; m u(r, x); m v(r, x); endmodule\n";
+        for (unsigned mode = 0; mode < 7; ++mode) {
+            SCOPED_TRACE(std::string(type) + " " + std::to_string(mode));
+            auto d = lowered(text);
+            ASSERT_EQ(d.delayLines.size(), 4U);
+            ASSERT_EQ(d.timingChecks.size(), 4U);
+            auto& line = d.delayLines[0];
+            const auto original = line.original;
+            EXPECT_EQ(d.slot(original).kind, s::SlotKind::Var);
+            EXPECT_EQ(d.slot(line.queue).type, s::u4(1));
+            EXPECT_EQ(d.slot(line.delayed).type, s::u4(1));
+            const auto other = std::ranges::find_if(d.timingChecks, [&](const auto& check) {
+                return check.instance != d.timingChecks[0].instance;
+            });
+            ASSERT_NE(other, d.timingChecks.end());
+            switch (mode) {
+                case 0:
+                    break;  // as lowered: valid
+                // A line holds four states.
+                case 1: d.slots[line.queue.index()].type = s::u2(1); break;
+                case 2: d.slots[line.delayed.index()].type = s::u2(1); break;
+                // Only a variable has two.
+                case 3:
+                    d.slots[original.index()].type = s::u2(1);
+                    d.slots[original.index()].kind = s::SlotKind::Wire;
+                    break;
+                // A variable of another instance is no terminal of this one.
+                case 4:
+                    d.timingChecks[0].reference.terminal.slot = other->reference.terminal.slot;
+                    d.timingChecks[0].reference.declaration = other->reference.declaration;
+                    break;
+                // The declaration is the variable itself.
+                case 5: d.timingChecks[0].reference.declaration = line.delayed; break;
+                case 6: d.timingChecks[0].reference.declaration = line.queue; break;
+                default: FAIL();
+            }
+            EXPECT_EQ(s::verifyTimingChecks(d).empty(), mode == 0);
+        }
+    }
+}
+
 // SIR_SPEC.md, P6 M6 step 2b (amended 2026-12-14, #234): with the ports
 // connected to nets of the parent, which they share (23.3.3), each line's
 // original is the parent's storage, as the terminal is, and is valid; the

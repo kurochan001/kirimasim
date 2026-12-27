@@ -101,6 +101,24 @@ static void show_check(vpiHandle check) {
     printf("  refuses name=%d direction=%d\n", name, direction);
 }
 
+/* 37.17: a variable gives one path term and one timing check term, or none. */
+static void variable(vpiHandle var) {
+    static const PLI_INT32 relations[] = {vpiPathTerm, vpiTchkTerm};
+    printf("variable %s", vpi_get_str(vpiFullName, var));
+    for (int i = 0; i < 2; ++i) {
+        vpiHandle term = vpi_handle(relations[i], var);
+        if (refused()) {
+            printf(" refused");
+        } else if (!term) {
+            printf(" none");
+        } else {
+            vpiHandle named = vpi_handle(vpiExpr, term);
+            printf(" type=%d same=%d", (int)vpi_get(vpiType, term), vpi_compare_objects(named, var));
+        }
+    }
+    printf("\n");
+}
+
 static void walk(vpiHandle scope) {
     PLI_INT32 type = vpi_get(vpiType, scope);
     if (type == vpiModule) {
@@ -110,6 +128,8 @@ static void walk(vpiHandle scope) {
         if (!paths && !checks) printf("paths none checks none\n");
         for (vpiHandle p; paths && (p = vpi_scan(paths)) != 0;) show_path(p);
         for (vpiHandle c; checks && (c = vpi_scan(checks)) != 0;) show_check(c);
+        vpiHandle vars = vpi_iterate(vpiVariables, scope);
+        for (vpiHandle v; vars && (v = vpi_scan(vars)) != 0;) variable(v);
     } else if (type == vpiGenScope) {
         vpiHandle paths = vpi_iterate(vpiModPath, scope);
         const char* given = paths ? "given" : refused() ? "refused" : "none";

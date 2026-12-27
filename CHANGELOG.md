@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A random variable may be the index of an array in a constraint, as in `row == open_row[bank]`, or the position of a select in a packed value: the solver chooses the index and the element together, and the index stays inside the array (#397; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - `$load_coverage_db` adds the covergroup counts of a coverage file, which an earlier run of the same design has written, to those of the run ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
 - A message of a mailbox may be a fixed-size array or a structure with such arrays as members, as in `mailbox #(struct {int n; byte data[4];})` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 7.8).
+- The terminals of a timing check may be variables, as in a module with `input var logic d` or `input var bit d`, also with `--negative-timing-checks=on`; `vpi_handle` gives the path and timing check terminals of a variable (31.2, 37.17; #274; [SIR_SPEC](docs/spec/SIR_SPEC.md), [VPI_SPEC](docs/spec/VPI_SPEC.md)).
 
 ### Changed
 

@@ -39,6 +39,9 @@ so that native code is built once for the family. The matrix is:
   side of the delay (rise and fall), parallel and full paths, the latter
   with a second source on no delay line, a vector source whose bits have
   different delays, and the option off;
+* the terminal's port itself: a net in the families above, and a variable
+  of four or of two states (23.2.2.3) in windows of both checks, with a
+  condition, in joined checks and under each connection below (#274);
 * the connection of a terminal's port (#234): a net, a net driven by a
   constant, a variable, a constant, a bit of a vector net, a bit of a
   vector variable, a net passed through a port of a parent, and a net
@@ -59,6 +62,7 @@ reference.
 
 import argparse
 import copy
+import itertools
 import json
 from pathlib import Path
 
@@ -120,7 +124,8 @@ class Family:
     scenario: (name, {signal: [(time, value)]}, condition value)."""
 
     def __init__(self, name, checks, signals, scenarios, *, delayed=(), probes=(), flags=ON,
-                 timescale='1ns/1ns'):
+                 timescale='1ns/1ns', port='wire'):
+        self.port = port
         self.name, self.checks, self.signals = name, checks, signals
         self.scenarios, self.delayed, self.probes = scenarios, delayed, probes
         self.flags, self.timescale = flags, timescale
@@ -128,7 +133,7 @@ class Family:
         self.scale = {'1ns': 1, '100ps': 10, '10ps': 100, '1ps': 1000}[timescale.split('/')[1]]
 
     def source(self):
-        ports = ', '.join(f'input wire {s}' for s in self.signals)
+        ports = ', '.join(f'input {self.port} {s}' for s in self.signals)
         lines = [f'`timescale {self.timescale}', f'module cell_{self.name}({ports}, input wire c);',
                  "  reg notifier = 1'bx;"]
         if self.delayed:
@@ -327,16 +332,35 @@ def conditions():
         yield Family(f'condition_{form}', [check], ['r', 'd'], scenarios)
 
 
-def joined():
+def joined(name='joined', port='wire'):
     checks = [Check('setuphold', 'r', 'd', (-4, 8), delayed=('dr', 'dd')),
               Check('setuphold', 'r', 'd2', (8, -4), delayed=('dr', 'dd2')),
               Check('setuphold', 'r', 'd3', (-2, 5), delayed=('dr', 'dd3'))]
     scenarios = [(f'{"m" if d < 0 else "p"}{abs(d)}',
                   {'r': [(100, '1'), (120, '0')], 'd': [(100 + d, '1')],
                    'd2': [(100 + d, '1')], 'd3': [(100 + d, '1')]}, '1') for d in DELTAS]
-    yield Family('joined', checks, ['r', 'd', 'd2', 'd3'], scenarios,
+    yield Family(name, checks, ['r', 'd', 'd2', 'd3'], scenarios, port=port,
                  delayed=('dr', 'dd', 'dd2', 'dd3'),
                  probes=[('p0', 'dr'), ('p0', 'dd'), ('p0', 'dd2'), ('p0', 'dd3')])
+
+
+PORTS = {'logic': 'var logic', 'bit': 'var bit'}
+
+
+def variables():
+    """Ports that are variables: the model is that of a net, as the scenarios
+    begin after every terminal has its first value."""
+    for kind, port in PORTS.items():
+        for check, limits in itertools.product(('setuphold', 'recrem'), ((-4, 9), (9, -4))):
+            yield Family(f'{kind}_window_{check}_{number(limits[0])}',
+                         [Check(check, 'r', 'd', limits, delayed=('dr', 'dd'))], ['r', 'd'],
+                         window_scenarios(), delayed=('dr', 'dd'),
+                         probes=[('p0', 'dr'), ('p0', 'dd'), ('p5', 'dd')], port=port)
+        yield Family(f'{kind}_condition', [Check('setuphold', 'r', 'd', (-4, 9), stamp='c')],
+                     ['r', 'd'], [(f'p{d}_c{value}', {'r': [(100, '1'), (120, '0')],
+                                                       'd': [(100 + d, '1')]}, value)
+                                  for d in (3, 5, 8, 10) for value in '01'], port=port)
+        yield from joined(f'{kind}_joined', port)
 
 
 def inconsistent():
@@ -372,7 +396,7 @@ def others():
     yield Family('others', checks, ['r', 'd', 'd2'], scenarios)
 
 
-FAMILIES = (windows, conditions, joined, inconsistent, others)
+FAMILIES = (windows, conditions, joined, variables, inconsistent, others)
 
 
 def figure():
@@ -592,7 +616,7 @@ def changed_delays():
     and a delayed signal whose delay leaves 0 starts from its original's
     value. The probes show dr after 50."""
     stimulus = {'r': [(100, '1'), (120, '0'), (496, '1'), (498, '0'), (600, '1'), (620, '0')]}
-    for name, written, annotated_limits, expected in (
+    for port, (name, written, annotated_limits, expected) in itertools.product((None, *PORTS), (
             # 0 to 5: before the write, dr follows r, also r's pulse from 496
             # to 498; after it, r's changes show 5 later.
             ('rise', (3, 5), (-4, 9), ['a dr 1 100', 'a dr 0 120', 'a dr 1 496', 'a dr 0 498',
@@ -600,10 +624,11 @@ def changed_delays():
             # 5 to 0: the pulse scheduled before the write shows at 501 and
             # 503; after it, r's changes show at once.
             ('fall', (-4, 9), (3, 5), ['a dr 1 105', 'a dr 0 125', 'a dr 1 501', 'a dr 0 503',
-                                       'a dr 1 600', 'a dr 0 620'])):
+                                       'a dr 1 600', 'a dr 0 620']))):
+        name += f'_{port}' if port else ''
         check = Check('setuphold', 'r', 'd', written, delayed=('dr', 'dd'))
         family = Family('sdf_changed_' + name, [check], ['r', 'd'], [('a', stimulus, '1')],
-                        delayed=('dr', 'dd'), probes=[('a', 'dr')])
+                        delayed=('dr', 'dd'), probes=[('a', 'dr')], port=PORTS.get(port, 'wire'))
         source = annotate_at(family.source(), 500)
         target = Check('setuphold', 'r', 'd', annotated_limits)
         yield {'name': 'neg_' + family.name, 'source': source, 'flags': list(ON),
@@ -670,7 +695,9 @@ def connections():
             delays = ref.negative_delays([Check(kind, 'r', 'd', pair).dict])[0]
             (which,) = delays
             limits[kind, which] = (pair, delays[which])
-    for connection in CONNECTIONS:
+    for connection, kind_of_port in [*((c, None) for c in CONNECTIONS),
+                                     *itertools.product(CONNECTIONS, PORTS)]:
+        port = PORTS.get(kind_of_port, 'wire')
         cells, instances, lines = [], [], []
         # The sources the stimulus writes, and the wires of the top.
         declarations = ['  bit r_r, d_r;']
@@ -690,7 +717,7 @@ def connections():
             for role in ROLES:
                 pair, delay = limits[kind, 'r' if role in ('reference', 'both') else 'd']
                 cell = f'c_{kind}_{role}'
-                cells.append(f'module {cell}(input wire r, d);\n  wire dr, dd;\n  specify\n'
+                cells.append(f'module {cell}(input {port} r, d);\n  wire dr, dd;\n  specify\n'
                              f'    ${kind}(posedge r, posedge d, {pair[0]}, {pair[1]}, , , , '
                              f'dr, dd);\n  endspecify\nendmodule\n')
                 ports = []
@@ -733,7 +760,8 @@ def connections():
                     shift = delay if s == delayed else 0
                     bits.append('1' if toggles[s] and at >= rise + shift else '0')
                 expected.append(f'{at} {name} {bits[0]} {bits[1]}')
-        yield {'name': f'neg_connection_{connection}', 'source': source, 'flags': list(ON),
+        name = f'neg_connection_{connection}' + (f'_to_{kind_of_port}' if kind_of_port else '')
+        yield {'name': name, 'source': source, 'flags': list(ON),
                'expected_stdout': '\n'.join(expected) + '\n', 'expected_violations': [],
                'expected_warnings': []}
 

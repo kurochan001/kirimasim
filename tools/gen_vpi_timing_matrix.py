@@ -26,6 +26,7 @@ NEGEDGE = EDGEX0 | EDGE10 | EDGE1X
 ANYEDGE = POSEDGE | NEGEDGE
 FULL, PARALLEL = 1, 2
 NET, NET_BIT, PART_SELECT, OPERATION, CONSTANT, REG, TCHK_TERM = 36, 37, 42, 39, 7, 48, 62
+PATH_TERM, BIT_VAR = 43, 620
 SETUP, HOLD, PERIOD, WIDTH, SKEW, RECOVERY, NOCHANGE, SETUPHOLD = 1, 2, 3, 4, 5, 6, 7, 8
 FULLSKEW, RECREM, REMOVAL, TIMESKEW = 9, 10, 11, 12
 
@@ -222,15 +223,50 @@ def objects(inst, path_lines, check_lines, checked=True):
         out.append(event_line('data', c.data, inst) if c.data else '  data none')
         out.append(argument_line(c.text, 2 if c.data else 1))
         out.append('  refuses name=1 direction=1')
-    return out
+    return [*out, f'variable {inst}.n none none']
 
 
 def empty(inst):
     return [f'module {inst}', 'paths none checks none']
 
 
+def variables():
+    """Terminals that are variables (30.3, 23.2.2.3): the output of a path,
+    and the inputs of checks, of four and of two states. 37.17: a variable
+    gives its path term and its check term, or none."""
+    source = ['module top;', '  wire y, z; reg a = 0, k = 0, d = 0;', '  pcell u(a, k, d, y, z);',
+              'endmodule',
+              'module pcell(input wire a, input var logic k, input var bit d,',
+              '             output var logic y, output var logic z);',
+              '  reg n;', '  always_comb y = a;', '  always_comb z = d;', '  specify',
+              '    (a => y) = 1;', '    $setup(d, posedge k, 2, n);', '    $hold(posedge k, d, 1);',
+              '  endspecify', 'endmodule']
+
+    def event(role, kind, name, edge):
+        return f'  {role} edge={edge} expr={kind} top.u.{name} condition=none back=1'
+    expected = ['module top', 'paths none checks none']
+    expected += [f'variable top.{v} none none' for v in 'akd']
+    expected += ['module top.u',
+                 f'path line=11 type={PARALLEL} polarity={UNKNOWN} data-polarity={UNKNOWN} ifnone=0 '
+                 'module=top.u', f'  in dir={INPUT} edge=0 expr={NET} top.u.a',
+                 f'  out dir={OUTPUT} edge=0 expr={REG} top.u.y',
+                 f'  condition=none delay={CONSTANT}', '  refuses name=1 size=1 value=1']
+    for line, kind, notifier in ((12, SETUP, 'top.u.n'), (13, HOLD, 'none')):
+        expected += [f'check line={line} type={kind} notifier={notifier} module=top.u',
+                     event('ref', REG, 'k', POSEDGE), event('data', BIT_VAR, 'd', 0),
+                     argument_line(source[line - 1].strip(), 2), '  refuses name=1 direction=1']
+    path, check = f'type={PATH_TERM} same=1', f'type={TCHK_TERM} same=1'
+    given = {'k': ('none', check), 'd': ('none', check), 'y': (path, 'none'), 'z': ('none', 'none'),
+             'n': ('none', 'none')}
+    expected += [f'variable top.u.{v} {given[v][0]} {given[v][1]}' for v in given]
+    return '\n'.join(source) + '\n', expected
+
+
 def cases():
     """(name, source, expected lines, options)."""
+    source, expected = variables()
+    yield 'variables', source, expected, []
+    yield 'variables_negative', source, expected, ['--negative-timing-checks=on']
     # A cell that is the top level itself, with and without timing checks.
     lines, path_lines, check_lines = cell('top', None)
     yield 'top', '\n'.join(lines) + '\n', objects('top', path_lines, check_lines), []
@@ -251,6 +287,7 @@ def cases():
                      event_line('ref', Term(reference, edge=POSEDGE), 'top'),
                      event_line('data', Term(data, edge=POSEDGE if kind == RECREM else 0), 'top'),
                      argument_line(negative[line - 1].strip(), 2), '  refuses name=1 direction=1']
+    expected.append('variable top.n none none')
     yield 'negative', '\n'.join(negative) + '\n', expected, ['--negative-timing-checks=on']
     # A nested instance.
     lines, path_lines, check_lines = cell('pcell', None)

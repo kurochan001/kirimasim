@@ -4311,10 +4311,7 @@ void Lowerer::lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const st
                         unsupported(sl, "delayed timing-check signal named for two signals");
                     continue;  // the copy of this pair is made
                 }
-                const auto signal =
-                    from->symbol->kind == ast::SymbolKind::Net
-                        ? delayedSignals_.find(&from->symbol->as<ast::ValueSymbol>())
-                        : delayedSignals_.end();
+                const auto signal = delayedSignals_.find(&from->symbol->as<ast::ValueSymbol>());
                 lowerCont(processName(prefix, "assign"), sl, check, [&] {
                     const Place target = placeOf(*delayed, sl);
                     const sir::Type t = typeOf(*delayed->type, sl);
@@ -4326,7 +4323,8 @@ void Lowerer::lowerDelayedSignals(const ast::SpecifyBlockSymbol& block, const st
                     // signal while some bit has a delay, else the original,
                     // as without negative timing checks (O7).
                     const auto line = design_.delayLines[signal->second];
-                    const auto bits = specifyTerminal(*original, "timing-check terminal").bits;
+                    const auto bits =
+                        specifyTerminal(*original, "timing-check terminal", false, true).bits;
                     const auto& type = design_.slot(line.delayed).type;
                     const Val mask = emit(sir::Op::Load, design_.slot(line.mask).type,
                                           {sir::Operand::slot(line.mask)}, sl);

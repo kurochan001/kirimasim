@@ -60,9 +60,9 @@ std::uint8_t reversedTimingEdges(std::uint8_t edges) {
 std::vector<VerifyError> verifyTimingChecks(const Design& d) {
     std::vector<VerifyError> errors;
     // P6 M6 step 2b: each delay line's slots belong to its instance; the
-    // original is a net's storage, the queue a variable and the delayed
-    // signal a net of its type, the delays a two-state variable of 64 bits
-    // per bit and the mask one of a bit per bit.
+    // original is a net's or a variable's storage, the queue a variable and
+    // the delayed signal a net of its type in four states, the delays a
+    // two-state variable of 64 bits per bit and the mask one of a bit per bit.
     for (std::size_t i = 0; i < d.delayLines.size(); ++i) {
         const auto& line = d.delayLines[i];
         const auto bad = [&](const std::string& message) {
@@ -73,9 +73,10 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
             bad("delay line needs an instance");
             continue;
         }
-        // The original is the storage of the terminal's net, as a terminal
+        // The original is the storage of the terminal's signal, as a terminal
         // is: of another instance when a port shares its connection's net
-        // (23.3.3); the four slots the line adds are its instance's own.
+        // (23.3.3), and of the instance itself when it is a variable; the
+        // four slots the line adds are its instance's own.
         const auto ok = [&](SlotId s, bool net, bool own) {
             if (s.index() >= d.slots.size()) return false;
             const auto& slot = d.slot(s);
@@ -83,14 +84,16 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
                    slot.driverOf == kNone && slot.subroutine == kNone && slot.dims.empty() &&
                    isIntegral(slot.type) && (slot.kind == SlotKind::Var) != net;
         };
-        if (!ok(line.original, true, false) || !ok(line.queue, false, true) ||
-            !ok(line.delays, false, true) || !ok(line.mask, false, true) ||
-            !ok(line.delayed, true, true)) {
+        if ((!ok(line.original, true, false) && !ok(line.original, false, true)) ||
+            !ok(line.queue, false, true) || !ok(line.delays, false, true) ||
+            !ok(line.mask, false, true) || !ok(line.delayed, true, true)) {
             bad("delay line slots must be nets and variables of its instance");
             continue;
         }
-        const auto& type = d.slot(line.original).type;
-        if (!isFourState(type) || type.width > UINT32_MAX / 64 || d.slot(line.queue).type != type ||
+        const auto& original = d.slot(line.original);
+        const auto type = isFourState(original.type) ? original.type : u4(original.type.width);
+        if ((!isFourState(original.type) && original.kind != SlotKind::Var) ||
+            type.width > UINT32_MAX / 64 || d.slot(line.queue).type != type ||
             d.slot(line.delayed).type != type || d.slot(line.delays).type != u2(64 * type.width) ||
             d.slot(line.mask).type != u2(type.width))
             bad("delay line slots of other types than its original's");
@@ -144,14 +147,15 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
                 at.width > slot.type.width - at.lsb || slot.viewOf != kNone)
                 bad(std::string(role) +
                     " terminal needs a range of one element of physical storage");
-            if (slot.kind == SlotKind::Var || slot.driverOf != kNone || slot.subroutine != kNone)
-                bad(std::string(role) + " terminal must be a public net");
+            if (slot.driverOf != kNone || slot.subroutine != kNone)
+                bad(std::string(role) + " terminal must be a public net or a variable");
             // The local declaration: a net of the instance whose storage is
-            // the terminal's, as for module paths.
+            // the terminal's, as for module paths, or the variable itself.
             bool local = e.declaration.index() < d.slots.size();
             if (local) {
                 const auto& declared = d.slot(e.declaration);
-                local = declared.instance == check.instance && declared.kind != SlotKind::Var &&
+                local = declared.instance == check.instance &&
+                        (declared.kind == SlotKind::Var) == (slot.kind == SlotKind::Var) &&
                         declared.subroutine == kNone && declared.driverOf == kNone;
                 auto root = e.declaration;
                 std::size_t depth = 0;
@@ -162,7 +166,7 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
                     bad(std::string(role) + " terminal is not its declaration's storage");
                 local = local && depth <= d.slots.size();
             }
-            if (!local) bad(std::string(role) + " terminal needs a local net declaration");
+            if (!local) bad(std::string(role) + " terminal needs a local declaration");
             if (line != UINT32_MAX && (skew || line >= d.delayLines.size() ||
                                        d.delayLines[line].instance != check.instance ||
                                        d.delayLines[line].original != at.slot || at.firstElem != 0))

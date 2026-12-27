@@ -107,11 +107,12 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
     if (kind == Kind::Unknown) unsupported(sl, "timing check of this kind");
     const bool single = kind == Kind::Width || kind == Kind::Period;
 
-    // A terminal: a net of the instance, whole or a constant select of a
-    // one-dimensional packed vector (31.8), as module paths read theirs.
-    const ast::ValueSymbol* net = nullptr;  // the net of the latest terminal
+    // A terminal: a net or a variable of the instance, whole or a constant
+    // select of a one-dimensional packed vector (31.8), as module paths read
+    // theirs.
+    const ast::ValueSymbol* net = nullptr;  // the signal of the latest terminal
     const auto terminal = [&](const ast::Expression& expr) {
-        const auto found = specifyTerminal(expr, "timing-check terminal");
+        const auto found = specifyTerminal(expr, "timing-check terminal", false, true);
         net = found.symbol;
         return std::pair{found.bits, found.declaration};
     };
@@ -485,8 +486,11 @@ void Lowerer::planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks) 
             const auto name = design_.slot(declaration).name;
             const auto owner = design_.slot(declaration).instance;
             const auto where = c.row.loc;
-            const auto type = design_.slot(original).type;
-            const auto width = type.width;
+            // A line holds four states, those of a net on it, also when
+            // its original is a two-state variable.
+            const auto read = design_.slot(original).type;
+            const auto width = read.width;
+            const auto type = sir::isFourState(read) ? read : sir::u4(width);
             if (width != static_cast<std::uint32_t>(net->getType().getBitWidth()))
                 unsupported(net->location, "delayed signal of a net whose storage is wider");
             const auto slot = [&](const std::string& suffix, sir::Type t, sir::SlotKind kind) {
@@ -511,6 +515,14 @@ void Lowerer::planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks) 
                 p.blocks.back().instrs.push_back(
                     {sir::Op::Load, t, value, {sir::Operand::slot(from)}, where});
                 return value;
+            };
+            const auto signal = [&](sir::Process& p) {
+                const auto value = load(p, original, read);
+                if (sir::isFourState(read)) return value;
+                const auto wide = sir::TempId{p.numTemps++};
+                p.blocks.back().instrs.push_back(
+                    {sir::Op::To4, type, wide, {sir::Operand::temp(value)}, where});
+                return wide;
             };
             const auto bit = [&](sir::Process& p, sir::TempId whole, sir::Type t,
                                  std::uint32_t lsb) {
@@ -545,7 +557,7 @@ void Lowerer::planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks) 
                       sir::Operand::block(sir::BlockId{2})},
                      where});
                 delay.blocks.resize(2);
-                const auto value = load(delay, original, type);
+                const auto value = signal(delay);
                 const auto delays = load(delay, line.delays, sir::u2(64 * width));
                 for (std::uint32_t b = 0; b < width; ++b) {
                     const auto v = width == 1 ? value : bit(delay, value, sir::u4(1), b);
@@ -582,7 +594,7 @@ void Lowerer::planNegativeTimingChecks(std::vector<PendingTimingCheck>& checks) 
             {
                 const auto mask = load(copy, line.mask, sir::u2(width));
                 const auto queue = load(copy, line.queue, type);
-                const auto value = load(copy, original, type);
+                const auto value = signal(copy);
                 sir::Operand out;
                 if (width == 1) {
                     const auto picked = sir::TempId{copy.numTemps++};

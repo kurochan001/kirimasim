@@ -368,7 +368,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | `vpiIODecl` | `vpiExpr` | | 37.13 |
 | `vpiRefObj` | `vpiActual`, `vpiParent`, `vpiTypespec`, `vpiTaskFunc`, its port or its declaration | `vpiUse`, `vpiPorts`, `vpiPortInst` | 37.15 |
 | A net or a part of one | | `vpiDriver`, `vpiLoad`, `vpiLocalDriver`, `vpiLocalLoad`, `vpiPorts`, `vpiPortInst`, `vpiPathTerm`, `vpiTchkTerm`; a scalar or a bit also `vpiPrimTerm`, `vpiContAssign` | 37.16 |
-| A variable or a part of one | | `vpiDriver`, `vpiLoad`, `vpiPorts`, `vpiPortInst`, `vpiPrimTerm`, `vpiContAssign` | 37.17 |
+| A variable or a part of one | `vpiPathTerm`, `vpiTchkTerm`: the term that names it, the first of several, null when there is none (approved 2026-12-28) | `vpiDriver`, `vpiLoad`, `vpiPorts`, `vpiPortInst`, `vpiPrimTerm`, `vpiContAssign` | 37.17 |
 
 **One place for each fact.** `front` gives only what the source says at one place: a port with its two sides, a terminal with its net, an assignment with its target. The kernel makes the opposite direction from these rows (`vpi_connect.cpp`) at the first request, for nets and variables alike.
 

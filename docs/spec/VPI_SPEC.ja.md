@@ -327,7 +327,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | `vpiIODecl` | `vpiExpr` | | 37.13 |
 | `vpiRefObj` | `vpiActual`、`vpiParent`、`vpiTypespec`、`vpiTaskFunc`、そのポートまたは宣言 | `vpiUse`、`vpiPorts`、`vpiPortInst` | 37.15 |
 | ネットとその一部 | | `vpiDriver`、`vpiLoad`、`vpiLocalDriver`、`vpiLocalLoad`、`vpiPorts`、`vpiPortInst`、`vpiPathTerm`、`vpiTchkTerm`。スカラーとビットは `vpiPrimTerm`、`vpiContAssign` も | 37.16 |
-| 変数とその一部 | | `vpiDriver`、`vpiLoad`、`vpiPorts`、`vpiPortInst`、`vpiPrimTerm`、`vpiContAssign` | 37.17 |
+| 変数とその一部 | `vpiPathTerm`、`vpiTchkTerm`：それを名指す端子。いくつもあれば最初のもの、なければ null（2026-12-28 承認） | `vpiDriver`、`vpiLoad`、`vpiPorts`、`vpiPortInst`、`vpiPrimTerm`、`vpiContAssign` | 37.17 |
 
 **事実は一か所に。** `front` は、ソースのその場所が述べることだけを渡します。両側を持つポート、ネットを持つ端子、代入先を持つ代入です。逆向きの関係は、最初に尋ねられたときに、カーネルがこれらの行から作ります（`vpi_connect.cpp`）。ネットも変数も同じです。
 

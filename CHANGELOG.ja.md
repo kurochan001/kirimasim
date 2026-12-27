@@ -19,6 +19,7 @@
 - 制約の中で、`row == open_row[bank]` のように、ランダム変数を配列の添字に使えます。パックされた値の選択の位置にも使えます。添字と要素は一緒に選ばれ、添字は配列の中に収まります（#397、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 - `$load_coverage_db` が使えるようになりました。同じ設計の前の実行が書いたカバレッジのファイルの covergroup のヒット数を、実行のヒット数に足します（[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 - メールボックスのメッセージに、固定長の配列と、固定長の配列をメンバーに持つ構造体を使えます。例：`mailbox #(struct {int n; byte data[4];})`（#412、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 7.8）。
+- タイミングチェックの端子に変数を使えます。例：`input var logic d` や `input var bit d` を持つモジュール。`--negative-timing-checks=on` でも使えます。`vpi_handle` は、変数から、それを名指すパスとタイミングチェックの端子を返します（31.2、37.17、#274、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md)、[VPI_SPEC](docs/spec/VPI_SPEC.ja.md)）。
 
 ### 変更
 

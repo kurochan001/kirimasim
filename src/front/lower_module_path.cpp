@@ -25,6 +25,9 @@
 
 namespace kirimasim::front {
 sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
+    // A variable is never merged with another declaration: its own slot is
+    // its identity.
+    if (value.kind == ast::SymbolKind::Variable) return slots_.at(&value);
     // The declaration is the instance's own (SIR_SPEC.md 5, module-path
     // rows): a net of an interface instance that two modules name through
     // their ports has a view in each of them (25.4, 30.3).
@@ -244,10 +247,7 @@ Lowerer::SpecifyTerminal Lowerer::specifyTerminal(const ast::Expression& expr,
           value->as<ast::ValueExpressionBase>().symbol.kind == ast::SymbolKind::ModportPort));
     if (!slots_.contains(&net) || (declaringInstance(net) != instance_ && !viaPort))
         unsupported(at, name + " outside its module");
-    // A variable is never merged with another declaration: its own slot is
-    // its identity.
-    const auto declaration =
-        net.kind == ast::SymbolKind::Variable ? slots_.at(&net) : modulePathDeclaration(net);
+    const auto declaration = modulePathDeclaration(net);
     const auto slot = sir::physicalSlot(design_, declaration);
     const auto width = static_cast<std::uint32_t>(type.getBitWidth());
     std::uint32_t lsb = 0, bits = width;

@@ -105,11 +105,15 @@ def main():
     parser.add_argument('--kirimasim', required=True, type=Path)
     parser.add_argument('--report', type=Path)
     parser.add_argument('--case', action='append')
+    parser.add_argument('--ports', choices=('nets', 'variables'),
+                        help='only the cases whose terminals are of this kind')
     args = parser.parse_args()
     binary = str(args.kirimasim.resolve())
     every = [*gen_timing_check_eval_matrix.cases(), *gen_negative_timing_matrix.cases()]
     assert len({c['name'] for c in every}) == len(every)
-    selected = [c for c in every if not args.case or c['name'] in args.case]
+    kind = {True: 'variables', False: 'nets'}
+    selected = [c for c in every if (not args.case or c['name'] in args.case) and
+                args.ports in (None, kind['input var ' in c['source']])]
     assert selected and (not args.case or set(args.case) == {c['name'] for c in selected})
     records = []
     failures = []
