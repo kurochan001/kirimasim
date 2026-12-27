@@ -362,7 +362,7 @@ void Lowerer::storeTarget(const ast::Expression& target, const Storage& from, co
 }
 
 Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
-                                      const ast::Expression* delay,
+                                      const ast::TimingControl* delay,
                                       const ast::TimingControl* event) {
     const slang::SourceLocation sl = a.sourceRange.start();
     // A fixed layout emits no runtime target evaluation and can be reused
@@ -420,17 +420,13 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
     // 9.4.5). The value lives in a frame variable across the wait.
     const slang::SourceLocation sl = a.sourceRange.start();
     const ast::TimingControl& t = *a.timingControl;
-    if (a.isNonBlocking() && t.kind != ast::TimingControlKind::Delay) return lowerEventNba(a);
-    if (a.isNonBlocking() && t.kind == ast::TimingControlKind::Delay &&
-        a.left().kind == ast::ExpressionKind::Streaming) {
-        lowerUnpack(a.left().as<ast::StreamingConcatenationExpression>(), a.right(), true, sl,
-                    &t.as<ast::DelayControl>().expr);
+    if (a.isNonBlocking() && !isDelay(t)) return lowerEventNba(a);
+    if (a.isNonBlocking() && a.left().kind == ast::ExpressionKind::Streaming) {
+        lowerUnpack(a.left().as<ast::StreamingConcatenationExpression>(), a.right(), true, sl, &t);
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
     const bool aggregate = isAggregate(*a.left().type);
-    if (aggregate && a.isNonBlocking() && !a.isCompound() &&
-        t.kind == ast::TimingControlKind::Delay)
-        return lowerAggregateAssignment(a, &t.as<ast::DelayControl>().expr);
+    if (aggregate && a.isNonBlocking() && !a.isCompound()) return lowerAggregateAssignment(a, &t);
     if (aggregate && !a.isNonBlocking() && !a.isCompound()) {
         // Only private frame storage survives this wait. Capture all RHS
         // leaves now and choose the actual target after the control (8).
@@ -453,9 +449,7 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
     Val v = sir::isContainer(lt) ? snapshotValue(lowerExpr(a.right()), sl)
                                  : coerce(lowerExpr(a.right()), lt, sl);
     if (a.isNonBlocking()) {
-        if (t.kind != ast::TimingControlKind::Delay)
-            unsupported(sl, "nonblocking assignment with an event control");
-        const Val ticks = delayValue(t.as<ast::DelayControl>().expr, sl);
+        const Val ticks = delayValue(t, sl);
         // Capture every target index now; storePlace handles the same
         // places as an undelayed write (SIR_SPEC.md 5.3, 7.3).
         const Place p = placeOf(a.left(), sl);

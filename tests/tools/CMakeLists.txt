@@ -620,6 +620,10 @@ add_test(NAME tools/gen_delay_value_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_delay_value_matrix.py --check)
 set_tests_properties(tools/gen_delay_value_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_step_delay_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_step_delay_matrix.py --check)
+set_tests_properties(tools/gen_step_delay_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_gate_class_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_gate_class_matrix.py --check)
 set_tests_properties(tools/gen_gate_class_matrix PROPERTIES LABELS Tools)

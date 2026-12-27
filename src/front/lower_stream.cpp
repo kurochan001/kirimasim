@@ -94,7 +94,7 @@ Val Lowerer::reverseBlocks(const Val& v, std::uint64_t size, bool fromRight,
 
 void Lowerer::lowerUnpack(const ast::StreamingConcatenationExpression& s,
                           const ast::Expression& rhs, bool nonblocking, slang::SourceLocation sl,
-                          const ast::Expression* delay, const ast::TimingControl* event) {
+                          const ast::TimingControl* delay, const ast::TimingControl* event) {
     // The source's leftmost bits, as many as the targets take; for << the
     // inverse reordering; then the targets from the left like a
     // concatenation (11.4.14.3). The value comes before the targets'

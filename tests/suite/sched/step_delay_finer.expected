@@ -1,0 +1,78 @@
+assign 100001
+assign to a variable 200001
+assign of a vector 300001
+net 400001
+net with its assignment 500001
+vector net 600001
+wired net 700001
+trireg 800001
+gate 900001
+three-state gate 1000001
+switch 1100001
+primitive 1200001
+array of gates 1300001
+initial: control 1400001
+initial: control and a statement 1400002
+initial: two controls 1400004
+initial: blocking 1400005
+initial: nonblocking 1400006
+initial: element 1400007
+initial: array 1400008
+initial: nonblocking array 1400009
+initial: structure 1400010
+initial: nonblocking structure 1400011
+initial: concatenation 1400012
+initial: stream 1400013
+initial: trigger 1400014
+static task: control 1400015
+static task: control and a statement 1400016
+static task: two controls 1400018
+static task: blocking 1400019
+static task: nonblocking 1400020
+static task: element 1400021
+static task: array 1400022
+static task: nonblocking array 1400023
+static task: structure 1400024
+static task: nonblocking structure 1400025
+static task: concatenation 1400026
+static task: stream 1400027
+static task: trigger 1400028
+automatic task: control 1400029
+automatic task: control and a statement 1400030
+automatic task: two controls 1400032
+automatic task: blocking 1400033
+automatic task: nonblocking 1400034
+automatic task: element 1400035
+automatic task: array 1400036
+automatic task: nonblocking array 1400037
+automatic task: structure 1400038
+automatic task: nonblocking structure 1400039
+automatic task: concatenation 1400040
+automatic task: stream 1400041
+automatic task: trigger 1400042
+class method: control 1400043
+class method: control and a statement 1400044
+class method: two controls 1400046
+class method: blocking 1400047
+class method: nonblocking 1400048
+class method: element 1400049
+class method: array 1400050
+class method: nonblocking array 1400051
+class method: structure 1400052
+class method: nonblocking structure 1400053
+class method: concatenation 1400054
+class method: stream 1400055
+class method: trigger 1400056
+fork: control 1400057
+fork: control and a statement 1400058
+fork: two controls 1400060
+fork: blocking 1400061
+fork: nonblocking 1400062
+fork: element 1400063
+fork: array 1400064
+fork: nonblocking array 1400065
+fork: structure 1400066
+fork: nonblocking structure 1400067
+fork: concatenation 1400068
+fork: stream 1400069
+fork: trigger 1400070

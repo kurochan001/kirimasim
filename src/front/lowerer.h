@@ -2207,7 +2207,8 @@ public:
     /// An assignment with a delay or event control inside it (9.4.5).
     Val lowerDelayedAssignment(const ast::AssignmentExpression& a);
     /// Capture aggregate values before target effects (VALUE_SEMANTICS 3.1, 3.13).
-    Val lowerAggregateAssignment(const ast::AssignmentExpression& a, const ast::Expression* delay,
+    Val lowerAggregateAssignment(const ast::AssignmentExpression& a,
+                                 const ast::TimingControl* delay,
                                  const ast::TimingControl* event = nullptr);
     Val lowerStreamAssignment(const ast::AssignmentExpression&,
                               const ast::StreamingConcatenationExpression&,
@@ -2382,7 +2383,7 @@ public:
     /// A streaming concatenation as the target of an assignment (11.4.14.3).
     void lowerUnpack(const ast::StreamingConcatenationExpression& s, const ast::Expression& rhs,
                      bool nonblocking, slang::SourceLocation sl,
-                     const ast::Expression* delay = nullptr,
+                     const ast::TimingControl* delay = nullptr,
                      const ast::TimingControl* event = nullptr);
     /// Whether a type is an unpacked array or structure (11.2.2).
     static bool isAggregate(const ast::Type& t);
@@ -2603,6 +2604,10 @@ public:
     std::optional<std::uint64_t> delayTicks(const ast::Expression& e, slang::SourceLocation sl);
     std::optional<std::uint64_t> delayTicks(const slang::ConstantValue& value,
                                             slang::SourceLocation sl);
+    /// Whether a control is a delay of one value, `#1step` included (3.14.3),
+    /// and the ticks of a constant one.
+    static bool isDelay(const ast::TimingControl& t);
+    std::optional<std::uint64_t> delayTicks(const ast::TimingControl& t, slang::SourceLocation sl);
     /// What a constant with a min:typ:max (11.11), also in the declaration of
     /// a parameter or specparam that it names, is with `member` of it: -1, 0
     /// or 1. None for another constant, and for one that computes with it.
@@ -2622,6 +2627,7 @@ public:
     /// it may need: a constant one converted now, another converted when it
     /// runs (SIR_SPEC.md 1, 7.2).
     Val delayValue(const ast::Expression& e, slang::SourceLocation sl);
+    Val delayValue(const ast::TimingControl& t, slang::SourceLocation sl);
 
     /// Puts the initializer of a static variable into the static-init
     /// process of the current instance (SIR_SPEC.md 7.1).

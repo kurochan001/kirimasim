@@ -105,15 +105,13 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
                             slang::SourceLocation at) -> std::optional<std::uint64_t> {
         if (skew.edge != ast::EdgeKind::None) unsupported(at, "edge clocking skew");
         if (skew.delay == nullptr) return input ? std::nullopt : std::optional<std::uint64_t>(0);
-        // 3.14.3, 14.4: a step is the global precision. The input uses
-        // the snapshot at entry to the slot. The output waits one tick.
-        if (skew.delay->kind == ast::TimingControlKind::OneStepDelay)
-            return input ? std::nullopt : std::optional<std::uint64_t>(1);
-        if (skew.delay->kind != ast::TimingControlKind::Delay)
-            unsupported(at, "this clocking skew");
+        // 3.14.3, 14.4: the input uses the snapshot at entry to the slot.
+        // The output waits one tick.
+        if (skew.delay->kind == ast::TimingControlKind::OneStepDelay && input) return std::nullopt;
+        if (!isDelay(*skew.delay)) unsupported(at, "this clocking skew");
         const auto saved = b_.scale;
         b_.scale = timeScaleOf(*block.getParentScope());
-        const auto ticks = delayTicks(skew.delay->as<ast::DelayControl>().expr, at);
+        const auto ticks = delayTicks(*skew.delay, at);
         b_.scale = saved;
         if (!ticks) unsupported(at, "clocking skew past the largest time");
         return ticks;

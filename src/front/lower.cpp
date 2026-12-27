@@ -4204,8 +4204,8 @@ std::array<std::optional<std::uint64_t>, 3> Lowerer::delayTicks3(const ast::Timi
     const auto smaller = [](std::optional<std::uint64_t> a, std::optional<std::uint64_t> b) {
         return !a ? b : !b ? a : std::min(a, b);
     };
-    if (t.kind == ast::TimingControlKind::Delay) {
-        d[0] = d[1] = d[2] = delayTicks(t.as<ast::DelayControl>().expr, sl);
+    if (isDelay(t)) {
+        d[0] = d[1] = d[2] = delayTicks(t, sl);
     } else if (t.kind == ast::TimingControlKind::Delay3) {
         const auto& d3 = t.as<ast::Delay3Control>();
         d[0] = delayTicks(d3.expr1, sl);

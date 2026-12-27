@@ -576,8 +576,7 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
             // -> wakes the processes waiting now; ->> triggers in the NBA
             // region after its delay (SCHEDULER_SPEC.md 9.4).
             const auto& et = s.as<ast::EventTriggerStatement>();
-            if (et.isNonBlocking && et.timing != nullptr &&
-                et.timing->kind != ast::TimingControlKind::Delay) {
+            if (et.isNonBlocking && et.timing != nullptr && !isDelay(*et.timing)) {
                 lowerEventNbTrigger(et, sl);
                 placeStatement(&s, Mark::End);
                 return;
@@ -588,8 +587,7 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                 placeStatement(&s, Mark::End);
                 return;
             }
-            if (et.timing != nullptr)
-                ops.push_back(delayValue(et.timing->as<ast::DelayControl>().expr, sl).op);
+            if (et.timing != nullptr) ops.push_back(delayValue(*et.timing, sl).op);
             emitVoid(Op::TriggerNb, std::move(ops), sl);
             placeStatement(&s, Mark::End);
             return;
@@ -2233,8 +2231,9 @@ void Lowerer::lowerTiming(const ast::TimingControl& t) {
         case ast::TimingControlKind::CycleDelay:
             lowerCycleDelay(t.as<ast::CycleDelayControl>(), sl);
             return;
-        case ast::TimingControlKind::Delay: {
-            const Val ticks = delayValue(t.as<ast::DelayControl>().expr, sl);
+        case ast::TimingControlKind::Delay:
+        case ast::TimingControlKind::OneStepDelay: {
+            const Val ticks = delayValue(t, sl);
             const sir::BlockId cont = newBlock();
             terminate(Op::WaitDelay, {ticks.op, Operand::block(cont)}, sl);
             setBlock(cont);

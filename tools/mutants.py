@@ -4260,6 +4260,12 @@ MUTANTS = [
     ("front: classes are checked before the nets are resolved", "src/front/lower.cpp",
      "    finishDesign();\n    if (numErrors_ != 0) return;\n",
      "    finishDesign();\n    checkClassExecutionSupport();\n    if (numErrors_ != 0) return;\n"),
+    # A delay of one step (3.14.3).
+    ("front: a step is two ticks", "src/front/lower_expr.cpp",
+     "    if (t.kind == ast::TimingControlKind::OneStepDelay) return 1;\n",
+     "    if (t.kind == ast::TimingControlKind::OneStepDelay) return 2;\n"),
+    ("front: a step of a statement takes no time", "src/front/lower_expr.cpp",
+     "    return delayConstant(delayTicks(t, sl));\n", "    return delayConstant(0);\n"),
     ("front: a call through a virtual interface needs no definition", "src/front/lower_interface.cpp",
      "        if (!isBroadcast(method) && isExternMethod(definitionOf(method))) {\n",
      "        if (false) {\n"),

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `#1step` may be the delay of a statement, an intra-assignment delay, and the delay of a net, a continuous assignment, a gate, a switch or a user-defined primitive. It is one unit of the finest precision of the design (3.14.3). Only clocking skews took it.
 - `process::suspend()` and `process::resume()` (9.7). A suspended process does not see the events it waits for; when it is resumed it waits on, or goes on at once when its wait condition is true or its delay has passed.
 - Modules, interfaces and programs may have `ref` ports, of every variable type, connected to a variable, an element of an array or a member of a structure (23.3.3.2). The port is a second name of what it is connected to, and costs nothing while the design runs.
 - VPI gives a `ref` port as a `vpiRefObj` with its `vpiActual`, in the ports, in the declarations, in statements and as an argument of a system task, with the value of what it stands for (37.15).

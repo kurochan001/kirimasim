@@ -2718,15 +2718,10 @@ private:
         using T = ast::TimingControlKind;
         const auto at = timing.sourceRange.start();
         switch (timing.kind) {
-            case T::Delay: {
+            case T::Delay:
+            case T::OneStepDelay: {
                 const auto row = make(vpi::DelayControl, at, scope);
                 delayed(row, &timing, scope);
-                return row;
-            }
-            case T::OneStepDelay: {
-                // 14.4: `1step` is a delay without a number of time units.
-                const auto row = make(vpi::DelayControl, at, scope);
-                link(row, vpi::DelayR, constant(vpi::OneStepConst, sir::kNone, "1step", at, scope));
                 return row;
             }
             case T::SignalEvent:
@@ -3189,6 +3184,10 @@ private:
         } else if (const auto* three = delay->as_if<ast::Delay3Control>()) {
             const std::array given{&three->expr1, three->expr2, three->expr3};
             delays(row, given, at, scope);
+        } else if (delay->kind == ast::TimingControlKind::OneStepDelay) {
+            // `1step` is a delay without a number of time units (3.14.3).
+            link(row, vpi::DelayR, constant(vpi::OneStepConst, sir::kNone, "1step", at, scope));
+            return;
         } else
             return;
         if (place_ != nullptr) rows_[row].delays = l_.delayChoices(*delay, *place_);

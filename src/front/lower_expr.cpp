@@ -814,6 +814,19 @@ std::optional<std::uint64_t> Lowerer::delayTicks(const ast::Expression& e,
     return delayTicks(*cv, sl);
 }
 
+bool Lowerer::isDelay(const ast::TimingControl& t) {
+    return t.kind == ast::TimingControlKind::Delay ||
+           t.kind == ast::TimingControlKind::OneStepDelay;
+}
+
+std::optional<std::uint64_t> Lowerer::delayTicks(const ast::TimingControl& t,
+                                                 slang::SourceLocation sl) {
+    // A step is one unit of the precision of the whole design, and so one
+    // tick, whatever the time scale of its place is (3.14.3).
+    if (t.kind == ast::TimingControlKind::OneStepDelay) return 1;
+    return delayTicks(t.as<ast::DelayControl>().expr, sl);
+}
+
 std::optional<std::uint64_t> Lowerer::delayTicks(const slang::ConstantValue& value,
                                                  slang::SourceLocation sl) {
     const auto* const cv = &value;
@@ -934,6 +947,11 @@ Val Lowerer::delayConstant(std::optional<std::uint64_t> ticks) {
     // runs (SIR_SPEC.md 1).
     if (!ticks) return constantWords(sir::u2(65), {0, 1}, {0, 0});
     return constant(sir::u2(64), *ticks);
+}
+
+Val Lowerer::delayValue(const ast::TimingControl& t, slang::SourceLocation sl) {
+    if (const auto* delay = t.as_if<ast::DelayControl>()) return delayValue(delay->expr, sl);
+    return delayConstant(delayTicks(t, sl));
 }
 
 Val Lowerer::delayValue(const ast::Expression& e, slang::SourceLocation sl) {
