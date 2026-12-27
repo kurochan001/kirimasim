@@ -7471,6 +7471,12 @@ MUTANTS = [
      "        if ((prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) &&\n"
      "            structContainer(ft) == nullptr) {\n"
      "            refArguments("),
+    # The conditional operator on containers of structures with array members
+    # (tools/gen_struct_container_conditional_matrix.py).
+    ("container conditional: the default of an array member is that of an element",
+     "src/front/lower_container.cpp",
+     "        packMemberRows(record, defaults, sl);\n",
+     ""),
     # %p and the locator methods of containers of structures
     # (tools/gen_struct_locator_matrix.py, tools/gen_struct_container_pattern_matrix.py).
     ("front: a locator's item is bound to the first element", 'src/front/lower_array.cpp',

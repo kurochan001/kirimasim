@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The conditional operator works on queues and dynamic arrays of a structure that has a fixed-size array member, as `q = c ? a : b;`; it ended in an internal error of the SIR verifier (#443).
 - An array of transition bins over an item alone with a range of repetitions from 1, as `bins t[] = ([0:2] [*1:2]);`, compiles; it ended in an internal error of the SIR verifier. It has a bin for each value, too (#439).
 - A wildcard bin over an array, as `wildcard bins w[] = SET;`, leaves out the elements that the coverpoint does not hold, with a warning, as one over a list does. It took their low bits (#440).
 - The constructor of a covergroup evaluates every actual argument. It left out those whose formals are strings, arrays, structures, handles or vectors wider than 64 bits, so a function that such an actual calls did not run (#441).

@@ -878,6 +878,8 @@ std::vector<Val> Lowerer::conditionalMembers(const ast::ConditionalExpression& e
                                 stores, sl);
         for (const auto& [place, value] : stores)
             defaults.push_back(value);
+        // One value for each member container, as the elements have.
+        packMemberRows(record, defaults, sl);
     }
     std::vector<Type> types;
     types.reserve(rows.size());
