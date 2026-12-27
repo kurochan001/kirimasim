@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 222
-:generator: gen_stream_null_handle_matrix.py@1
+:generator: gen_stream_null_handle_matrix.py@2
 :top_module: top
 :should_fail_because: the byte alone needs more bits than the source has (11.4.14.3)
 :expected_error: 37:16: error: streaming operator target size 8 does not fit source size 4

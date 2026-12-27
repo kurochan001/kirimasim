@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 177
-:generator: gen_stream_recursive_class_matrix.py@1
+:generator: gen_stream_recursive_class_matrix.py@2
 :top_module: top
 :should_fail_because: a real member cannot be streamed (11.4.14.1)
 :expected_error: 68:14: error: stream expression type 'bad' is not a bit-stream type

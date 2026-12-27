@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 177
-:generator: gen_stream_recursive_class_matrix.py@1
+:generator: gen_stream_recursive_class_matrix.py@2
 :top_module: top
 :should_fail_because: $bits takes the bit-stream types of 6.24.3, and a chain of nodes has no size (20.6.2)
 :expected_error: 68:16: error: $bits argument type 'node' is not a bit-stream type and so has no well-defined size in bits

@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 177
-:generator: gen_stream_recursive_class_matrix.py@1
+:generator: gen_stream_recursive_class_matrix.py@2
 :top_module: top
 :should_fail_because: a bit-stream cast needs a size, which a chain of nodes does not have (6.24.3)
 :expected_error: 68:14: error: value of type 'node' cannot be converted to type 'byte'

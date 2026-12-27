@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 177
-:generator: gen_stream_recursive_class_matrix.py@1
+:generator: gen_stream_recursive_class_matrix.py@2
 :top_module: top
 :should_fail_because: the source of an unpacking is not a stream, so it needs a bit-stream type (11.4.14.3)
 :expected_error: 68:14: error: source type 'node' of streaming concatenation is not a bit-stream type

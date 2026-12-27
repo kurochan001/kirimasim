@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 222
-:generator: gen_stream_null_handle_matrix.py@1
+:generator: gen_stream_null_handle_matrix.py@2
 :top_module: top
 :should_fail_because: the stream has 16 or 32 bits, never the 24 of the type (6.24.3)
 :expected_error: 37:16: error: streaming concatenation cannot be converted to type 'w24_t' (aka 'bit[23:0]')

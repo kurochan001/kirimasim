@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 177
-:generator: gen_stream_recursive_class_matrix.py@1
+:generator: gen_stream_recursive_class_matrix.py@2
 :top_module: top
 :should_fail_because: its local member is not accessible here (11.4.14.1)
 :expected_error: 68:14: error: cannot use class type 'sealed' as a bit-stream because it has local or protected members that are not accessible in this context

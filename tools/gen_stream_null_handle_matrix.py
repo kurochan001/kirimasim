@@ -11,11 +11,8 @@ full width of its class and rejected streams whose other parts fit; the
 slang fork patch "Size class handles in streams at run time" counts only
 the parts whose size is known.
 
-kirimasim does not run class handles in streams yet (the lowering reports
-them as unsupported), so the legal designs are elaboration tests: slang
-accepts them with the patch and rejects them without it. Each design
-writes what a run prints by the standard in a comment, for the day it
-runs.
+The legal designs are simulation tests, whose expected output is what the
+standard says; without the patch slang rejects them.
 
 Axes: the form (unpacking a null handle, a handle and a byte; packing a
 null handle between two bytes, also as an object's property and inside a
@@ -34,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "suite" / "values"
-VERSION = 1
+VERSION = 2
 PREFIX = "stream_null_handle"
 GENERATOR = f"gen_{PREFIX}_matrix.py"
 CONTAINERS = ("initial", "task", "function", "class_method", "package_function")
@@ -106,9 +103,9 @@ def design(container, statements):
     return lines + ["module top;", "  initial begin"] + body + ["  end", "endmodule"]
 
 
-def header(name, description, extra):
+def header(name, description, kind, extra):
     return ["/*", f":name: {name}", f":description: {description} (#222)",
-            ":tags: values stream class", ":type: elaboration",
+            ":tags: values stream class", f":type: {kind}",
             ":lrm: 1800-2023 11.4.14.1 11.4.14.3", ":oracle: spec", ":spec_check: ai",
             ":fourstate: no", ":nondeterministic: no", ":issue: 222",
             f":generator: {GENERATOR}@{VERSION}", ":top_module: top"] + extra + [
@@ -118,21 +115,23 @@ def header(name, description, extra):
 def legal(tag, description, statements, prints, container):
     name = f"{PREFIX}_{tag}_{container}"
     where = container.replace("_", " ")
-    lines = header(name, f"{description[0].upper()}{description[1:]}, in a {where}", [])
-    lines += [f"// kirimasim does not run class handles in streams yet; a run prints: {prints}"]
+    lines = header(name, f"{description[0].upper()}{description[1:]}, in a {where}",
+                   "simulation", [f":expected_stdout: {prints}"])
     return {name + ".sv": "\n".join(lines + design(container, statements)) + "\n"}
 
 
 def illegal(tag, description, container, statement, needle, message, reason):
     name = f"{PREFIX}_{tag}"
-    probe = header(name, description, [":should_fail_because: x", ":expected_error: x"])
+    probe = header(name, description, "elaboration",
+                   [":should_fail_because: x", ":expected_error: x"])
     lines = probe + design(container, [statement])
     number = next(i for i, line in enumerate(lines, 1) if statement in line)
     column = lines[number - 1].index(needle) + 1 + (1 if needle.startswith(" ") else 0)
     extra = [f":should_fail_because: {reason}",
              f":expected_error: {number}:{column}: error: {message}"]
     where = container.replace("_", " ")
-    lines = header(name, f"{description[0].upper()}{description[1:]}, in a {where}", extra)
+    lines = header(name, f"{description[0].upper()}{description[1:]}, in a {where}",
+                   "elaboration", extra)
     return {name + ".sv": "\n".join(lines + design(container, [statement])) + "\n"}
 
 
