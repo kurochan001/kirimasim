@@ -1777,7 +1777,7 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
             case vpiFile: h.scratch = info.file; break;
             case vpiDecompile:
                 // 37.59: the name of a net, a variable or a constant with one.
-                if (h.simple(info.kind) || info.kind == vpiArrayVar) {
+                if (h.simple(info.kind)) {
                     h.scratch = h.expressionText(handle);
                     break;
                 }

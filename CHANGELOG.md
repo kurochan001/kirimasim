@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- VPI follows four more arrows and texts of clause 37 (#422). A modport as an expression is a `vpiModport`, also through a port or an array of interfaces, whose elements had no object there. An enumeration constant leads to its `vpiEnumTypespec`. In the definition of a class a type parameter is a typespec, and elsewhere a type has no name of a type parameter, also in the names of specializations such as `box#(byte,byte)`. `vpiDecompile` has the text of an array of nets.
 - `vpi_handle(vpiCallback, object)` gives the callback of a signal, a terminal, an expression, a statement or a time queue, and `vpi_iterate(vpiCallback, NULL)` no longer lists the callbacks that wait in the time queue (37.80, #417). `vpi_register_cb` accepts `cbInteractiveScopeChange`, and the interactive scope can be any named scope (38.36.3, 38.4, #418).
 - Calls that VPI finds in the source, such as the arguments of a call, have `vpiFuncType`, `vpiUserDefn` and, for the routines of an application, `vpiUserSystf` (37.42, #419).
 - `always_comb` and `always_latch` that read a two-state member of a packed structure with four-state members no longer run again when stored x or z bits of the member become 0, as its value stays 0 (7.2.1, 9.2.2.2.1; #384). `always @*` waits for the whole structure and still runs.

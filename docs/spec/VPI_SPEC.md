@@ -276,7 +276,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Identity.** An operand, a target or an argument that names a declared net, variable, parameter or event is that object, so `vpi_compare_objects` finds it equal to the handle from `vpi_handle_by_name`. Everything else is an object of its own at each place in the source.
 
-**Expressions (37.59).** An expression is described as written. A conversion that the language adds has no object. A parenthesis has none either. `a += b` has the operator `vpiAddOp` and the right side `b`. An assignment pattern with keys gives its operands in the order of the elements. `vpiDecompile` writes one space around a binary operator, none after a unary one, and only the parentheses that precedence needs. The implication of expressions, `->`, is `vpiImplyOp`. For the equivalence `<->`, Annex M has no number of its own, and kirimasim gives `vpiIffOp`. Whether another number is meant is not confirmed.
+**Expressions (37.59).** An expression is described as written. A conversion that the language adds has no object. A parenthesis has none either. `a += b` has the operator `vpiAddOp` and the right side `b`. An assignment pattern with keys gives its operands in the order of the elements. `vpiDecompile` writes one space around a binary operator, none after a unary one, and only the parentheses that precedence needs. An array of nets or of variables has its name as its text (amended 2026-12-27). The implication of expressions, `->`, is `vpiImplyOp`. For the equivalence `<->`, Annex M has no number of its own, and kirimasim gives `vpiIffOp`. Whether another number is meant is not confirmed.
 
 **Constants.** `vpiConstType` follows the spelling: a based literal gives its base, an unbased one such as `'1` gives `vpiBinaryConst`, and other numbers give `vpiDecConst`, `vpiRealConst` or `vpiTimeConst`. `vpiSize` is the number of bits, 8 for each character of a string.
 
@@ -421,6 +421,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | Any typespec | `vpiTypedefAlias`, `vpiInstance` | | 37.25 |
 | `vpiLogicTypespec`, `vpiBitTypespec`, `vpiPackedArrayTypespec`, `vpiArrayTypespec` | `vpiElemTypespec`, `vpiLeftRange`, `vpiRightRange`; an associative array also `vpiIndexTypespec` | `vpiRange` | 37.25 |
 | `vpiEnumTypespec` | `vpiBaseTypespec` | `vpiEnumConst` | 37.25 |
+| `vpiEnumConst` | `vpiEnumTypespec`, `vpiTypespec` | | 37.25 |
 | `vpiStructTypespec`, `vpiUnionTypespec` | | `vpiTypespecMember` | 37.25, 37.26 |
 | `vpiTypespecMember` | `vpiTypespec`, `vpiExpr` (its default) | | 37.26 |
 | `vpiParameter`, `vpiTypeParameter` | `vpiExpr` (the default as declared), and the ranges when it is declared with one | | 37.28 |
@@ -431,6 +432,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **One object for one type.** Each `typedef` and each enumeration, structure or union has one typespec, however many objects have the type. Arrays without a name that have the same element, kind and bounds share one. `vpi_compare_objects` therefore tells whether two objects have the same typespec.
 
 **Names (37.25).** Only a typespec that a `typedef` names has a `vpiName`; otherwise the name is NULL. `vpiTypedefAlias` gives the type that a `typedef` renames: another `typedef`, or a built-in type such as `time`. When the `typedef` itself describes an array, an enumeration, a structure or a union, there is nothing to rename, and the relation gives NULL. `vpiInstance` gives the instance or the package that declares the type, and NULL for a built-in type and for an array without a name.
+
+**Type parameters and enumerations (37.25; amended 2026-12-27).** In the definition of a class, a type that one of its type parameters names is the `vpiTypeParameter` itself, also as the element, the index or the member of another type, and a `typedef` of it has the same `vpiType` (details 6 and 11). Everywhere else the parameter has a value: the typespec is that of the type that it is given, and has the name of a `typedef` only when that type has one. A constant of an enumeration leads to the typespec of the `typedef` that declares the enumeration, or to the enumeration itself without one, whatever other name the variable's type has.
 
 **Arrays.** `vpiElemTypespec` removes one dimension, the leftmost, and `vpiRange` gives all of them from the leftmost, those of a `typedef` in between included. The kind, `vpiArrayType`, is that of the leftmost dimension. A dimension without bounds, such as `[]`, `[$]` or `[string]`, has a `vpiRange` of size 0 whose bounds are NULL.
 
@@ -529,7 +532,7 @@ q = '{1, 2}             q[1] is there again         value 2
 
 **Generate blocks.** The blocks of a loop form a `vpiGenScopeArray`, whose `vpiSize` is their number. Each has `vpiArrayMember` 1 and its index. A loop that uses a declared `genvar` shares it with the other loops that do; a `genvar` in the loop's own header belongs to that loop. A block without a name has the name of 27.6 and `vpiImplicitDecl` 1.
 
-**Virtual interfaces.** `vpiActual` is the instance that the variable holds now, or its modport when the type names one, and NULL while it is null. `vpiExpr` is the initializer of the declaration. `vpiIsModPort` tells whether the type names a modport. The typespec of a type with a modport has as `vpiParent` the typespec without it, and `vpiParamAssign` gives the parameters whose values differ from the defaults.
+**Virtual interfaces.** `vpiActual` is the instance that the variable holds now, or its modport when the type names one, and NULL while it is null. `vpiExpr` is the initializer of the declaration. `vpiIsModPort` tells whether the type names a modport. The typespec of a type with a modport has as `vpiParent` the typespec without it, and `vpiParamAssign` gives the parameters whose values differ from the defaults. As an expression, the name of an interface is the `vpiInterface`, and that of a modport, `bus.r`, the `vpiModport` (amended 2026-12-27). One that begins with a port of the module is a `vpiRefObj`, whose `vpiName` is as written and whose `vpiActual` is the interface, the element of the array or the modport that the name chooses.
 
 **Net aliases (37.76).** `alias a = b = c` gives one `vpiAliasStmt` for each name but the last, `a = c` and `b = c`.
 

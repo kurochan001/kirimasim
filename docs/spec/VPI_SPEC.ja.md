@@ -235,7 +235,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **同一性。** 宣言済みのネット、変数、パラメータ、イベントを指すオペランド、代入先、引数は、そのオブジェクト自身です。`vpi_compare_objects` は、`vpi_handle_by_name` のハンドルと等しいと答えます。ほかはすべて、ソースの場所ごとに別のオブジェクトです。
 
-**式（37.59）。** 式は書いたとおりに表します。言語が加える変換と、括弧にはオブジェクトがありません。`a += b` の演算子は `vpiAddOp`、右辺は `b` です。キーを持つ代入パターンは、要素の順にオペランドを返します。`vpiDecompile` は、二項演算子の前後に空白を一つ置き、単項演算子の後には置かず、優先順位に必要な括弧だけを書きます。式の含意 `->` は `vpiImplyOp` です。等価 `<->` には附属書 M に専用の番号がなく、kirimasim は `vpiIffOp` を返します。別の番号が意図されているかは未確認です。
+**式（37.59）。** 式は書いたとおりに表します。言語が加える変換と、括弧にはオブジェクトがありません。`a += b` の演算子は `vpiAddOp`、右辺は `b` です。キーを持つ代入パターンは、要素の順にオペランドを返します。`vpiDecompile` は、二項演算子の前後に空白を一つ置き、単項演算子の後には置かず、優先順位に必要な括弧だけを書きます。ネットの配列と変数の配列のテキストは、その名前です（2026-12-27 に改定）。式の含意 `->` は `vpiImplyOp` です。等価 `<->` には附属書 M に専用の番号がなく、kirimasim は `vpiIffOp` を返します。別の番号が意図されているかは未確認です。
 
 **定数。** `vpiConstType` は書き方に従います。基数付きのリテラルはその基数、`'1` のような基数もサイズもないものは `vpiBinaryConst`、ほかの数は `vpiDecConst`、`vpiRealConst`、`vpiTimeConst` です。`vpiSize` はビット数で、文字列は 1 文字につき 8 です。
 
@@ -380,6 +380,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | すべての typespec | `vpiTypedefAlias`、`vpiInstance` | | 37.25 |
 | `vpiLogicTypespec`、`vpiBitTypespec`、`vpiPackedArrayTypespec`、`vpiArrayTypespec` | `vpiElemTypespec`、`vpiLeftRange`、`vpiRightRange`。連想配列は `vpiIndexTypespec` も | `vpiRange` | 37.25 |
 | `vpiEnumTypespec` | `vpiBaseTypespec` | `vpiEnumConst` | 37.25 |
+| `vpiEnumConst` | `vpiEnumTypespec`、`vpiTypespec` | | 37.25 |
 | `vpiStructTypespec`、`vpiUnionTypespec` | | `vpiTypespecMember` | 37.25、37.26 |
 | `vpiTypespecMember` | `vpiTypespec`、`vpiExpr`（既定値） | | 37.26 |
 | `vpiParameter`、`vpiTypeParameter` | `vpiExpr`（宣言の既定値）。範囲を付けて宣言したものはその範囲も | | 37.28 |
@@ -390,6 +391,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **一つの型に一つのオブジェクト。** `typedef`、列挙、構造体、共用体は、その型を持つオブジェクトがいくつあっても、それぞれ一つの typespec を持ちます。名前のない配列は、要素、種類、範囲が同じなら一つを共有します。そのため、二つのオブジェクトの typespec が同じかどうかを `vpi_compare_objects` で調べられます。
 
 **名前（37.25）。** `vpiName` を持つのは、`typedef` が名付けた typespec だけです。ほかは NULL です。`vpiTypedefAlias` は、`typedef` が別の名前を付けた元の型を返します。別の `typedef` か、`time` のような組み込みの型です。`typedef` 自身が配列、列挙、構造体、共用体を記述しているときは、元の型がないので NULL です。`vpiInstance` は、型を宣言したインスタンスかパッケージを返し、組み込みの型と名前のない配列では NULL です。
+
+**型パラメータと列挙（37.25。2026-12-27 に改定）。** クラスの定義では、その型パラメータが名指す型は `vpiTypeParameter` 自身です。ほかの型の要素、添字、メンバーになっているときも同じで、それに `typedef` で付けた別名も同じ `vpiType` を持ちます（詳細 6 と 11）。それ以外の場所では、パラメータの値は決まっています。typespec は与えられた型のもので、`typedef` の名前を持つのは、その型に名前があるときだけです。列挙の定数からは、その列挙を宣言した `typedef` の typespec に、`typedef` がなければ列挙自身の typespec に戻れます。変数の型が別の名前を持っていても同じです。
 
 **配列。** `vpiElemTypespec` は最も左の次元を一つ外します。`vpiRange` は、途中の `typedef` の次元も含めて、すべての次元を左から返します。種類 `vpiArrayType` は、最も左の次元のものです。`[]`、`[$]`、`[string]` のように範囲のない次元の `vpiRange` は、サイズが 0 で、両端は NULL です。
 
@@ -488,7 +491,7 @@ q = '{1, 2}             q[1] がまたある             値は 2
 
 **generate ブロック。** ループのブロックは `vpiGenScopeArray` を作り、その `vpiSize` はブロックの数です。それぞれの `vpiArrayMember` は 1 で、添字を持ちます。宣言した `genvar` を使うループは、同じものを使うほかのループとそれを共有します。ループの見出しで宣言した `genvar` は、そのループだけのものです。名前のないブロックは、27.6 の名前を持ち、`vpiImplicitDecl` が 1 です。
 
-**仮想インターフェース。** `vpiActual` は、変数がいま指しているインスタンスです。型が modport を指定していれば、その modport です。null の間は NULL です。`vpiExpr` は、宣言の初期値です。`vpiIsModPort` は、型が modport を指定しているかを表します。modport を指定した型の typespec は、指定のない typespec を `vpiParent` に持ちます。`vpiParamAssign` は、値が既定値と違うパラメータを返します。
+**仮想インターフェース。** `vpiActual` は、変数がいま指しているインスタンスです。型が modport を指定していれば、その modport です。null の間は NULL です。`vpiExpr` は、宣言の初期値です。`vpiIsModPort` は、型が modport を指定しているかを表します。modport を指定した型の typespec は、指定のない typespec を `vpiParent` に持ちます。`vpiParamAssign` は、値が既定値と違うパラメータを返します。式としては、インターフェースの名前は `vpiInterface`、modport の名前 `bus.r` は `vpiModport` です（2026-12-27 に改定）。モジュールのポートで始まる名前は `vpiRefObj` です。その `vpiName` は書いたとおりの名前で、`vpiActual` は、名前が選ぶインターフェース、配列の要素、modport のどれかです。
 
 **ネットの alias（37.76）。** `alias a = b = c` は、最後の名前を除く名前ごとに一つ、`a = c` と `b = c` の `vpiAliasStmt` になります。
 

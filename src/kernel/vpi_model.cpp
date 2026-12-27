@@ -161,7 +161,7 @@ bool from(From set, int only, int type) {
                    type == vpiPort || type == vpiIODecl || type == vpiTaggedPattern ||
                    type == vpiTypespecMember || type == vpiTypeParameter || type == vpiNamedEvent ||
                    type == vpiNamedEventArray;
-        case From::Type: return typespecType(type);
+        case From::Type: return typespecType(type) || type == vpiTypeParameter;
         case From::Class: return classType(type);
         case From::ConstraintItem:
             return type == vpiImplication || type == vpiConstrIf || type == vpiConstrIfElse ||
@@ -407,6 +407,7 @@ constexpr Arrow arrows[] = {
     {From::One, vpiIndexTypespec, kOne, vpiArrayTypespec},
     {From::One, vpiBaseTypespec, kOne, vpiEnumTypespec},
     {From::One, vpiEnumConst, kMany, vpiEnumTypespec},
+    {From::One, vpiEnumTypespec, kOne, vpiEnumConst},
     {From::One, vpiTypespecMember, kMany, vpiStructTypespec},
     {From::One, vpiTypespecMember, kMany, vpiUnionTypespec},
     {From::One, vpiExpr, kOne, vpiTypespecMember},
@@ -1151,7 +1152,9 @@ bool Vpi::Impl::inExpression(int type) noexcept {
 }
 
 bool Vpi::Impl::simple(int kind) noexcept {
-    return expressionType(kind) && kind != vpiOperation && kind != vpiConstant && !callType(kind);
+    // 37.16, 37.17: an array is one of the nets or of the variables.
+    return kind == vpiNetArray || kind == vpiArrayVar ||
+           (expressionType(kind) && kind != vpiOperation && kind != vpiConstant && !callType(kind));
 }
 
 bool Vpi::Impl::unlabelled(const Object& object) const {

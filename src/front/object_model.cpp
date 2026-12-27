@@ -289,6 +289,10 @@ private:
     std::unordered_map<const ast::Symbol*, Row> symbols_;
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::Type*, Row> types_;
+    /// Those of the class whose definition is being given that its type
+    /// parameters leave open.
+    // kirimasim: unordered-ok looked up only
+    std::unordered_map<const ast::Type*, Row> openTypes_;
     /// The name of an interface port inside its module.
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::InterfacePortSymbol*, Row> references_;
@@ -388,6 +392,7 @@ private:
         if (!added) return found->second;
         const auto row = declare(symbol, type);
         known[&symbol] = row;
+        if (const auto* constant = symbol.as_if<ast::EnumValueSymbol>()) enumerated(row, *constant);
         home(symbol, row);
         if (const auto* child = symbol.as_if<ast::InstanceSymbol>())
             attributes(row, child->getDefinition(), true);
@@ -733,14 +738,70 @@ private:
         }
         return row;
     }
+    /// 37.25: the type of a constant of an enumeration is the one that lists
+    /// it, with the name of the typedef that declares the enumeration. The row
+    /// of the constant is known by now, as its type leads back to it.
+    void enumerated(Row row, const ast::EnumValueSymbol& constant) {
+        const ast::Type* type = &constant.getType();
+        const auto* syntax = type->getSyntax();
+        const auto* named = syntax != nullptr && syntax->parent != nullptr
+                                ? syntax->parent->as_if<slang::syntax::TypedefDeclarationSyntax>()
+                                : nullptr;
+        if (const auto* scope = named != nullptr ? type->getParentScope() : nullptr)
+            if (const auto* symbol = scope->find(named->name.valueText());
+                symbol != nullptr && symbol->isType() &&
+                &symbol->as<ast::Type>().getCanonicalType() == type)
+                type = &symbol->as<ast::Type>();
+        const auto list = typespec(*type);
+        link(row, vpi::Typespec, list);
+        link(row, 0, list);
+    }
+    /// The type parameter that a type names, by the alias that slang gives it.
+    static const ast::TypeParameterSymbol* namedParameter(const ast::Type& type) {
+        const auto* scope = type.isAlias() ? type.getParentScope() : nullptr;
+        const auto* symbol = scope != nullptr ? scope->find(type.name) : nullptr;
+        const auto* parameter =
+            symbol != nullptr ? symbol->as_if<ast::TypeParameterSymbol>() : nullptr;
+        return parameter != nullptr && &parameter->getTypeAlias() == &type ? parameter : nullptr;
+    }
+    /// 37.25, detail 11: in the definition of a class its type parameters have
+    /// no types yet.
+    bool unresolved(const ast::TypeParameterSymbol& parameter) const {
+        return definition_ != nullptr && classAround(parameter) == definition_;
+    }
+    /// Whether a type is another name of one of them, which gives it the vpiType
+    /// of what it names (37.25, detail 6).
+    bool renamed(const ast::Type& type) const {
+        const auto* parameter = namedParameter(type);
+        if (parameter != nullptr && unresolved(*parameter)) return true;
+        const auto* named = type.as_if<ast::TypeAliasType>();
+        return named != nullptr && renamed(named->targetType.getType());
+    }
+    /// Whether one of them is in what a type is made of.
+    bool unresolved(const ast::Type& type) const {
+        if (definition_ == nullptr) return false;
+        if (const auto* parameter = namedParameter(type))
+            return unresolved(*parameter) || unresolved(parameter->targetType.getType());
+        if (const auto* named = type.as_if<ast::TypeAliasType>())
+            return unresolved(named->targetType.getType());
+        if (const auto* keyed = type.as_if<ast::AssociativeArrayType>();
+            keyed != nullptr && keyed->indexType != nullptr && unresolved(*keyed->indexType))
+            return true;
+        if (type.isArray()) return unresolved(*type.getArrayElementType());
+        return (type.isStruct() || type.isUnion()) &&
+               std::ranges::any_of(type.as<ast::Scope>().membersOfType<ast::FieldSymbol>(),
+                                   [&](const auto& field) { return unresolved(field.getType()); });
+    }
     /// The typespec of a type: one for each typedef, enumeration, structure
-    /// and union, and one for all other types that are the same.
+    /// and union, and one for all other types that are the same. One that a
+    /// type parameter leaves open has another in the definition of the class.
     Row typespec(const ast::Type& type) {
-        // slang gives a type parameter an alias, which no source declares.
-        if (type.isAlias() && type.getSyntax() == nullptr)
-            return typespec(type.as<ast::TypeAliasType>().targetType.getType());
-        if (const auto known = types_.find(&type); known != types_.end()) return known->second;
-        const auto kind = typespecNumber(type);
+        if (const auto* parameter = namedParameter(type))
+            return unresolved(*parameter) ? declared(*parameter, vpi::TypeParameter)
+                                          : typespec(parameter->targetType.getType());
+        auto& types = unresolved(type) ? openTypes_ : types_;
+        if (const auto known = types.find(&type); known != types.end()) return known->second;
+        const auto kind = renamed(type) ? vpi::N(vpi::TypeParameter) : typespecNumber(type);
         if (kind == vpi::Undefined) return kNoRow;
         using K = ast::SymbolKind;
         const auto& shape = type.getCanonicalType();
@@ -753,9 +814,9 @@ private:
         const std::tuple key{element, index, shape.kind, range.left, range.right};
         if (array && !type.isAlias())
             if (const auto same = arrays_.find(key); same != arrays_.end())
-                return types_[&type] = same->second;
+                return types[&type] = same->second;
         const auto row = make(kind, type.location, kNoRow);
-        types_.emplace(&type, row);
+        types.emplace(&type, row);
         if (array && !type.isAlias()) arrays_.emplace(key, row);
         rows_[row].scope = type.isAlias() || type.isEnum() || shape.isStruct() || shape.isUnion()
                                ? holder(type)
@@ -911,7 +972,8 @@ private:
         if (value == nullptr || symbol.kind == ast::SymbolKind::Genvar) return;
         if (const auto net = l_.interconnects_.find(&symbol); net != l_.interconnects_.end())
             return connectedTypes(row, net->second);
-        link(row, vpi::Typespec, declaredType(*value));
+        if (symbol.kind != ast::SymbolKind::EnumValue)
+            link(row, vpi::Typespec, declaredType(*value));
         if (const auto* constant = symbol.as_if<ast::EnumValueSymbol>()) {
             const auto& shape = value->getType();
             rows_[row].value = l_.constantFrom(constant->getValue(),
@@ -1003,14 +1065,23 @@ private:
             if (!out.empty()) out += '.';
             out += name;
         };
-        if (const auto* value = e.as_if<ast::HierarchicalValueExpression>())
-            for (const auto& step : value->ref.path) {
-                if (step.symbol == &symbol) break;
+        const auto take = [&](const ast::HierarchicalReference& way, const ast::Symbol* last) {
+            for (const auto& step : way.path) {
+                if (step.symbol.get() == last) break;
                 if (const auto* index = std::get_if<std::int32_t>(&step.selector))
                     out += "[" + std::to_string(*index) + "]";
                 else if (const auto* name = std::get_if<std::string_view>(&step.selector))
                     add(*name);
             }
+        };
+        // The symbol of a name that begins with a port is what the port joins.
+        if (const auto* joined = e.as_if<ast::ArbitrarySymbolExpression>();
+            joined != nullptr && joined->hierRef.isViaIfacePort()) {
+            take(joined->hierRef, nullptr);
+            return out;
+        }
+        if (const auto* value = e.as_if<ast::HierarchicalValueExpression>())
+            take(value->ref, &symbol);
         if (symbol.kind == ast::SymbolKind::ClockVar) add(symbol.getParentScope()->asSymbol().name);
         add(symbol.name);
         return out;
@@ -1559,8 +1630,12 @@ private:
             case E::HierarchicalValue:
             case E::ArbitrarySymbol: {
                 const auto* symbol = symbolOf(e);
-                if (symbol == nullptr || symbol->name.empty()) return kNoRow;
-                if (e.kind == E::ArbitrarySymbol) return interfaceExpression(e, scope);
+                if (symbol == nullptr) return kNoRow;
+                // An element of an array of interfaces has no name of its own.
+                if (e.kind == E::ArbitrarySymbol &&
+                    (!symbol->name.empty() || e.type->isVirtualInterface()))
+                    return interfaceExpression(e, scope);
+                if (symbol->name.empty()) return kNoRow;
                 if (const auto* own = symbol->as_if<ast::LocalAssertionVarSymbol>();
                     own != nullptr && own->formalPort != nullptr)
                     return formal(symbol->name);
@@ -3366,13 +3441,17 @@ private:
         link(owner, 0, row);
     }
     /// 37.29: an interface or a modport where a virtual interface can be. The
-    /// name of a port of the module stands for what the port joins.
+    /// name of a port of the module stands for what the port joins. slang tells
+    /// in the type which modport the name chooses.
     Row interfaceExpression(const ast::Expression& e, Row scope) {
         const auto& path = e.as<ast::ArbitrarySymbolExpression>().hierRef.path;
         const auto* port =
             path.empty() ? nullptr : path.front().symbol->as_if<ast::InterfacePortSymbol>();
         const auto* symbol = symbolOf(e);
+        const auto* view = e.type->as_if<ast::VirtualInterfaceType>();
+        const auto* chosen = view != nullptr ? view->modport : nullptr;
         if (port == nullptr) {
+            if (chosen != nullptr) return modportOf(*chosen);
             const auto row =
                 declared(*symbol, symbol->kind == ast::SymbolKind::Modport ? vpi::N(vpi::Modport)
                                                                            : scopeType(*symbol));
@@ -3383,15 +3462,25 @@ private:
         if (path.size() == 1)
             if (const auto known = references_.find(port); known != references_.end())
                 return known->second;
-        return reference(decompile(e), *port, e.sourceRange.start(), scope);
+        return reference(decompile(e), port->isGeneric, symbol, chosen, e.sourceRange.start(),
+                         scope);
     }
-    /// 37.15: a name that stands for an interface or one of its modports.
+    Row modportOf(const ast::ModportSymbol& symbol) {
+        const auto row = declared(symbol, vpi::Modport);
+        rows_[row].scope = holder(symbol);
+        return row;
+    }
     Row reference(std::string name, const ast::InterfacePortSymbol& port, slang::SourceLocation at,
                   Row scope) {
+        const auto [instance, modport] = port.getConnection();
+        return reference(std::move(name), port.isGeneric, instance, modport, at, scope);
+    }
+    /// 37.15: a name that stands for an interface or one of its modports.
+    Row reference(std::string name, bool generic, const ast::Symbol* instance,
+                  const ast::ModportSymbol* modport, slang::SourceLocation at, Row scope) {
         const auto row = make(vpi::RefObj, at, scope);
         rows_[row].name = std::move(name);
-        number(row, vpi::Generic, port.isGeneric);
-        const auto [instance, modport] = port.getConnection();
+        number(row, vpi::Generic, generic);
         if (instance == nullptr) return row;
         const auto actual = declared(*instance, instance->kind == ast::SymbolKind::InstanceArray
                                                     ? vpi::N(vpi::InterfaceArray)
@@ -4110,6 +4199,12 @@ private:
         number(row, vpi::Automatic, 1);
         link(row, vpi::ClassDefn, definition);
     }
+    /// The type that a type parameter has, also when another parameter gives it.
+    static const ast::Type& valueOf(const ast::TypeParameterSymbol& symbol) {
+        const auto& type = symbol.targetType.getType();
+        const auto* parameter = namedParameter(type);
+        return parameter != nullptr ? valueOf(*parameter) : type;
+    }
     /// 37.32, detail 4.
     static std::string specializedName(const ast::ClassType& type) {
         std::string name(type.name);
@@ -4118,7 +4213,7 @@ private:
             const auto* given = symbol->as_if<ast::TypeParameterSymbol>();
             name += symbol == type.genericParameters.front() ? "#(" : ",";
             name += value != nullptr   ? value->getValue().toString()
-                    : given != nullptr ? given->targetType.getType().toString()
+                    : given != nullptr ? valueOf(*given).toString()
                                        : std::string{};
         }
         return type.genericParameters.empty() ? name : name + ")";
@@ -4128,7 +4223,9 @@ private:
     /// specialization, also when a typedef names it.
     Row declaredType(const ast::ValueSymbol& symbol) {
         const auto& type = symbol.getType();
-        if (!type.isClass()) return typespec(type);
+        const auto* parameter = namedParameter(type);
+        if (!type.isClass() || (parameter != nullptr && unresolved(*parameter)))
+            return typespec(type);
         if (definition_ == nullptr || classAround(symbol) != definition_)
             return typespec(type.getCanonicalType());
         return classAsWritten(type, symbol.getDeclaredType()->getTypeSyntax(),
@@ -4293,6 +4390,7 @@ private:
         }
         definition_ = type;
         defined_.clear();
+        openTypes_.clear();
         defined_.emplace(type, row);
         number(row, vpi::Virtual, type->isAbstract);
         number(row, vpi::Automatic, 1);
