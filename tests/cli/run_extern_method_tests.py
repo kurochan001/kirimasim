@@ -48,6 +48,14 @@ endmodule
 endmodule
 """, ["1 top.y.b.all 1", "2 1", "3 top.y.b.all 2", "4 2", "5 top.y.b.all 3", "7 top.x.b.all 3",
       "7 6"]),
+    "disable_all": ("""module top; bus i(); bank #(3) x(i); bank #(4) y(i); bank #(5) z(i);
+  single s(i);
+  initial begin
+    fork i.all(1); #2 disable i.all; join
+    $display("%0t %0d", $time, i.hits); #9 $display("%0t %0d", $time, i.hits);
+  end
+endmodule
+""", ["2 0", "11 0"]),
     # The branches start in the order of the instances (UNSPECIFIED_BEHAVIOR.md).
     "order": ("""interface now; extern forkjoin task all(output int n); endinterface
 module say #(int N = 0)(now b); task b.all(output int n); $write("%0d ", N); n = N; endtask endmodule
@@ -56,6 +64,27 @@ module top; now i(); say #(2) a(i); say #(9) c(i); for (genvar g = 4; g < 7; g++
   initial begin i.all(r); $display("last %0d", r); end
 endmodule
 """, ["2 9 4 5 6 last 6"]),
+    # 9.2.2.2.1: what the definition reads wakes the always_comb that calls it.
+    "always_comb": ("""interface get; extern function int value(int n); endinterface
+module source(get b); int k = 1; function int b.value(int n); return k + n; endfunction
+  initial #5 k = 7; endmodule
+module top; get i(); source s(i); bus j(); single u(j); int y;
+  always_comb y = i.value(2);
+  initial begin #1 $display("%0d", y); #9 $display("%0d", y); end
+endmodule
+""", ["3", "9"]),
+    # A class that only the body of a definition uses is part of the design.
+    "class_in_body": ("""interface get; extern function int value(); endinterface
+module source(get b);
+  class box; int n; function new(int k); n = k; endfunction
+    virtual function int twice(); return 2 * n; endfunction endclass
+  class more extends box; function new(int k); super.new(k); endfunction
+    virtual function int twice(); return 3 * n; endfunction endclass
+  function automatic int b.value(); more m = new(6); box x = m; return x.twice(); endfunction
+endmodule
+module top; get i(); source s(i); bus j(); single u(j); initial $display("%0d", i.value());
+endmodule
+""", ["18"]),
     # A module may define the methods of an interface instance of its own.
     "own_instance": ("""module top; bus i(); int k = 2; bank x(i);
   task i.all(input int n); $display("%0t %m %0d", $time, n * k); endtask
@@ -88,8 +117,20 @@ endmodule
   initial begin #1 v.all(1); $display("goes on at %0t", $time); end
 endmodule
 """, ["goes on at 1"], "9: error: no module defines the task 'all' [top @ 1ns]", 0, 1),
+    # Only through a virtual interface can a call reach an instance in which
+    # nothing defines what a modport exports (25.7).
+    "nobody_exports": ("""interface bus; modport m(export function int go()); endinterface
+module has(bus.m b); function int b.go(); return 3; endfunction endmodule
+module top; bus i(), j(); has h(i); virtual bus v = i;
+  initial begin $display("%0d", v.go()); v = j; $display("%0d", v.go()); end
+endmodule
+""", ["3"], "4: fatal: no module defines 'go' [top @ 0ns]", 1, 1),
 }
 REFUSED = {
+    "side_effects": ("""interface bus; extern function int one(); endinterface
+module put(bus b); int k; function int b.one(); k = 1; return k; endfunction endmodule
+module top; bus i(); put p(i); bit c; assert property (@(posedge c) i.one() == 1); endmodule
+""", "3:69: error: function 'one' is called in a concurrent assertion but writes 'k'"),
     "undefined": ("interface bus; extern task go(); endinterface\n"
                   "module top; bus i(); initial i.go(); endmodule\n",
                   "1:28: error: no implementation found for extern task bus.go"),
