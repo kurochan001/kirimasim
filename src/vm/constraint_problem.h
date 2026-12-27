@@ -10,9 +10,11 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "kirimasim/kernel/urandom.h"
@@ -130,8 +132,44 @@ std::uint64_t combinations(const ConstraintProblem& p);
 /// 0 to its limit - 1, modulo its width: the ranges narrowed by
 /// narrowRanges.
 inline constexpr std::uint64_t kExactBits = 16;
+class ExactLists;
 std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng,
-                                                      std::span<const std::uint64_t> offsets = {});
+                                                      std::span<const std::uint64_t> offsets = {},
+                                                      ExactLists* lists = nullptr);
+
+/// The legal combinations of the last exact choices with their weights. A
+/// call under the same constraints, with the same values of the state that
+/// they read, draws from the list that is kept instead of evaluating every
+/// combination again, and draws the same numbers.
+class ExactLists {
+public:
+    struct List;
+    /// Problems with fewer combinations are listed anew each time.
+    static constexpr std::uint64_t kLeast = 64;
+    static constexpr std::size_t kWords = std::size_t{1} << 20;  ///< In all, 8 MiB.
+    static constexpr std::size_t kMost = 64;                     ///< Lists.
+
+    ExactLists();
+    ~ExactLists();
+    ExactLists(const ExactLists&) = delete;
+    ExactLists& operator=(const ExactLists&) = delete;
+
+    /// The list of a described problem, or nothing.
+    List* find(std::string_view key);
+    /// Keeps a list, and drops those that were not used for the longest time
+    /// beyond the bounds.
+    List& keep(std::string key, List list);
+    std::size_t size() const { return entries_.size(); }
+
+private:
+    struct Entry {
+        std::string key;
+        std::unique_ptr<List> list;
+        std::size_t words = 0;
+    };
+    std::vector<Entry> entries_;  ///< The one used last at the end.
+    std::size_t words_ = 0;
+};
 
 /// Each variable's least and greatest values over the legal combinations,
 /// in its own order (signed for a signed variable), found by the solver
@@ -182,6 +220,7 @@ struct Choice {
     std::vector<std::uint64_t> values;
 };
 Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
-              std::uint64_t exactCombinations = std::uint64_t{1} << kExactBits);
+              std::uint64_t exactCombinations = std::uint64_t{1} << kExactBits,
+              ExactLists* lists = nullptr);
 
 }  // namespace kirimasim::vm::detail

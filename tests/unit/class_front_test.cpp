@@ -1043,11 +1043,14 @@ TEST(ClassFront, PlainClassPropertyReadHasNoImplicitPropertySensitivity) {
 // in a bin are one range again, so the design does not grow with the values.
 TEST(ClassFront, SizedBinArraysHoldRangesAndNotSingleValues) {
     for (const std::string event : {"", " @(posedge clk)"}) {
-        const auto length = [&](const std::string& values) {
-            const auto compiled = compile("module top; bit clk; bit [15:0] v; covergroup cg" +
-                                          event + "; coverpoint v { bins page[8] = {[" + values +
-                                          "]}; ignore_bins odd = {301, 303}; } endgroup "
-                                          "cg h = new; initial h.sample(); endmodule");
+        const auto length = [&](std::string_view values) {
+            std::string source = "module top; bit clk; bit [15:0] v; covergroup cg";
+            source += event;
+            source += "; coverpoint v { bins page[8] = {[";
+            source += values;
+            source += "]}; ignore_bins odd = {301, 303}; } endgroup "
+                      "cg h = new; initial h.sample(); endmodule";
+            const auto compiled = compile(source);
             EXPECT_TRUE(compiled.success) << compiled.diagnostics;
             return compiled.success ? kirimasim::sir::toText(compiled.design()).size() : 0;
         };

@@ -120,7 +120,7 @@ template <class Call, class Prepare>
 Choice chooseSets(const ConstraintProblem& p, CallSets& sets,
                   std::span<const std::optional<std::uint64_t>> given, kernel::Rng& rng,
                   solver_adapter::Solver* solver, std::uint64_t exactCombinations, Call call,
-                  Prepare prepare) {
+                  Prepare prepare, ExactLists* lists = nullptr) {
     Choice result;
     if (sets.status() != CallSets::Status::Ordered) {
         result.status = sets.status() == CallSets::Status::CircularOrder
@@ -145,7 +145,7 @@ Choice chooseSets(const ConstraintProblem& p, CallSets& sets,
             result.status = Choice::Status::Stopped;
             return result;
         }
-        const auto choice = choose(*problem, rng, solver, exactCombinations);
+        const auto choice = choose(*problem, rng, solver, exactCombinations, lists);
         if (choice.status != Choice::Status::Chosen) {
             result.status = choice.status;
             return result;

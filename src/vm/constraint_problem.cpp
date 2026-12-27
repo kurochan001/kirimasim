@@ -20,6 +20,8 @@
 #include <memory>
 #include <ranges>
 #include <set>
+#include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -352,25 +354,37 @@ void prepareSizeDomain(ConstraintProblem& p, std::uint32_t v, std::uint64_t maxi
 
 namespace {
 
+/// The weights of candidates, ready for a choice among them.
+struct Weights {
+    std::size_t count = 0;
+    std::vector<double> each;  ///< Empty when they are all alike.
+    /// Of each weight and those before it; empty when the choice is uniform.
+    std::vector<double> sums;
+};
+
+Weights weigh(std::vector<double> each) {
+    Weights w{.count = each.size(), .each = {}, .sums = {}};
+    if (std::ranges::all_of(each, [&](double x) { return x == each[0]; })) return w;
+    w.sums.reserve(each.size());
+    double total = 0;
+    for (const double x : each)
+        w.sums.push_back(total += x);
+    if (!(total > 0) || !std::isfinite(total)) w.sums.clear();
+    w.each = std::move(each);
+    return w;
+}
+
 /// A choice among weighted candidates: uniform when every weight is the
 /// same, otherwise in proportion to the weights.
-std::size_t chooseWeighted(kernel::Rng& rng, const std::vector<double>& weights) {
-    const bool same =
-        std::all_of(weights.begin(), weights.end(), [&](double w) { return w == weights[0]; });
-    double total = 0;
-    for (const double w : weights)
-        total += w;
-    if (same || !(total > 0) || !std::isfinite(total))
-        return static_cast<std::size_t>(uniformIndex(rng, weights.size()));
-    const double r = static_cast<double>(rng.next() >> 11) * 0x1.0p-53 * total;
-    double sum = 0;
-    std::size_t last = 0;
-    for (std::size_t i = 0; i < weights.size(); ++i) {
-        if (weights[i] <= 0) continue;
-        sum += weights[i];
-        last = i;
-        if (r < sum) return i;
-    }
+std::size_t chooseWeighted(kernel::Rng& rng, const Weights& w) {
+    if (w.sums.empty()) return static_cast<std::size_t>(uniformIndex(rng, w.count));
+    const double r = static_cast<double>(rng.next() >> 11) * 0x1.0p-53 * w.sums.back();
+    const auto at = std::ranges::upper_bound(w.sums, r);
+    if (at != w.sums.end()) return static_cast<std::size_t>(at - w.sums.begin());
+    // Rounded up to the total: the last one that has a weight.
+    auto last = w.each.size() - 1;
+    while (last > 0 && w.each[last] <= 0)
+        --last;
     return last;
 }
 
@@ -646,31 +660,124 @@ void forCombinations(const ConstraintProblem& p, std::uint64_t count,
                           : evaluateNode(p, i, rows);
     }
 }
+
+/// Adds a number, with its length: seven bits to a byte.
+void putNumber(std::string& description, std::uint64_t n) {
+    while (n >= 128) {
+        description.push_back(static_cast<char>((n & 127U) | 128U));
+        n >>= 7;
+    }
+    description.push_back(static_cast<char>(n));
+}
+
+/// The bound constraints of a problem, to compare them: those of just one
+/// connected group (18.4.2). A length-prefixed encoding is exact and
+/// independent of addresses, word order and the numbering of variables and
+/// nodes in unrelated groups.
+std::string describe(const ConstraintProblem& p) {
+    std::string description;
+    const auto put = [&](std::uint64_t n) { putNumber(description, n); };
+    put(p.variables.size());
+    for (const auto& v : p.variables) {
+        put(v.width);
+        put(v.isSigned);
+        put(v.limit);
+        put(v.sizeFirst);
+        put(v.cycle != nullptr);
+    }
+    put(p.nodes.size());
+    for (const auto& n : p.nodes) {
+        put(static_cast<unsigned>(n.kind));
+        put(n.width);
+        put(n.isSigned);
+        if (n.kind == Kind::Variable) {
+            put(n.variable);
+            put(n.fieldPath.size());
+            for (const auto& field : n.fieldPath) {
+                put(field.declaring.index());
+                put(field.index);
+            }
+            put(n.element);
+        } else if (n.kind == Kind::Constant) {
+            put(n.value);
+        } else {
+            put(static_cast<unsigned>(n.op));
+            // A call by its row: its number is one of this randomization.
+            put(n.kind == Kind::Call ? n.element : n.index);
+            put(n.operands.size());
+            for (const auto operand : n.operands)
+                put(operand);
+            put(n.spread.size());
+            for (const auto spread : n.spread)
+                put(spread);
+        }
+    }
+    // Soft priority is relative to the other soft items in this group.
+    std::vector<std::uint64_t> ranks;
+    for (const auto& item : p.items)
+        if (item.soft) ranks.push_back(item.rank);
+    std::ranges::sort(ranks);
+    put(p.items.size());
+    for (const auto& item : p.items) {
+        put(item.node);
+        put(item.soft);
+        if (item.soft)
+            put(static_cast<std::uint64_t>(std::ranges::lower_bound(ranks, item.rank) -
+                                           ranks.begin()));
+    }
+    put(p.orders.size());
+    for (const auto& [first, after] : p.orders) {
+        put(first);
+        put(after);
+    }
+    return description;
+}
 }  // namespace
 
-std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng,
-                                                      std::span<const std::uint64_t> offsets) {
-    const std::uint64_t count = combinations(p);
-    const auto decode = [&](std::uint64_t combination) {
-        // Mixed radix: each variable takes as many values as it has, from
-        // its offset on.
-        std::vector<std::uint64_t> values(p.variables.size());
-        for (std::size_t i = 0; i < p.variables.size(); ++i) {
-            const auto& v = p.variables[i];
-            const std::uint64_t radix = v.limit != 0    ? v.limit
-                                        : v.width >= 64 ? 0
-                                                        : std::uint64_t{1} << v.width;
-            if (radix == 0) {
-                values[i] = combination;
-                combination = 0;
-            } else {
-                values[i] = combination % radix;
-                combination /= radix;
-            }
-            if (i < offsets.size()) values[i] = (values[i] + offsets[i]) & mask(v.width);
+namespace {
+/// The tuples of values that some variables have together in combinations.
+struct Tuples {
+    std::vector<std::uint32_t> of;  ///< The tuple of each combination.
+    Weights weights;                ///< Of the tuples, in the order they come.
+};
+}  // namespace
+
+struct ExactLists::List {
+    std::vector<std::uint64_t> combinations;  ///< The legal ones that meet the soft items kept.
+    Weights weights;            ///< Of the combinations: the products of their dist items.
+    std::vector<bool> applies;  ///< The items in force: the hard ones and the soft ones kept.
+    DistShares shares;
+    /// What the variables chosen first divide the combinations into, unless
+    /// a permutation chooses.
+    std::unique_ptr<Tuples> first;
+};
+
+namespace {
+/// The variables' values in a combination, in mixed radix: each variable
+/// takes as many values as it has, from its offset on.
+void decode(const ConstraintProblem& p, std::span<const std::uint64_t> offsets,
+            std::uint64_t combination, std::vector<std::uint64_t>& values) {
+    values.resize(p.variables.size());
+    for (std::size_t i = 0; i < p.variables.size(); ++i) {
+        const auto& v = p.variables[i];
+        const std::uint64_t radix = v.limit != 0    ? v.limit
+                                    : v.width >= 64 ? 0
+                                                    : std::uint64_t{1} << v.width;
+        if (radix == 0) {
+            values[i] = combination;
+            combination = 0;
+        } else {
+            values[i] = combination % radix;
+            combination /= radix;
         }
-        return values;
-    };
+        if (i < offsets.size()) values[i] = (values[i] + offsets[i]) & mask(v.width);
+    }
+}
+
+/// The legal combinations with their weights: all that the choice needs to
+/// know of the constraints, which no random number and no permutation changes.
+ExactLists::List listExact(const ConstraintProblem& p, std::span<const std::uint64_t> offsets) {
+    ExactLists::List list;
     // The legal combinations, with the truth of every soft item.
     std::vector<std::size_t> softs;
     for (std::size_t i = 0; i < p.items.size(); ++i)
@@ -678,10 +785,9 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     std::stable_sort(softs.begin(), softs.end(), [&](std::size_t a, std::size_t b) {
         return p.items[a].rank > p.items[b].rank;
     });
-    std::vector<std::uint64_t> legal;
+    auto& legal = list.combinations;
     std::vector<std::vector<bool>> softTruth;
-    std::vector<std::uint64_t> out;
-    forCombinations(p, count, offsets,
+    forCombinations(p, combinations(p), offsets,
                     [&](std::uint64_t c, const std::vector<std::uint64_t>& rows) {
                         for (const auto& item : p.items)
                             if (!item.soft && (rows[item.node] & 1) == 0) return;
@@ -692,36 +798,38 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
                             truth[s] = (rows[p.items[softs[s]].node] & 1) != 0;
                         softTruth.push_back(std::move(truth));
                     });
-    if (legal.empty()) return std::nullopt;
+    list.applies.assign(p.items.size(), true);
+    if (legal.empty()) return list;
     // Soft items from the highest rank down, each kept while some legal
     // combination still meets it with those kept (18.5.13).
-    std::vector<bool> kept(softs.size(), false);
-    std::vector<std::size_t> alive(legal.size());
+    std::vector<std::size_t> alive(softs.empty() ? 0 : legal.size());
     for (std::size_t i = 0; i < alive.size(); ++i)
         alive[i] = i;
     for (std::size_t s = 0; s < softs.size(); ++s) {
         std::vector<std::size_t> next;
         for (const auto i : alive)
             if (softTruth[i][s]) next.push_back(i);
-        if (!next.empty()) {
-            kept[s] = true;
-            alive = std::move(next);
-        }
+        list.applies[softs[s]] = !next.empty();
+        if (!next.empty()) alive = std::move(next);
     }
-    // The items in force: the hard ones and the soft ones kept.
-    std::vector<bool> applies(p.items.size(), true);
-    for (std::size_t s = 0; s < softs.size(); ++s)
-        applies[softs[s]] = kept[s];
+    if (!softs.empty() && alive.size() < legal.size()) {
+        std::vector<std::uint64_t> met;
+        met.reserve(alive.size());
+        for (const auto i : alive)
+            met.push_back(legal[i]);
+        legal = std::move(met);
+    }
     // How many values of each dist range the combinations left hold.
-    const bool weighed = std::ranges::any_of(
-        p.nodes, [](const auto& n) { return n.kind == Kind::Operation && n.op == CO::Dist; });
-    DistShares shares;
-    if (weighed) {
+    list.weights.count = legal.size();
+    std::vector<std::uint64_t> values, out;
+    if (std::ranges::any_of(
+            p.nodes, [](const auto& n) { return n.kind == Kind::Operation && n.op == CO::Dist; })) {
         std::map<std::pair<std::uint32_t, std::size_t>, std::set<std::uint64_t>> held;
-        for (const auto a : alive) {
-            evaluate(p, decode(legal[a]), out);
+        for (const auto c : legal) {
+            decode(p, offsets, c, values);
+            evaluate(p, values, out);
             for (std::size_t i = 0; i < p.items.size(); ++i) {
-                if (!applies[i]) continue;
+                if (!list.applies[i]) continue;
                 const auto dist = weighingDist(p, p.items[i].node, out);
                 if (!dist) continue;
                 distRanges(p, p.nodes[*dist], out,
@@ -730,85 +838,150 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
                            });
             }
         }
-        for (const auto& [range, values] : held)
-            shares[range] = values.size();
+        for (const auto& [range, of] : held)
+            list.shares[range] = of.size();
+        // The weight of each combination: the product of its dist items'.
+        std::vector<double> weights(legal.size(), 1.0);
+        for (std::size_t a = 0; a < legal.size(); ++a) {
+            decode(p, offsets, legal[a], values);
+            evaluate(p, values, out);
+            for (std::size_t i = 0; i < p.items.size(); ++i)
+                if (list.applies[i]) weights[a] *= itemWeight(p, p.items[i].node, out, list.shares);
+        }
+        list.weights = weigh(std::move(weights));
     }
-    // The weight of each combination: the product of its dist items'.
-    std::vector<double> weights(alive.size(), 1.0);
-    for (std::size_t a = 0; a < alive.size() && weighed; ++a) {
-        evaluate(p, decode(legal[alive[a]]), out);
-        for (std::size_t i = 0; i < p.items.size(); ++i)
-            if (applies[i]) weights[a] *= itemWeight(p, p.items[i].node, out, shares);
+    return list;
+}
+
+/// solve before: a set's values together, every tuple that some combination
+/// left has weighted alike but by the set's own dist items.
+Tuples tuplesOf(const ConstraintProblem& p, std::span<const std::uint64_t> offsets,
+                const std::vector<std::uint32_t>& set, std::span<const std::uint64_t> left,
+                const ExactLists::List& list) {
+    Tuples tuples;
+    std::map<std::vector<std::uint64_t>, std::uint32_t> seen;
+    std::vector<double> weights;
+    std::vector<std::uint64_t> values, out, tuple(set.size());
+    tuples.of.reserve(left.size());
+    for (const auto c : left) {
+        decode(p, offsets, c, values);
+        for (std::size_t k = 0; k < set.size(); ++k)
+            tuple[k] = values[set[k]];
+        const auto [at, isNew] =
+            seen.try_emplace(tuple, static_cast<std::uint32_t>(weights.size()));
+        tuples.of.push_back(at->second);
+        if (!isNew) continue;
+        // The set's own dist items: those whose subject is one of its
+        // variables.
+        evaluate(p, values, out);
+        double w = 1;
+        for (std::size_t i = 0; i < p.items.size(); ++i) {
+            const auto& n = p.nodes[p.items[i].node];
+            if (!list.applies[i] || n.kind != Kind::Operation || n.op != CO::Dist) continue;
+            const auto subject = distVariable(p, n);
+            if (subject && std::find(set.begin(), set.end(), *subject) != set.end())
+                w *= distWeight(p, p.items[i].node, out, list.shares);
+        }
+        weights.push_back(w);
     }
-    // solve before: each set's values together, every tuple that some
-    // combination left has weighted alike but by the set's own dist
-    // items; then a combination among those with the chosen values.
-    std::vector<std::size_t> original;
-    if (std::any_of(p.variables.begin(), p.variables.end(),
-                    [](const auto& var) { return var.cycle != nullptr; }))
-        original = alive;
+    tuples.weights = weigh(std::move(weights));
+    return tuples;
+}
+
+/// The choice from a list: the sets that are chosen first one after the
+/// other, then a combination among those with the chosen values.
+std::optional<std::vector<std::uint64_t>> chooseListed(const ConstraintProblem& p, kernel::Rng& rng,
+                                                       std::span<const std::uint64_t> offsets,
+                                                       ExactLists::List& list) {
+    if (list.combinations.empty()) return std::nullopt;
     const auto sets = orderedSets(p);
     if (!sets) return std::nullopt;
-    for (const auto& set : *sets) {
+    std::span<const std::uint64_t> left = list.combinations;
+    const auto* weights = &list.weights;
+    // What the sets chosen so far leave.
+    std::vector<std::uint64_t> kept, values;
+    Weights keptWeights;
+    const auto keep = [&](auto&& holds) {
+        std::vector<std::uint64_t> next;
+        std::vector<double> each;
+        for (std::size_t a = 0; a < left.size(); ++a) {
+            if (!holds(a)) continue;
+            next.push_back(left[a]);
+            if (!weights->each.empty()) each.push_back(weights->each[a]);
+        }
+        const auto count = next.size();
+        kept = std::move(next);
+        keptWeights = weigh(std::move(each));
+        keptWeights.count = count;
+        left = kept;
+        weights = &keptWeights;
+    };
+    const auto valueOf = [&](std::uint64_t combination, std::uint32_t v) {
+        decode(p, offsets, combination, values);
+        return values[v];
+    };
+    for (std::size_t s = 0; s < sets->size(); ++s) {
+        const auto& set = (*sets)[s];
         const auto v = set.front();
         if (auto* cycle = set.size() == 1 ? p.variables[v].cycle : nullptr) {
             CycleMask domain(cycleWords(p.variables[v].width), 0), possible = domain;
-            for (const auto i : original)
-                includeValue(domain, decode(legal[i])[v]);
-            for (const auto i : alive)
-                includeValue(possible, decode(legal[i])[v]);
+            for (const auto c : list.combinations)
+                includeValue(domain, valueOf(c, v));
+            for (const auto c : left)
+                includeValue(possible, valueOf(c, v));
             const auto pick = chooseCyclic(*cycle, domain, possible, rng);
-            std::vector<std::size_t> filtered;
-            std::vector<double> filteredWeights;
-            for (std::size_t a = 0; a < alive.size(); ++a)
-                if (decode(legal[alive[a]])[v] == pick) {
-                    filtered.push_back(alive[a]);
-                    filteredWeights.push_back(weights[a]);
-                }
-            alive = std::move(filtered);
-            weights = std::move(filteredWeights);
+            keep([&](std::size_t a) { return valueOf(left[a], v) == pick; });
             continue;
         }
-        const auto tupleOf = [&](std::size_t a) {
-            const auto values = decode(legal[alive[a]]);
-            std::vector<std::uint64_t> tuple;
-            tuple.reserve(set.size());
-            for (const auto x : set)
-                tuple.push_back(values[x]);
-            return tuple;
-        };
-        std::map<std::vector<std::uint64_t>, std::size_t> seen;
-        std::vector<std::vector<std::uint64_t>> tuples;
-        std::vector<double> tupleWeights;
-        for (std::size_t a = 0; a < alive.size(); ++a) {
-            auto tuple = tupleOf(a);
-            if (!seen.try_emplace(tuple, tuples.size()).second) continue;
-            // The set's own dist items: those whose subject is one of its
-            // variables.
-            evaluate(p, decode(legal[alive[a]]), out);
-            double w = 1;
-            for (std::size_t i = 0; i < p.items.size(); ++i) {
-                const auto& n = p.nodes[p.items[i].node];
-                if (!applies[i] || n.kind != Kind::Operation || n.op != CO::Dist) continue;
-                const auto subject = distVariable(p, n);
-                if (subject && std::find(set.begin(), set.end(), *subject) != set.end())
-                    w *= distWeight(p, p.items[i].node, out, shares);
-            }
-            tuples.push_back(std::move(tuple));
-            tupleWeights.push_back(w);
-        }
-        const auto chosen = tuples[chooseWeighted(rng, tupleWeights)];
-        std::vector<std::size_t> nextAlive;
-        std::vector<double> nextWeights;
-        for (std::size_t a = 0; a < alive.size(); ++a)
-            if (tupleOf(a) == chosen) {
-                nextAlive.push_back(alive[a]);
-                nextWeights.push_back(weights[a]);
-            }
-        alive = std::move(nextAlive);
-        weights = std::move(nextWeights);
+        std::unique_ptr<Tuples> later;
+        auto& made = s == 0 ? list.first : later;
+        if (!made) made = std::make_unique<Tuples>(tuplesOf(p, offsets, set, left, list));
+        const auto& tuples = *made;
+        const auto chosen = chooseWeighted(rng, tuples.weights);
+        keep([&](std::size_t a) { return tuples.of[a] == chosen; });
     }
-    return decode(legal[alive[chooseWeighted(rng, weights)]]);
+    decode(p, offsets, left[chooseWeighted(rng, *weights)], values);
+    return values;
+}
+}  // namespace
+
+ExactLists::ExactLists() = default;
+ExactLists::~ExactLists() = default;
+
+ExactLists::List* ExactLists::find(std::string_view key) {
+    const auto at = std::ranges::find(entries_, key, &Entry::key);
+    if (at == entries_.end()) return nullptr;
+    // The one used last stands at the end.
+    std::rotate(at, at + 1, entries_.end());
+    return entries_.back().list.get();
+}
+
+ExactLists::List& ExactLists::keep(std::string key, List list) {
+    // With the place of a tuple for each combination, which may come later.
+    const auto words = key.size() / sizeof(std::uint64_t) + 2 * list.combinations.size() +
+                       list.weights.each.size() + list.weights.sums.size();
+    words_ += words;
+    entries_.push_back({std::move(key), std::make_unique<List>(std::move(list)), words});
+    while (entries_.size() > 1 && (words_ > kWords || entries_.size() > kMost)) {
+        words_ -= entries_.front().words;
+        entries_.erase(entries_.begin());
+    }
+    return *entries_.back().list;
+}
+
+std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng,
+                                                      std::span<const std::uint64_t> offsets,
+                                                      ExactLists* lists) {
+    if (lists == nullptr || combinations(p) < ExactLists::kLeast) {
+        auto list = listExact(p, offsets);
+        return chooseListed(p, rng, offsets, list);
+    }
+    auto key = describe(p);
+    for (const auto offset : offsets)
+        putNumber(key, offset);
+    auto* list = lists->find(key);
+    if (list == nullptr) list = &lists->keep(std::move(key), listExact(p, offsets));
+    return chooseListed(p, rng, offsets, *list);
 }
 
 namespace {
@@ -1363,7 +1536,7 @@ SolverChoice chooseCompletable(const ConstraintProblem& p, kernel::Rng& rng, Com
                 weights.push_back(perRange ? w : w * size);
             }
             if (!ranges.empty()) {
-                const auto picked = ranges[chooseWeighted(rng, weights)];
+                const auto picked = ranges[chooseWeighted(rng, weigh(std::move(weights)))];
                 s.require(Completions::Held{item.node, picked});
                 // The variable's own unsigned order is the range's.
                 if (subject.kind == Kind::Variable && !subject.isSigned) {
@@ -1477,74 +1650,6 @@ NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& 
 }
 
 namespace {
-
-// Compare the bound constraints of just this connected group (18.4.2).
-// A length-prefixed encoding is exact and independent of addresses, word
-// order and the numbering of variables and nodes in unrelated groups.
-std::string cycleConstraints(const ConstraintProblem& p) {
-    std::string description;
-    const auto put = [&](std::uint64_t n) {
-        while (n >= 128) {
-            description.push_back(static_cast<char>((n & 127U) | 128U));
-            n >>= 7;
-        }
-        description.push_back(static_cast<char>(n));
-    };
-    put(p.variables.size());
-    for (const auto& v : p.variables) {
-        put(v.width);
-        put(v.isSigned);
-        put(v.limit);
-        put(v.sizeFirst);
-        put(v.cycle != nullptr);
-    }
-    put(p.nodes.size());
-    for (const auto& n : p.nodes) {
-        put(static_cast<unsigned>(n.kind));
-        put(n.width);
-        put(n.isSigned);
-        if (n.kind == Kind::Variable) {
-            put(n.variable);
-            put(n.fieldPath.size());
-            for (const auto& field : n.fieldPath) {
-                put(field.declaring.index());
-                put(field.index);
-            }
-            put(n.element);
-        } else if (n.kind == Kind::Constant) {
-            put(n.value);
-        } else {
-            put(static_cast<unsigned>(n.op));
-            // A call by its row: its number is one of this randomization.
-            put(n.kind == Kind::Call ? n.element : n.index);
-            put(n.operands.size());
-            for (const auto operand : n.operands)
-                put(operand);
-            put(n.spread.size());
-            for (const auto spread : n.spread)
-                put(spread);
-        }
-    }
-    // Soft priority is relative to the other soft items in this group.
-    std::vector<std::uint64_t> ranks;
-    for (const auto& item : p.items)
-        if (item.soft) ranks.push_back(item.rank);
-    std::ranges::sort(ranks);
-    put(p.items.size());
-    for (const auto& item : p.items) {
-        put(item.node);
-        put(item.soft);
-        if (item.soft)
-            put(static_cast<std::uint64_t>(std::ranges::lower_bound(ranks, item.rank) -
-                                           ranks.begin()));
-    }
-    put(p.orders.size());
-    for (const auto& [first, after] : p.orders) {
-        put(first);
-        put(after);
-    }
-    return description;
-}
 
 void bindCycle(CycleHistory& cycle, std::string_view description) {
     if (cycle.constraints == description) return;
@@ -1697,7 +1802,7 @@ void bindCycles(const ConstraintProblem& p, std::span<const std::optional<std::u
     std::vector<std::uint32_t> variableNumbers(p.variables.size());
     for (const auto& g : split.groups) {
         if (std::ranges::none_of(g.variables, open)) continue;
-        const auto description = cycleConstraints(part(p, g, nodeNumbers, variableNumbers));
+        const auto description = describe(part(p, g, nodeNumbers, variableNumbers));
         for (const auto v : g.variables)
             if (open(v)) bindCycle(*p.variables[v].cycle, description);
     }
@@ -1706,7 +1811,7 @@ void bindCycles(const ConstraintProblem& p, std::span<const std::optional<std::u
 }
 
 Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
-              std::uint64_t exactCombinations) {
+              std::uint64_t exactCombinations, ExactLists* lists) {
     if (!sir::validConstraintOrdering(p.variables.size(), p.orders))
         return {Choice::Status::CircularOrder, {}};
     const auto split = partition(p);
@@ -1758,7 +1863,7 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
                 least[v] = lo;
                 box.variables[v].limit = keys.size();
             }
-            const auto exact = chooseExact(box, rng, least);
+            const auto exact = chooseExact(box, rng, least, lists);
             if (!exact) {
                 result.status = Choice::Status::Contradiction;
                 return result;
@@ -1783,7 +1888,7 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
                 auto box = sub;
                 for (std::size_t v = 0; v < box.variables.size(); ++v)
                     box.variables[v].limit = narrowed.sizes[v];
-                const auto exact = chooseExact(box, rng, narrowed.least);
+                const auto exact = chooseExact(box, rng, narrowed.least, lists);
                 if (!exact) {
                     result.status = Choice::Status::Contradiction;
                     return result;

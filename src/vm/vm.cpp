@@ -2407,6 +2407,7 @@ private:
     kernel::StackRange& stack_;  ///< Read when the run starts (RUNTIME_ABI.md 5).
     kernel::CounterId cInstrs_{0};
     RunOptions options_;
+    detail::ExactLists exactLists_;  ///< Of randomize() calls with few random bits.
     bool hooksInstalled_ = false, initialized_ = false;
     /// O14's solve at the start of the run is done; the positions its
     /// warnings named (P6 M6 step 2b).
@@ -9759,7 +9760,7 @@ private:
         const auto chooseOrReport = [&](const detail::ConstraintProblem& problem, kernel::Rng& rng,
                                         std::uint64_t exact,
                                         std::optional<std::vector<std::uint64_t>>& chosen) {
-            auto choice = detail::choose(problem, rng, options_.solver, exact);
+            auto choice = detail::choose(problem, rng, options_.solver, exact, &exactLists_);
             return report(choice, chosen);
         };
         kernel::Rng rng{rootInfo.value.randomState};
@@ -9776,7 +9777,7 @@ private:
                         return callConstraintFunction(
                             f, in, calls, calls.calls[problem.nodes[n].index], arguments, steps);
                     },
-                    prepare);
+                    prepare, &exactLists_);
                 calls.invalid = sets.invalid();
                 if (choice.status == detail::Choice::Status::Stopped) return false;
                 return report(choice, chosen);
@@ -10455,7 +10456,8 @@ private:
         }
         detail::Choice choice;
         if (!detail::hasCalls(problem)) {
-            choice = detail::choose(problem, rngOf(f), options_.solver);
+            choice = detail::choose(problem, rngOf(f), options_.solver,
+                                    std::uint64_t{1} << detail::kExactBits, &exactLists_);
         } else {
             detail::CallSets sets(problem, {});
             choice = detail::chooseSets(
@@ -10465,7 +10467,7 @@ private:
                     return callConstraintFunction(f, in, calls, calls.calls[problem.nodes[n].index],
                                                   arguments, steps);
                 },
-                [](auto&, const auto&) { return true; });
+                [](auto&, const auto&) { return true; }, &exactLists_);
             calls.invalid = sets.invalid();
         }
         if (choice.status == detail::Choice::Status::Stopped)

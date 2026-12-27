@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -269,6 +270,129 @@ TEST(ConstraintProblem, VariablesNoConstraintReadsAreDrawnApartWithoutASolver) {
     const auto z = root.variable(32);
     root.require(root.op(CO::Eq, 1, {root.op(CO::Mul, 32, {z, z}), root.constant(32, 17)}));
     EXPECT_EQ(choose(root.p, rng, nullptr).status, Choice::Status::NoSolver);
+}
+
+// A problem of three variables: `limit` and `heavy` stand for values of the
+// state, and the bits of `with` say which of dist, soft and solve before it
+// has (18.5.3, 18.5.10, 18.5.13).
+ConstraintProblem listed(std::uint64_t limit, std::uint64_t heavy, unsigned with) {
+    Builder b;
+    const auto x = b.variable(4), y = b.variable(4), z = b.variable(3);
+    b.require(b.op(CO::Lt, 1,
+                   {b.op(CO::Add, 5, {b.op(CO::ZeroExtend, 5, {x}), b.op(CO::ZeroExtend, 5, {y})}),
+                    b.constant(5, limit)}));
+    b.require(b.op(CO::Ne, 1, {b.op(CO::ZeroExtend, 4, {z}), x}));
+    if ((with & 1) != 0) {
+        ConstraintNode dist;
+        dist.kind = Kind::Operation;
+        dist.op = CO::Dist;
+        const auto zero = b.constant(4, 0), three = b.constant(4, 3), last = b.constant(4, 15);
+        dist.operands = {x,     zero, b.constant(4, 2), b.constant(32, heavy),
+                         three, last, b.constant(32, 1)};
+        dist.spread = {0, 1};
+        b.require(b.add(dist));
+    }
+    if ((with & 2) != 0) {
+        b.require(b.op(CO::Eq, 1, {y, b.constant(4, 9)}), true, 1);
+        b.require(b.op(CO::Eq, 1, {y, x}), true, 2);
+    }
+    if ((with & 4) != 0) b.p.orders = {{1, 0}, {0, 2}};
+    return b.p;
+}
+
+// A call that draws from a kept list makes the choice that it would make
+// without one, and draws the same random numbers.
+TEST(ConstraintProblem, KeptListsDoNotChangeTheChoice) {
+    for (unsigned with = 0; with < 16; ++with) {
+        ExactLists lists;
+        Rng plain{4711 + with}, kept = plain;
+        std::array<CycleHistory, 2> histories;
+        for (std::uint64_t i = 0; i < 300; ++i) {
+            // Problems that come again, and that differ in one constant.
+            auto p = listed(5 + i % 7, 1 + i % 2, with);
+            std::array<Choice, 2> got;
+            for (std::size_t k = 0; k < 2; ++k) {
+                if ((with & 8) != 0) p.variables[2].cycle = &histories[k];
+                got[k] = choose(p, k == 0 ? plain : kept, nullptr, std::uint64_t{1} << kExactBits,
+                                k == 0 ? nullptr : &lists);
+            }
+            ASSERT_EQ(got[0].status, Choice::Status::Chosen);
+            ASSERT_EQ(got[1].status, Choice::Status::Chosen);
+            ASSERT_EQ(got[0].values, got[1].values) << "with " << with << " call " << i;
+            ASSERT_EQ(plain.state, kept.state) << "with " << with << " call " << i;
+        }
+        EXPECT_EQ(histories[0].used, histories[1].used);
+        EXPECT_EQ(lists.size(), (with & 1) != 0 ? 14U : 7U);
+    }
+}
+
+// The domain of a randc variable is what the constraints allow it, not what
+// the randc variable chosen before it leaves (18.4.2).
+TEST(ConstraintProblem, PermutationsKeepTheDomainOfTheConstraints) {
+    Builder b;
+    const auto x = b.variable(3), y = b.variable(3);
+    b.require(b.op(CO::Ne, 1, {x, y}));
+    b.require(b.op(CO::Ne, 1, {y, b.constant(3, 6)}));
+    std::array<CycleHistory, 2> histories;
+    b.p.variables[0].cycle = histories.data();
+    b.p.variables[1].cycle = &histories[1];
+    ExactLists lists;
+    Rng rng{5};
+    for (int i = 0; i < 20; ++i) {
+        const auto c = choose(b.p, rng, nullptr, 1U << kExactBits, &lists);
+        ASSERT_EQ(c.status, Choice::Status::Chosen);
+        EXPECT_NE(c.values[0], c.values[1]);
+        EXPECT_EQ(histories[0].domain, (CycleMask{0xFF, 0, 0, 0}));
+        EXPECT_EQ(histories[1].domain, (CycleMask{0xBF, 0, 0, 0}));
+    }
+}
+
+// The same constraints over other values are another list.
+TEST(ConstraintProblem, KeptListsBelongToTheirRanges) {
+    Builder b;
+    const auto x = b.variable(8);
+    b.p.variables[0].limit = 64;
+    b.require(b.op(CO::Ne, 1, {x, b.constant(8, 1)}));
+    ExactLists lists;
+    Rng rng{17};
+    for (std::uint64_t i = 0; i < 100; ++i) {
+        const std::vector<std::uint64_t> offsets{i % 2 * 100};
+        const auto v = chooseExact(b.p, rng, offsets, &lists);
+        if (!v) FAIL() << "no choice";
+        EXPECT_GE(v->front(), offsets[0]);
+        EXPECT_LT(v->front(), offsets[0] + 64);
+    }
+    EXPECT_EQ(lists.size(), 2U);
+}
+
+// What cannot be met is known as well, and small problems are not kept.
+TEST(ConstraintProblem, KeptListsKnowContradictionsAndStaySmall) {
+    ExactLists lists;
+    Rng rng{99};
+    Builder square;  // No square ends in 3 modulo 256, which no range tells.
+    const auto root = square.variable(8);
+    square.require(
+        square.op(CO::Eq, 1, {square.op(CO::Mul, 8, {root, root}), square.constant(8, 3)}));
+    for (int i = 0; i < 2; ++i) {
+        const auto none = choose(square.p, rng, nullptr, 1U << kExactBits, &lists);
+        EXPECT_EQ(none.status, Choice::Status::Contradiction);
+    }
+    EXPECT_EQ(lists.size(), 1U);
+    choose(implication(true), rng, nullptr, 1U << kExactBits, &lists);
+    EXPECT_EQ(lists.size(), 1U);
+    // Beyond the bounds the ones used last stay: by number, and by size with
+    // 65536 combinations each.
+    for (std::uint64_t i = 0; i < 2 * ExactLists::kMost; ++i)
+        choose(listed(1 + i % 31, 1 + i, 1), rng, nullptr, 1U << kExactBits, &lists);
+    EXPECT_EQ(lists.size(), ExactLists::kMost);
+    for (std::uint64_t i = 0; i < 40; ++i) {
+        Builder b;
+        const auto x = b.variable(16), sum = b.op(CO::Add, 16, {x, b.constant(16, i)});
+        b.require(b.op(CO::Le, 1, {sum, b.constant(16, 65535)}));
+        ASSERT_EQ(choose(b.p, rng, nullptr, 1U << kExactBits, &lists).status,
+                  Choice::Status::Chosen);
+    }
+    EXPECT_EQ(lists.size(), ExactLists::kWords / 131072 - 1);
 }
 
 TEST(ConstraintProblem, IndependentGroupsWithLimitsAndSolveBefore) {

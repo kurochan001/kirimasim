@@ -86,6 +86,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | 0.7.4 |
 | [Large queues and associative arrays](#large-queues-and-associative-arrays) | 84% to 97% fewer instructions with 100,000 entries | 0.7.5 |
 | [Random values](#random-values) | 100 to 1,600 times fewer instructions for usual constraints on wide variables | 0.7.5 |
+| [Random values](#random-values) of at most 16 bits | 6 times fewer instructions in a test bench with ten kinds of random objects | Unreleased |
 | [Bins with many values](#bins-with-many-values) | 30 times fewer instructions in a test bench whose bins hold 61,184 values | Unreleased |
 
 A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
@@ -256,6 +257,14 @@ The values for a seed are the same as before. The tests compare them with the ru
 | `a * b == 5040`, 16 bits each: most questions still go to Z3 | 158 million | 54 million | 2.9 |
 
 Constraints that ranges say little about, such as products and remainders of several variables, gain least.
+
+**At most 16 random bits (Unreleased).** Such a call needs no questions: it goes through all combinations of values, keeps the legal ones and draws one of them. Four different identifiers of 4 bits, `unique {id}`, have 65,536 combinations, and every call went through them again. A test bench often makes the same call many times, with the same constraints and the same state. kirimasim now keeps the lists of the last calls, 64 at most and 8 MiB in all, each with a description of the constraints and of the values that they read. A call with the same description draws from the kept list. It draws the same random numbers as before and so makes the same choice.
+
+| Test bench, interpreter | Instructions before | After | Before / after |
+| --- | ---: | ---: | ---: |
+| `random_items` of the [M0 measurements](notes/native-testbench-m0-measurements.md), 1,000 rounds | 34,508 million | 5,384 million | 6.4 |
+
+A call whose constraints read a value that is new each time still makes its list.
 
 ### Bins with many values
 
