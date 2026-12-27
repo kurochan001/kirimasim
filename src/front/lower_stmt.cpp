@@ -1341,7 +1341,7 @@ sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocati
 
 sir::Type Lowerer::watchedType(const ast::Expression& e, slang::SourceLocation sl) {
     if (e.type->isClass() || e.type->isNull() || e.type->isFloating()) return sir::u2(64);
-    if (!e.type->isIntegral() && !e.type->isString())
+    if (!e.type->isIntegral() && !e.type->isString() && !e.type->isVirtualInterface())
         unsupported(sl, "event control on an expression of this type");
     return typeOf(*e.type, sl);
 }

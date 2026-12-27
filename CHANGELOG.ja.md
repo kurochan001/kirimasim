@@ -11,6 +11,7 @@
 
 ### 追加
 
+- `@h` のように、クラスのハンドルをイベント制御に書けるようになりました。`always_ff`、ノンブロッキング代入のイベント、カバーグループのイベントでも同じです。連続代入、`force`、`$monitor` では、`assign idle = h == null;` のようにハンドルを読めます（#274）。オブジェクトの中を読むときの制限は、これまでどおりです。
 - VPI で、外部言語インターフェースのためのタスクと関数の宣言が分かります（`vpiAccessType`、`vpiDPICStr`、`vpiDPICIdentifier`、`vpiDPIPure`、`vpiDPIContext`）。インポートしたものにも、io 宣言、サイズ、`vpiReturn` があります（37.41）。
 - VPI で、インスタンスの既定のネット型、接続のないポートの駆動、束縛されたライブラリ、セル、構成が分かります（`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode`、`vpiProtected`、`vpiTop`、`vpiLibrary`、`vpiCell`、`vpiConfig`）（37.10、33.7）。
 - VPI で、属性の図にあるすべてのオブジェクト（インスタンス、ポート、文、演算、アサーションなど）の属性を読めます。`vpiDefAttribute`、`vpiDefFile`、`vpiDefLineNo`、`vpiParent` もあります（37.83）。これまでは、ネットと変数の属性だけでした。また、`vpiObjTypeVal` は文字列をベクタとして返していました。
@@ -19,6 +20,7 @@
 
 ### 修正
 
+- `y <= @(vif) 5;` のように、仮想インターフェースをイベント制御に書いたノンブロッキング代入が、内部エラーで終わらなくなりました。プロパティ、キューの要素、ローカル変数、参照引数にある仮想インターフェースのイベント制御も動きます（#423）。
 - VPI で、37 章の図にある 4 つの関係とテキストが取れるようになりました（#422）。式としての modport は `vpiModport` になりました。ポートやインターフェースの配列を通しても同じです。配列の要素には、これまでオブジェクトがありませんでした。列挙の定数から `vpiEnumTypespec` に戻れます。クラスの定義では、型パラメータが typespec になります。それ以外の場所では、型が型パラメータの名前を持つことはなくなりました。`box#(byte,byte)` のような特殊化の名前でも同じです。ネットの配列の `vpiDecompile` も取れます。
 - `vpi_handle(vpiCallback, object)` が、信号、端子、式、文、時刻キューのコールバックを返すようになりました。`vpi_iterate(vpiCallback, NULL)` は、時刻キューで待っているコールバックを挙げなくなりました（37.80、#417）。`vpi_register_cb` は `cbInteractiveScopeChange` を受け付け、対話スコープには、どの名前付きスコープも選べます（38.36.3、38.4、#418）。
 - 引数の中の呼び出しなど、VPI がソースから見つける呼び出しに、`vpiFuncType` と `vpiUserDefn` が付きました。アプリケーションのルーチンの呼び出しでは、`vpiUserSystf` もたどれます（37.42、#419）。

@@ -187,7 +187,7 @@ shallow copies and retained receivers. Each specialization shares its own static
 You can update a selected bit of a property, pass a supported property to a function
 by `ref`, trigger a scalar event field and wait for `obj.ready` in a procedure.
 The [class limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) include nonblocking assignments to string, handle, container and structure properties,
-and `@*` and continuous assignments that depend on object state.
+and `@*` and continuous assignments that depend on object state. They may read a handle itself, as `h == null` does.
 
 ### Can an explicitly clocked process use class objects?
 

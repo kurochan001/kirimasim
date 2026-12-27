@@ -97,11 +97,13 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
             for (const auto& var : sub.frame)
                 if (var.home == FrameHome::Capture || var.captureSource != kNone)
                     bad("callback cannot borrow enclosing frame rows");
-            const bool string = !guard && sub.returnType.kind == TypeKind::String;
-            if (!string && (!isIntegral(sub.returnType) || sub.returnType.width == 0 ||
-                            (guard && sub.returnType.width != 1)))
+            const bool whole = !guard && (sub.returnType.kind == TypeKind::String ||
+                                          sub.returnType.kind == TypeKind::VirtualInterface);
+            if (!whole && (!isIntegral(sub.returnType) || sub.returnType.width == 0 ||
+                           (guard && sub.returnType.width != 1)))
                 bad(guard ? "iff callback must return one integral bit"
-                          : "watch callback must return an integral value or a string");
+                          : "watch callback must return an integral value, a string or a virtual "
+                            "interface");
         };
         if (layout.events.empty()) bad("needs at least one event item");
         for (const auto& item : layout.events) {
@@ -113,15 +115,16 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
                 [&](const auto& event) {
                     using T = std::decay_t<decltype(event)>;
                     if constexpr (std::is_same_v<T, NbaSlotEvent>) {
-                        // A real number or a string has a change and no edge (9.4.2).
+                        // The other singular values have a change and no edge (9.4.2).
                         const auto watched = validSlotRange(d, event.part)
                                                  ? rangeType(d, event.part)
                                                  : Type{TypeKind::Void, 0};
-                        const bool whole = watched.kind == TypeKind::Real ||
-                                           watched.kind == TypeKind::ShortReal ||
-                                           watched.kind == TypeKind::String;
+                        const bool whole =
+                            watched.kind == TypeKind::Real || watched.kind == TypeKind::ShortReal ||
+                            watched.kind == TypeKind::String || watched.kind == TypeKind::Chandle ||
+                            watched.kind == TypeKind::VirtualInterface || isClass(watched);
                         if (!isIntegral(watched) && !(whole && event.edge == Edge::Any))
-                            bad("signal item needs a valid integral, real or string slot range");
+                            bad("signal item needs a slot range of a singular value");
                     } else if constexpr (std::is_same_v<T, NbaNamedEvent>) {
                         if (type(event.value) != Type{TypeKind::Event, 0})
                             bad("named event needs a captured event value");

@@ -522,6 +522,8 @@ static プロパティと static メソッドはオブジェクトを構築せ�
 
 [明示クロック本体](notes/class-clocked-execution.ja.md)では、対応するオブジェクトの操作を実行できます。
 `always @(...)` は、オブジェクトのプロパティやイベントも待てます。プロパティを待つ `always_ff`、`always` の中でプロパティを読む `iff`、`@*` は未対応です。
+ハンドルに書いた `@h` は、別のオブジェクトを指すか、何も指さなくなるまで待ちます。`always_ff @(h)` と
+`assign idle = h == null;` も使えます。
 
 通常の解決net、wired net、pull、駆動強度を扱い、ゲート、UDP、6種の方向付きMOSと
 6種の受動スイッチは、記載した端子の形で実行できます。静的なinput/outputの部分ポートには

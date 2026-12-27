@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An event control may name a class handle, as `@h`, and so may `always_ff`, the event of a nonblocking assignment and that of a covergroup. Continuous assignments, `force` and `$monitor` may read a handle, as `assign idle = h == null;` does (#274). What is inside an object keeps its limits there.
 - VPI tells how a task or function is declared for the foreign language interface: `vpiAccessType`, `vpiDPICStr`, `vpiDPICIdentifier`, `vpiDPIPure` and `vpiDPIContext`. An imported one has its io declarations, its size and `vpiReturn` too (37.41).
 - VPI gives an instance its default net type, the drive of its unconnected ports, and the library, the cell and the configuration that it is bound to: `vpiDefNetType`, `vpiUnconnDrive`, `vpiDefDelayMode`, `vpiProtected`, `vpiTop`, `vpiLibrary`, `vpiCell` and `vpiConfig` (37.10, 33.7).
 - VPI gives the attributes of every object of the attribute diagram, such as instances, ports, statements, operations and assertions, with `vpiDefAttribute`, `vpiDefFile`, `vpiDefLineNo` and `vpiParent` (37.83). Only nets and variables had them, and `vpiObjTypeVal` gave a string as a vector.
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A nonblocking assignment whose event control names a virtual interface, as `y <= @(vif) 5;`, no longer ends with an internal error, and an event control on a virtual interface works also where it is a property, an element of a queue, a local variable or a reference argument (#423).
 - VPI follows four more arrows and texts of clause 37 (#422). A modport as an expression is a `vpiModport`, also through a port or an array of interfaces, whose elements had no object there. An enumeration constant leads to its `vpiEnumTypespec`. In the definition of a class a type parameter is a typespec, and elsewhere a type has no name of a type parameter, also in the names of specializations such as `box#(byte,byte)`. `vpiDecompile` has the text of an array of nets.
 - `vpi_handle(vpiCallback, object)` gives the callback of a signal, a terminal, an expression, a statement or a time queue, and `vpi_iterate(vpiCallback, NULL)` no longer lists the callbacks that wait in the time queue (37.80, #417). `vpi_register_cb` accepts `cbInteractiveScopeChange`, and the interactive scope can be any named scope (38.36.3, 38.4, #418).
 - Calls that VPI finds in the source, such as the arguments of a call, have `vpiFuncType`, `vpiUserDefn` and, for the routines of an application, `vpiUserSystf` (37.42, #419).

@@ -2017,8 +2017,10 @@ private:
                 error(where, "a guard returns a 1-bit value", s.loc);
             // A watch returns the value of an event expression (SIR_SPEC.md 7.2).
             if (s.kind == SubroutineKind::Watch && !isIntegral(s.returnType) &&
-                s.returnType.kind != TypeKind::String)
-                error(where, "a watch returns an integral value or a string", s.loc);
+                s.returnType.kind != TypeKind::String &&
+                s.returnType.kind != TypeKind::VirtualInterface)
+                error(where, "a watch returns an integral value, a string or a virtual interface",
+                      s.loc);
             if (s.kind == SubroutineKind::VpiArgument &&
                 (!s.frame.empty() || (!isIntegral(s.returnType) && !isReal(s.returnType) &&
                                       s.returnType.kind != TypeKind::String)))

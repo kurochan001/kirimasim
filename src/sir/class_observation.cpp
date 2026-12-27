@@ -17,8 +17,17 @@ bool objectType(const Design& d, Type type) {
     }
     return true;
 }
+// What an observer cannot see change: the inside of an object. A handle is a
+// value of its slot, whose writes wake the observer as those of any slot do,
+// and the class and the number of an object never change.
+bool readsInside(const Design& d, Type type) {
+    return type.kind == TypeKind::Ref || (!isClass(type) && objectType(d, type));
+}
+bool readsInside(Op op) {
+    return isObjectOp(op) && op != Op::ObjectId && op != Op::ObjectView && op != Op::ObjectCast;
+}
 struct BodyUse {
-    bool object = false;
+    bool inside = false;
     std::vector<std::size_t> callees;
 };
 }  // namespace
@@ -40,7 +49,7 @@ bool classExecutionShapeSupported(const Design& d) {
         if (id != kNone) observers[processes + id.index()] = true;
     };
     const auto observeSlot = [&](SlotId id) {
-        return id == kNone || !objectType(d, d.slots[id.index()].type);
+        return id == kNone || !readsInside(d, d.slots[id.index()].type);
     };
     const auto scan = [&](const auto& item, std::size_t id, std::span<const FrameVar> frame) {
         std::vector<Type> temps(item.numTemps);
@@ -62,14 +71,13 @@ bool classExecutionShapeSupported(const Design& d) {
         auto& use = uses[id];
         for (const auto& block : item.blocks)
             for (const auto& in : block.instrs) {
-                use.object = use.object || isObjectOp(in.op) || objectType(d, in.type) ||
-                             in.type.kind == TypeKind::Ref;
+                use.inside = use.inside || readsInside(in.op) || readsInside(d, in.type);
                 for (std::size_t i = 0; i < in.operands.size(); ++i) {
                     const auto& operand = in.operands[i];
                     const auto type = operandType(operand);
                     // Untyped refs can designate an object property. Their
                     // provenance is still outside object observer support.
-                    use.object = use.object || objectType(d, type) || type.kind == TypeKind::Ref;
+                    use.inside = use.inside || readsInside(d, type);
                     if (operand.kind == Operand::Kind::Subroutine)
                         use.callees.push_back(processes + operand.id);
                     // The embedded covergroup retains its declaring object. This
@@ -83,7 +91,7 @@ bool classExecutionShapeSupported(const Design& d) {
                         return false;
                     if ((in.op == Op::WaitEvent || in.op == Op::WaitNamed ||
                          in.op == Op::WaitOrder) &&
-                        (objectType(d, type) || type.kind == TypeKind::Ref))
+                        readsInside(d, type))
                         return false;
                 }
                 if (in.op == Op::Monitor) observers[in.operands[0].id] = true;
@@ -106,8 +114,14 @@ bool classExecutionShapeSupported(const Design& d) {
             case ProcessKind::FfPlain: break;
             default: break;
         }
+        // A reference to a class object adds nothing to the sensitivity of
+        // these (9.2.2.2.1), so that its handle is no trigger of theirs.
+        const bool implicit =
+            process.kind == ProcessKind::Comb || process.kind == ProcessKind::Latch;
         for (const auto& trigger : process.triggers) {
-            if (!observeSlot(trigger.range.slot)) return false;
+            const auto slot = trigger.range.slot;
+            if (!observeSlot(slot) || (implicit && slot != kNone && isClass(d.slot(slot).type)))
+                return false;
             observeSub(trigger.guard);
             observeSub(trigger.watch);
         }
@@ -173,18 +187,18 @@ bool classExecutionShapeSupported(const Design& d) {
     std::vector<std::size_t> pending;
     pending.reserve(uses.size());
     for (std::size_t i = 0; i < uses.size(); ++i) {
-        if (uses[i].object) pending.push_back(i);
+        if (uses[i].inside) pending.push_back(i);
         for (const auto callee : uses[i].callees)
             callers[callee].push_back(i);
     }
     for (std::size_t next = 0; next < pending.size(); ++next)
         for (const auto caller : callers[pending[next]])
-            if (!uses[caller].object) {
-                uses[caller].object = true;
+            if (!uses[caller].inside) {
+                uses[caller].inside = true;
                 pending.push_back(caller);
             }
     for (std::size_t i = 0; i < uses.size(); ++i)
-        if (observers[i] && uses[i].object) return false;
+        if (observers[i] && uses[i].inside) return false;
     return true;
 }
 }  // namespace kirimasim::sir

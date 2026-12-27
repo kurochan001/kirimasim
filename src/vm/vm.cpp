@@ -328,6 +328,13 @@ kernel::Domain kernelDomain(sir::Domain d) {
     return kernel::Domain::Four;
 }
 
+/// The domain in which an event compares two values of an expression. A
+/// virtual interface is the number of an instance, which no heap holds.
+kernel::Domain comparedDomain(const sir::Type& t) {
+    if (t.kind == sir::TypeKind::VirtualInterface) return kernel::Domain::Two;
+    return kernelDomain(sir::domainOf(t));
+}
+
 kernel::Init kernelInit(sir::InitValue v) {
     switch (v) {
         case sir::InitValue::Zero: return kernel::Init::Zero;
@@ -3702,7 +3709,7 @@ private:
         if (!readsOf(f, bodyOf(o.asSubroutine()), m)) return m;
         m.eval = &evalWatch;
         m.frame = &f.watches.emplace_back(Frame::Callback{&f, o.asSubroutine()});
-        m.domain = kernelDomain(sir::domainOf(t));
+        m.domain = comparedDomain(t);
         m.stringValue = t.kind == sir::TypeKind::String;
         m.width = t.width;
         if (!sir::isIntegral(t)) m.width = t.kind == sir::TypeKind::ShortReal ? 32 : 64;
@@ -4048,7 +4055,7 @@ private:
                         staticReadsOf(bodyOf(event.watch), bound);
                         const auto type = d_.subroutine(event.watch).returnType;
                         bound.width = sir::isIntegral(type) ? type.width : 64;
-                        bound.domain = kernelDomain(sir::domainOf(type));
+                        bound.domain = comparedDomain(type);
                         bound.stringValue = type.kind == sir::TypeKind::String;
                         bound.edge = kernelEdge(event.edge);
                         bound.eval = &evalNbaWatch;

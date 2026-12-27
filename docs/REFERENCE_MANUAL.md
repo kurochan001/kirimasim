@@ -596,6 +596,8 @@ after `clear()` or once a collection has reclaimed it ([rules](notes/weak-refere
 [Explicitly clocked bodies](notes/class-clocked-execution.md) may use supported
 object operations. An `always @(...)` can also wait for a property or an event of an object;
 `always_ff` on a property, `iff` conditions of an `always` that read a property, and `@*` cannot.
+`@h` on a handle waits until it names another object, or none; `always_ff @(h)` and
+`assign idle = h == null;` work too.
 
 Supported nets include ordinary resolved nets, wired nets, pulls and strengths;
 gates, UDPs, six directed MOS and six passive switch kinds execute on documented
