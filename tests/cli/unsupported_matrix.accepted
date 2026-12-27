@@ -72,6 +72,7 @@ sequence_declaration
 specify_path
 stream_into_string
 stream_with
+structures_returned
 switch_bidirectional
 switch_mos
 trigger_event_control

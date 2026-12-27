@@ -68,7 +68,9 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             # without a type parameter (15.4.9, SIR_SPEC.md 7.8).
             "argument_ref_class_element", "mailbox_variable",
             # ->> after an event control (15.5.1).
-            "trigger_event_control"}
+            "trigger_event_control",
+            # Functions that return containers of structures (13.4.1, SIR_SPEC.md 8).
+            "structures_returned"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
 DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_context", "dpi_generate", "dpi_int_function",
                 "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_task", "dpi_two_instances",
