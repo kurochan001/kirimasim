@@ -2,7 +2,7 @@
 
 [日本語](native-testbench-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-27. Base `df62559e1`. Status: **proposed, not approved.** Only the measurement M0 is put forward for approval now. M1 and the later milestones are an outline, and each comes back as its own proposal once M0 has shown where the time goes. This note changes nothing in the code or in `docs/spec/`.
+Date: 2026-12-27. Base `df62559e1`. Status: **phase P18; the maintainer approved M0, the measurement alone, on 2026-12-27.** M1 and the later milestones are an outline and not approved; each comes back as its own proposal once M0 has shown where the time goes. This note changes nothing in the code or in `docs/spec/`.
 
 ## Summary
 
@@ -109,8 +109,8 @@ The choice of busy subroutines is in M1, not at the end, because of the 10,215 s
 
 ## Questions for the maintainer
 
-1. **Approve M0,** the measurement alone? Recommended: yes.
-2. **Phase number.** Recommended: P18, the first free one. The README gets its row with the approval.
+1. **Approve M0,** the measurement alone? Recommended: yes. *Approved on 2026-12-27.*
+2. **Phase number.** Recommended: P18, the first free one. *P18, decided on 2026-12-27; the README has its row.*
 3. **The solver.** Should `randomize()` above 16 bits be made faster now, ahead of M1? Done without waiting, under the maintainer's standing approval of recommendations: the values for a seed stay the same ([RANDOMIZE_SPEC](../spec/RANDOMIZE_SPEC.md#questions-answered-without-the-solver)). Nothing is left to decide here, unless the maintainer wants it changed.
 4. **The conditions to go on after M0** (half of the time, 200 subroutines for 80%). Recommended: as in the table, and to be reviewed with the results.
 
