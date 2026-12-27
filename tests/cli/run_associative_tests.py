@@ -82,6 +82,32 @@ module top;
     $display("ok");
   end
 endmodule""", []
+    # A reference to a missing entry of an array that may only be read (a constant
+    # or a const ref argument) reads as the entry itself would: it warns unless the
+    # array has a default of its own (7.8.6, 7.9.11), and adds nothing.
+    for array, value, warnings in [
+        ("int m[string]", 0, ["nonexistent associative array entry"]),
+        ("int m[string] = '{default: 9}", 9, None),
+        ("const int m[string] = '{\"a\": 1}", 0, ["nonexistent associative array entry"]),
+        ("const int m[string] = '{\"a\": 1, default: 9}", 9, None),
+    ]:
+        for place in ["entry", "formal"] if array.startswith("const") else ["formal"]:
+            call = "one(m[k])" if place == "entry" else "inner(m, k)"
+            yield f"const_ref_{place}_{len(array)}", f"""
+module top;
+  {array};
+  string k = "b";
+  int n;
+  function automatic int one(const ref int v); return v; endfunction
+  function automatic int inner(const ref int a[string], input string i);
+    return one(a[i]);
+  endfunction
+  initial begin
+    n = m.num();
+    if ({call} != {value} || m.num() != n || m.exists(k)) $fatal;
+    $display("ok");
+  end
+endmodule""", warnings
 
 
 def main():
@@ -96,8 +122,10 @@ def main():
             proc = subprocess.run(
                 [args.kirimasim, str(path)], capture_output=True, text=True, timeout=15
             )
+            # None: no warning at all.
             if (proc.returncode or proc.stdout != "ok\n"
-                    or any(w not in proc.stderr for w in warnings)):
+                    or (warnings is None and "warning" in proc.stderr)
+                    or any(w not in proc.stderr for w in warnings or [])):
                 raise SystemExit(f"{name}: {proc.returncode}\n{proc.stdout}{proc.stderr}")
             subprocess.run([args.roundtrip, str(path)], check=True, timeout=15)
 
