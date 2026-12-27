@@ -57,7 +57,7 @@ UVM の参照実装をそのまま動かすこと、実用的な速さ、言語�
 
 ## 関連リポジトリ
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta/blob/main/README.ja.md) は、kirimasim を含む 17 リポジトリの版をまとめて管理します。
+[kirima-meta](https://github.com/kurochan001/kirima-meta/blob/main/README.ja.md) は、kirimasim を含む 18 リポジトリの版をまとめて管理します。
 kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#ビルド)から始められます。
 
 記録された版の組み合わせを再現するには、kirima-meta のルートで `python3 scripts/meta.py sync --locked` を実行します。
@@ -65,7 +65,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 各リポジトリの段階と、受け渡すファイルの形式は [kirima-meta の一覧](https://github.com/kurochan001/kirima-meta/blob/main/docs/repositories.md)にあります。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
-![青緑の枠は kirima-meta が管理する 17 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。下の 2 段は、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレート、UVM ライブラリ kirima-uvm です。上流の slang は枠外です。](docs/diagrams/related-repositories.ja.svg)
+![青緑の枠は kirima-meta が管理する 18 リポジトリです。中央の kirimasim は slang のフォークをフロントエンドに使います。テスト、RTL 例、性能測定と kirimasim-regress は kirimasim を実行し、kirima-uvm は kirimasim-uvm-tests で公式版と比べます。右では、kirimasim-formal-tests が 2 つのフォーマル検査器を共通の期待値と照合して反例を kirimasim で再生し、kirimasim-unr は 2 つの検査器を使い、kirimasim の結果ファイルとカバレッジを読みます。下では、kirimasim が VPI で kirimasim-ams を読み込み、kirimasim-ams が kirimaspice の C API を呼びます。FMI 連携は計画中です。kirimasim-vscode と kirimasim-uvm-builder は kirimasim-uvm-template で案件を作ります。上流の slang と InFormal は枠外です。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | 同じ設計で各シミュレータの速度とメモリ使用量を測ります | Ubuntu の CI で Ibex の出力が kirimasim、Icarus Verilog、Verilator で一致しました。これまでの速度比較は[性能測定](docs/BENCHMARKS.ja.md)にあります |
 
-フォーマル検証、VS Code、UVM の 6 リポジトリも、`kirima-meta` の管理対象です。
+フォーマル検証、VS Code、UVM の 7 リポジトリも、`kirima-meta` の管理対象です。
 
 | リポジトリ | 役割 |
 | --- | --- |
@@ -90,6 +90,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | 2 つの検査器を共通の期待値と照合し、反例を kirimasim で再生します。 |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | VS Code の拡張機能で、V0〜V2 は受け入れ済みです。シミュレーションとフォーマル検証を実行し、保存済みのシミュレーション、フォーマル検証、カバレッジ、UNR、回帰テストの結果を表示し、波形を Surfer で開けます。統合デバッグ（P14）の最初の部分として、[モジュール単位の回路図](docs/notes/p14-m1-measurements.ja.md)も描けます。 |
 | [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | kirimasim と周辺ツールを使い、SoC のブロック検証を検証計画からサインオフまで扱う UVM 検証環境のテンプレートです。題材の小さな DMA エンジンの検証環境が、固定した kirimasim 0.7.1 で動きます。現在はプレリリースの 0.0.0 です。 |
+| [kirimasim-uvm-builder](https://github.com/kurochan001/kirimasim-uvm-builder) | ブラウザだけで UVM 案件のキットを作る、オフラインのページです。RTL の例、自己検査する UVM テスト、VS Code のタスクと実行手順を ZIP にまとめます。kirimasim-uvm-template で案件を作り、CI では kirimasim 0.7.1 のリリースを使います。 |
 | [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | Accellera UVM 2020.3.2 をもとに、IEEE 1800.2-2020 への準拠とシミュレーションの高速化を目指す SystemVerilog の UVM ライブラリです。公式版と同じ動作の互換モードと、規格に合わせる修正モードがあり、修正を進めています。リリースはまだありません。 |
 
 <a id="段階"></a>
@@ -122,7 +123,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P14 | 回路図、トレース、VS Code での統合デバッグ表示：SIR から作り、elkjs で配置し、VS Code の拡張機能で描く回路図。ドライバとロード、ファンインとファンアウトのコーン。波形や一時停止した実行の値を回路図とソースに注釈する。エディタ、回路図、Surfer の間の WCP によるクロスプロービング | 2026-12-23 に承認（[計画](docs/notes/p14-integrated-debug-plan.ja.md)）。M0 の試作は測定済み（[結果](docs/notes/p14-m0-measurements.ja.md)）。M1（モジュール単位の回路図）は 2026-12-26 に完了（[結果](docs/notes/p14-m1-measurements.ja.md)） |
 | P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | 0.7.4 で**完了**しました（2026-12-26 に判定。[終了記録](docs/notes/p15-exit.ja.md)、[計画](docs/notes/p15-fewer-events-plan.ja.md)）。ネイティブ実行のホスト命令数は、0.7.3 より Ibex で 74%、CVA6 で 79%、小さな 28 回路で 56% 減りました。各段階は[速くするためにしたこと](docs/SPEEDUPS.ja.md)で説明しています |
 | P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 0.7.4 で**完了**しました（2026-12-24 に判定。本数と費用を載せた[終了記録](docs/notes/p16-exit.ja.md)、[計画](docs/notes/p16-assertions-language-plan.ja.md)）。0.7.1 と 0.7.2 には [M2](docs/notes/p16-m2-proposal.ja.md)、[M7](docs/notes/p16-m7-proposal.ja.md) と M1 の一部が入っています。0.7.4 で、[どのクロッキングイベントでも動くプロパティ](docs/P1_FEATURES.ja.md#並行プロパティのクロック)、[複数クロックのプロパティ](docs/P1_FEATURES.ja.md#複数のクロック)、[手続きの中のアサーションと `expect`](docs/P1_FEATURES.ja.md#手続きが始めるアサーション)、[チェッカー](docs/P1_FEATURES.ja.md#チェッカー)、[`accept_on` と再帰プロパティ](docs/P1_FEATURES.ja.md#エッジの間の打ち切り再帰シーケンスの結果)が加わります |
-| P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。配列のメソッドの M1（[結果](docs/notes/p17-m1-proposal.ja.md#結果2026-12-20)）、アンパック配列の連結の M2（[結果](docs/notes/p17-m2-proposal.ja.md#結果2026-12-20)）、代入先としての代入パターンの M3（[結果](docs/notes/p17-m3-proposal.ja.md#結果2026-12-20)）、ビットストリームキャストの M4（[結果](docs/notes/p17-m4-proposal.ja.md#結果2026-12-20)）、どこにある配列・構造体の全体も扱う M5（[結果](docs/notes/p17-m5-proposal.ja.md#結果2026-12-20)）がすべて完了。P16 の M2・M7 の後、P16 の残りの前に進める。kirimasim-tests の 1,083 本が、最初にこれらの形で止まる |
+| P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。配列のメソッドの M1（[結果](docs/notes/p17-m1-proposal.ja.md#結果2026-12-20)）、アンパック配列の連結の M2（[結果](docs/notes/p17-m2-proposal.ja.md#結果2026-12-20)）、代入先としての代入パターンの M3（[結果](docs/notes/p17-m3-proposal.ja.md#結果2026-12-20)）、ビットストリームキャストの M4（[結果](docs/notes/p17-m4-proposal.ja.md#結果2026-12-20)）、どこにある配列・構造体の全体も扱う M5（[結果](docs/notes/p17-m5-proposal.ja.md#結果2026-12-20)）がすべて完了。P16 の M2・M7 の後、P16 の残りより前に進めた。承認の時点では、kirimasim-tests の 1,083 本が最初にこれらの形で止まっていた。完了の記録はまだない |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#後回しにしたもの)にあります。
@@ -228,7 +229,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 ### まだ動かないもの
 
-- 0.7.2 で `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
+- `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
 
 その他の制限は[対応表の「残っている作業と対象範囲」](docs/P1_SUPPORT.ja.md#残っている作業と対象範囲)にあります。
 

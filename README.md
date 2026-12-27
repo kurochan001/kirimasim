@@ -47,7 +47,7 @@ All 23 local CI checks passed at P2 exit.
 </details>
 
 The front end uses the [slang](https://github.com/MikePopoloski/slang) parser and elaborator.
-The [patch ledger](docs/notes/slang-patches.md) lists the 71 fixes in the pinned fork and the status of each upstream report.
+The [patch ledger](docs/notes/slang-patches.md) lists the 86 fixes in the pinned fork and the status of each upstream report.
 
 X denotes an unknown value and Z denotes high impedance; the
 [value glossary](docs/GLOSSARY.md#four-state) distinguishes four-state `logic`
@@ -62,7 +62,7 @@ describes the motivation and approach to AI-assisted development.
 
 ## Related repositories
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across 17 repositories, including kirimasim.
+[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across 18 repositories, including kirimasim.
 To use kirimasim on its own, follow the [build instructions](#building) in this repository.
 
 To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync --locked` from the root of kirima-meta.
@@ -70,7 +70,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/docs/repositories.en.md) lists the stage of each repository and the file formats they exchange.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![The teal outline contains the 17 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. The two bottom rows show three formal verification projects, the VS Code extension, the UVM environment template and the kirima-uvm library. Upstream slang is outside the outline.](docs/diagrams/related-repositories.svg)
+![The teal outline contains the 18 repositories managed by kirima-meta. kirimasim, in the center, uses the slang fork as its front end. The tests, RTL examples and benchmarks, and kirimasim-regress, run kirimasim, and kirima-uvm is compared with the official library through kirimasim-uvm-tests. On the right, kirimasim-formal-tests checks the two formal checkers against shared expectations and replays counterexamples in kirimasim, and kirimasim-unr uses both checkers and reads the result and coverage files of kirimasim. Below, kirimasim loads kirimasim-ams through VPI, which calls the C API of kirimaspice; FMI integration is planned. kirimasim-vscode and kirimasim-uvm-builder create projects from kirimasim-uvm-template. Upstream slang and InFormal are outside the outline.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Measures simulator speed and memory use on the same designs | In Ubuntu CI, kirimasim, Icarus Verilog and Verilator produced matching Ibex output. See [performance measurements](docs/BENCHMARKS.md) for existing speed comparisons |
 
-`kirima-meta` also manages these six repositories for formal verification, VS Code and UVM.
+`kirima-meta` also manages these seven repositories for formal verification, VS Code and UVM.
 
 | Repository | Role |
 | --- | --- |
@@ -95,6 +95,7 @@ The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | Checks both tools against shared expectations and replays counterexamples in kirimasim. |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | A VS Code extension whose stages V0 to V2 are accepted. It runs simulations and formal checks, displays saved simulation, formal, coverage, UNR and regression results, and opens waveforms in Surfer. It draws [schematics of single modules](docs/notes/p14-m1-measurements.md), the first part of the integrated debugger (P14). |
 | [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | A template of a UVM verification environment for blocks of an SoC, from the verification plan to sign-off, using kirimasim and the tools around it. The environment of its example design, a small DMA engine, runs on the pinned kirimasim 0.7.1. The current version is the 0.0.0 prerelease. |
+| [kirimasim-uvm-builder](https://github.com/kurochan001/kirimasim-uvm-builder) | An offline page that builds a UVM project kit in the browser alone: a ZIP with example RTL, a self-checking UVM test, VS Code tasks and a run guide. It creates projects from kirimasim-uvm-template, and its CI uses the kirimasim 0.7.1 release. |
 | [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | A SystemVerilog UVM library based on Accellera UVM 2020.3.2 that aims to improve IEEE 1800.2-2020 conformance and simulation speed. A compatible mode behaves like the official library, and a fix mode follows the standard more closely. Fixes are in progress, and there is no release yet. |
 
 ## Phases
@@ -126,7 +127,7 @@ tier 2.
 | P14 | Schematics, tracing and an integrated debug view in VS Code: schematics made from SIR, laid out by elkjs and drawn in a VS Code extension; drivers and loads, and cones of fan-in and fan-out; values from the waveform or a paused run annotated on the schematic and the source; cross-probing among the editor, the schematic and Surfer through WCP | Approved on 2026-12-23 ([plan](docs/notes/p14-integrated-debug-plan.md)). M0, a prototype, is measured ([results](docs/notes/p14-m0-measurements.md)). M1, schematics of single modules, is complete since 2026-12-26 ([results](docs/notes/p14-m1-measurements.md)) |
 | P15 | Synchronous RTL with less event work: wider fused regions with clocked members and NBA runs across them, one kernel entry per clock edge where nothing outside can run or observe in between, compact generated bodies, and whole active ranges, each with results equal to the reference algorithm and the event path as fallback; aims to narrow the gap to Verilator on Ibex | **Complete** in 0.7.4 (judged on 2026-12-26; [exit record](docs/notes/p15-exit.md), [plan](docs/notes/p15-fewer-events-plan.md)). Native execution takes 74% fewer host instructions than 0.7.3 on Ibex, 79% fewer on CVA6 and 56% fewer over 28 small circuits. [How kirimasim became faster](docs/SPEEDUPS.md) explains the steps |
 | P16 | Assertions on several clocks and the rest of the language: concurrent properties and sample histories on any clocking event, with the gating of `$past`; assertions in procedures, `expect` and the inferred clocking functions; `let` in every scope, events used as values and `wait_order`; checkers; sequences and properties on several clocks, with global clocking; asynchronous aborts and recursive properties; the remaining `randsequence` forms and `shuffle` | **Complete** in 0.7.4 (judged on 2026-12-24; [exit record](docs/notes/p16-exit.md) with the counts and the cost, [plan](docs/notes/p16-assertions-language-plan.md)). 0.7.1 and 0.7.2 have [M2](docs/notes/p16-m2-proposal.md), [M7](docs/notes/p16-m7-proposal.md) and a part of M1. 0.7.4 adds properties on [any clocking event](docs/P1_FEATURES.md#clocks-of-concurrent-properties) and on [several clocks](docs/P1_FEATURES.md#several-clocks), [assertions in procedures and `expect`](docs/P1_FEATURES.md#assertions-started-by-procedures), [checkers](docs/P1_FEATURES.md#checkers), and [`accept_on` and recursive properties](docs/P1_FEATURES.md#aborts-between-clock-edges-recursion-and-results-of-sequences) |
-| P17 | Whole arrays and structures, and array methods: `map`, `item.index` in every `with` clause and the locators of associative arrays; unpacked array concatenation; assignment patterns as targets; bit-stream casts of unpacked structures and dynamic arrays; comparison of whole arrays | Approved on 2026-12-19 ([plan](docs/notes/unsupported-reduction-plan.md)). M1, the array methods ([result](docs/notes/p17-m1-proposal.md#result-2026-12-20)), M2, unpacked array concatenation ([result](docs/notes/p17-m2-proposal.md#result-2026-12-20)), M3, assignment patterns as targets ([result](docs/notes/p17-m3-proposal.md#result-2026-12-20)), M4, bit-stream casts ([result](docs/notes/p17-m4-proposal.md#result-2026-12-20)), and M5, whole arrays and structures wherever they are held ([result](docs/notes/p17-m5-proposal.md#result-2026-12-20)), are done. Follows P16 M2 and M7, before the rest of P16. 1,083 tests of kirimasim-tests stop first at these forms |
+| P17 | Whole arrays and structures, and array methods: `map`, `item.index` in every `with` clause and the locators of associative arrays; unpacked array concatenation; assignment patterns as targets; bit-stream casts of unpacked structures and dynamic arrays; comparison of whole arrays | Approved on 2026-12-19 ([plan](docs/notes/unsupported-reduction-plan.md)). M1, the array methods ([result](docs/notes/p17-m1-proposal.md#result-2026-12-20)), M2, unpacked array concatenation ([result](docs/notes/p17-m2-proposal.md#result-2026-12-20)), M3, assignment patterns as targets ([result](docs/notes/p17-m3-proposal.md#result-2026-12-20)), M4, bit-stream casts ([result](docs/notes/p17-m4-proposal.md#result-2026-12-20)), and M5, whole arrays and structures wherever they are held ([result](docs/notes/p17-m5-proposal.md#result-2026-12-20)), are done. They followed P16 M2 and M7 and came before the rest of P16. When P17 was approved, 1,083 tests of kirimasim-tests stopped first at these forms. No exit record has been written yet |
 
 The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/SIR_SPEC.md).
 The forms that P5 leaves for later are listed in its [exit record](docs/notes/p5-exit.md#left-for-later). The plans for Surfer integration (P13) and integrated debugging in VS Code (P14) are approved. VHDL and analog/mixed-signal
@@ -245,7 +246,7 @@ See also the [runnable examples](docs/P1_FEATURES.md) and the [reference manual]
 
 ### What does not work yet
 
-- In 0.7.2, nonblocking assignments to [class instance properties](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary), such as `obj.count <= n`, are limited to integral, `real` and `shortreal` properties.
+- Nonblocking assignments to [class instance properties](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary), such as `obj.count <= n`, are limited to integral, `real` and `shortreal` properties.
 
 See [remaining work and scope](docs/P1_SUPPORT.md#remaining-work-and-scope) for other limits.
 

@@ -8,7 +8,7 @@
 
 - [開発の進捗](development-progress.ja.svg)：段階と、進行中の段階のマイルストーン。
   [README](../../README.ja.md) の冒頭
-- [関連リポジトリ](related-repositories.ja.svg)：kirimasim が使うものと kirimasim を使うもの。
+- [関連リポジトリ](related-repositories.ja.svg)：kirima-meta が管理する 18 リポジトリと、そのつながり。kirima-meta の図を使っています。
   [README](../../README.ja.md#関連リポジトリ)
 - [不具合調査の段階](debugging-stages.ja.svg)：[不具合調査ガイド](../DEBUGGING.ja.md)の
   検査と、失敗した段階に応じた診断の分岐。

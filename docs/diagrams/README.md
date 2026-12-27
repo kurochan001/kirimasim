@@ -9,8 +9,9 @@ renderer, external fonts or scripts.
 
 - [Development progress](development-progress.svg): the phases, and the milestones
   of the phase in progress, at the top of the [README](../../README.md).
-- [Related repositories](related-repositories.svg): what kirimasim uses and what
-  uses it, in the [README](../../README.md#related-repositories).
+- [Related repositories](related-repositories.svg): the 18 repositories that
+  kirima-meta manages and how they connect, in the [README](../../README.md#related-repositories).
+  It is taken from kirima-meta.
 - [Debugging stages](debugging-stages.svg): the checks and diagnostic branches
   in the [Debugging Guide](../DEBUGGING.md).
 - [VPI lifecycle](vpi-lifecycle.svg): compile-time registration and checks,

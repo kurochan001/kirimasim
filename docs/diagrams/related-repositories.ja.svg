@@ -1,129 +1,168 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 902" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="930" viewBox="0 0 1240 930" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
-  <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">青緑の枠は kirima-meta が管理する 17 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。下の 2 段は、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレート、UVM ライブラリ kirima-uvm です。上流の slang は枠外です。</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
-    </marker>
-  </defs>
+  <!-- Taken from kirima-meta docs/diagrams/related-repositories.svg at b306058, which adapted this file at 2fc029a5 and redrew it for the 18 repositories of its manifest.toml. -->
+  <title id="title">kirima シリーズの全体構成</title>
+  <desc id="description">kirima-meta は青緑の枠内の 18 リポジトリについて、リビジョン管理、基準 clone の同期とビルド、横断レビューを行う。中央の kirimasim は kurochan001/slang をフロントエンドに使う。左のテスト・実行例・測定の 4 リポジトリと kirimasim-regress は kirimasim を実行する。kirima-uvm は公式版との比較に kirimasim-uvm-tests を使う。右のフォーマル検証では、kirimasim-formal-native も同じ slang のフォークを使い、kirimasim-formal-tests が 2 つの検査器を照合して反例を kirimasim で再生する。kirimasim-unr は 2 つの検査器で到達例と証明を探し、kirimasim の結果ファイルとカバレッジを読む。下段では kirimasim-ams が VPI で kirimasim に読み込まれ、kirimaspice の C API を呼ぶ。kirimasim-fmi との連携は計画中。最下段の kirimasim-uvm-template と kirimasim-vscode は、上の各ツールをまとめて使う。kirimasim-vscode と、ブラウザで UVM 案件のキットを作る kirimasim-uvm-builder は、kirimasim-uvm-template で案件を作成する。上流の slang と InFormal は管理範囲外にある。</desc>
   <style>
-    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; fill: #152a37; }
+    text { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", sans-serif; fill: #152a37; }
     .heading { font-size: 26px; font-weight: 700; }
-    .note { font-size: 15px; fill: #3d5361; }
-    .label { font-size: 19px; font-weight: 650; text-anchor: middle; }
-    .main-label { font-size: 24px; font-weight: 700; text-anchor: middle; }
-    .detail { font-size: 14px; fill: #3d5361; text-anchor: middle; }
-    .edge { fill: #3d5361; }
-    .edge:not([font-size]) { font-size: 14px; }
-    .middle { text-anchor: middle; }
-    .link { fill: none; stroke: #476274; stroke-width: 2.5; marker-end: url(#arrow); }
+    .note { font-size: 14px; fill: #3d5361; }
+    .edge { font-size: 13px; fill: #3d5361; }
+    .label { font-size: 18px; font-weight: 650; }
+    .small { font-size: 15px; font-weight: 650; }
+    .main-label { font-size: 24px; font-weight: 700; }
+    .detail { font-size: 13.5px; fill: #3d5361; }
+    .group-label { font-size: 14px; font-weight: 650; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .end { text-anchor: end; }
+    .link { fill: none; stroke: #476274; stroke-width: 2.2; }
     .fork { stroke-dasharray: 6 5; }
     .planned { stroke-dasharray: 2 5; }
-    .front, .main, .tests, .tool, .sister { rx: 12px; stroke-width: 1.5px; }
-    .scope { fill: #f6fbfa; stroke: #208174; stroke-width: 2px; }
-    .meta { fill: #006052; }
+    .head { fill: #476274; }
+    .group { fill: #fff; stroke: #cfdce2; stroke-width: 1.2; }
+    .front, .main, .tests, .tool, .sister, .formal, .env { stroke-width: 1.5; }
     .front { fill: #f4f7f8; stroke: #b2c2ca; }
-    .main { fill: #e3eefb; stroke: #3f7cc4; stroke-width: 2.5px; }
+    .main { fill: #e3eefb; stroke: #3f7cc4; stroke-width: 2.5; }
     .tests { fill: #edf6ef; stroke: #5b9a6b; }
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
+    .formal { fill: #fdeeee; stroke: #c0605c; }
+    .env { fill: #eaf4f8; stroke: #3b8ba3; }
+    .management { fill: #19564e; }
+    .code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
   </style>
-  <rect x="1" y="1" width="1038" height="900" rx="18" fill="#fff" stroke="#e0e8ec"/>
-  <text x="35" y="48" class="heading">kirimasim と関連リポジトリ</text>
-  <text x="35" y="78" class="note">青緑の枠は kirima-meta の管理範囲です。矢印は利用する側から利用される側を指します。</text>
 
-  <path class="scope" d="M 387 96 H 1009 Q 1026 96 1026 113 V 868 Q 1026 885 1009 885 H 33 Q 16 885 16 868 V 239 Q 16 222 33 222 H 353 Q 370 222 370 205 V 113 Q 370 96 387 96 Z"/>
-  <text x="873.5" y="125" class="label meta">kirima-meta</text>
-  <text x="873.5" y="148" class="detail meta">17 リポジトリの版管理・ビルド・レビュー</text>
+  <rect x="1" y="1" width="1238" height="928" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <text x="35" y="43" class="heading">kirima シリーズの全体構成</text>
+  <text x="35" y="70" class="note">矢印は利用・実行の向きです。青緑の枠内が kirima-meta の管理対象です。</text>
 
-  <path class="link fork" d="M 385 155 H 285"/>
-  <path class="link" d="M 520 250 V 198"/>
-  <path class="link" d="M 305 300 H 385"/>
-  <path class="link" d="M 655 300 H 737"/>
-  <path class="link" d="M 655 300 H 703 V 212 H 737"/>
-  <path class="link" d="M 655 300 H 703 V 388 H 737"/>
-  <path class="link" d="M 520 350 V 536"/>
-  <path class="link" d="M 655 579 H 737"/>
-  <text x="327" y="145" class="edge middle" font-size="13">フォーク元</text>
-  <text x="530" y="229" class="edge">フロントエンド</text>
-  <text x="345" y="290" class="edge middle">実行</text>
-  <text x="679" y="290" class="edge middle">実行</text>
-  <text x="510" y="490" class="edge" text-anchor="end">--vpi で読み込む</text>
-  <text x="696" y="569" class="edge middle">C API</text>
+  <rect x="16" y="196" width="1208" height="718" rx="16" fill="#f6fbfa" stroke="#6aa398" stroke-width="1.8"/>
+  <text x="35" y="221" class="group-label management">管理対象の 18 リポジトリ</text>
+  <rect x="35" y="90" width="320" height="78" rx="12" fill="#e1f2ee" stroke="#388475" stroke-width="1.8"/>
+  <text x="195" y="117" class="label mid management">kirima-meta</text>
+  <text x="195" y="137" class="detail mid">リビジョン管理・同期とビルド・</text>
+  <text x="195" y="155" class="detail mid">読み取り専用の横断レビュー</text>
+  <path d="M195 168 V187" fill="none" stroke="#388475" stroke-width="2.2"/>
+  <path d="M190 187 H200 L195 196 Z" fill="#388475"/>
+  <rect x="445" y="97" width="350" height="64" rx="12" class="front"/>
+  <text x="620" y="125.98" class="label mid">上流 slang</text>
+  <text x="620" y="143.7" class="detail mid">MikePopoloski/slang</text>
+  <rect x="885" y="97" width="320" height="64" rx="12" class="front"/>
+  <text x="1045" y="125.98" class="label mid">上流 InFormal</text>
+  <text x="1045" y="143.7" class="detail mid">mayurkubavat/informal</text>
 
-  <rect x="35" y="112" width="250" height="86" class="front"/>
-  <text x="160" y="148" class="label">slang</text>
-  <text x="160" y="174" class="detail">上流: MikePopoloski/slang</text>
-  <rect x="385" y="112" width="270" height="86" class="front"/>
-  <text x="520" y="140" class="label">kurochan001/slang</text>
-  <text x="520" y="164" class="detail">修正を含むフォーク</text>
-  <text x="520" y="184" class="detail">タグで版を固定</text>
+  <rect x="35" y="232" width="320" height="306" rx="12" class="group"/>
+  <text x="47" y="253" class="group-label">テスト・実行例・測定</text>
+  <rect x="885" y="232" width="320" height="276" rx="12" class="group"/>
+  <text x="897" y="253" class="group-label">フォーマル検証</text>
+  <rect x="35" y="582" width="320" height="190" rx="12" class="group"/>
+  <text x="47" y="603" class="group-label">回帰・UVM ライブラリ</text>
+  <rect x="445" y="556" width="350" height="216" rx="12" class="group"/>
+  <text x="457" y="577" class="group-label">ミックスドシグナル・協調シミュレーション</text>
+  <rect x="885" y="582" width="320" height="112" rx="12" class="group"/>
+  <text x="897" y="603" class="group-label">未達カバレッジの分析</text>
+  <rect x="35" y="794" width="1170" height="104" rx="12" class="group"/>
+  <text x="47" y="815" class="group-label">検証環境と操作画面（上の各ツールをまとめて使う）</text>
 
-  <rect x="385" y="250" width="270" height="100" class="main"/>
-  <text x="520" y="290" class="main-label">kirimasim</text>
-  <text x="520" y="316" class="detail">SystemVerilog シミュレータ</text>
-  <text x="520" y="336" class="detail">このリポジトリ</text>
+  <path class="link fork" d="M620 240 L620 170"/>
+  <path class="head" d="M615 170 H625 L620 161 Z"/>
+  <text x="630" y="186" class="edge">派生元</text>
+  <path class="link fork" d="M1045 264 L1045 170"/>
+  <path class="head" d="M1040 170 H1050 L1045 161 Z"/>
+  <text x="1055" y="186" class="edge">派生元</text>
+  <path class="link" d="M620 376 L620 325"/>
+  <path class="head" d="M615 325 H625 L620 316 Z"/>
+  <text x="630" y="350" class="edge">フロントエンド</text>
+  <path class="link" d="M897 379 L840 379 L840 278 L804 278"/>
+  <path class="head" d="M804 273 V283 L795 278 Z"/>
+  <path class="link" d="M355 410 L436 410"/>
+  <path class="head" d="M436 405 V415 L445 410 Z"/>
+  <text x="400" y="402" class="edge mid">実行</text>
+  <path class="link" d="M897 440 L804 440"/>
+  <path class="head" d="M804 435 V445 L795 440 Z"/>
+  <text x="840" y="432" class="edge mid">再生</text>
+  <path class="link" d="M885 644 L840 644 L840 470 L804 470"/>
+  <path class="head" d="M804 465 V475 L795 470 Z"/>
+  <text x="848" y="540" class="edge">結果を読む</text>
+  <path class="link" d="M355 732 L400 732 L400 466 L436 466"/>
+  <path class="head" d="M436 461 V471 L445 466 Z"/>
+  <text x="408" y="540" class="edge">実行</text>
+  <path class="link" d="M310 612 L310 547"/>
+  <path class="head" d="M305 547 H315 L310 538 Z"/>
+  <text x="300" y="564" class="edge end">比較に使う</text>
+  <path class="link" d="M1160 612 L1160 517"/>
+  <path class="head" d="M1155 517 H1165 L1160 508 Z"/>
+  <text x="1150" y="549" class="edge end">到達例と証明を探す</text>
+  <path class="link" d="M768 486 L768 577"/>
+  <path class="head" d="M763 577 H773 L768 586 Z"/>
+  <text x="758" y="524" class="edge end">--vpi で読み込み</text>
+  <path class="link" d="M705 656 L705 687"/>
+  <path class="head" d="M700 687 H710 L705 696 Z"/>
+  <text x="713" y="682" class="edge">C API</text>
+  <path class="link planned" d="M565 696 L565 665"/>
+  <path class="head" d="M560 665 H570 L565 656 Z"/>
+  <text x="556" y="682" class="edge end">FMU（計画）</text>
+  <path class="link" d="M363 856 L448 856"/>
+  <path class="head" d="M448 851 V861 L457 856 Z"/>
+  <text x="410" y="848" class="edge mid">案件を作成</text>
+  <path class="link" d="M877 856 L792 856"/>
+  <path class="head" d="M792 851 V861 L783 856 Z"/>
+  <text x="830" y="848" class="edge mid">案件を作成</text>
 
-  <rect x="35" y="257" width="270" height="86" class="tool"/>
-  <text x="170" y="287" class="label">kirimasim-regress</text>
-  <text x="170" y="311" class="detail">検証計画を実行して</text>
-  <text x="170" y="331" class="detail">Excel の報告書を書く</text>
-
-  <rect x="737" y="176" width="273" height="72" class="tests"/>
-  <text x="873.5" y="205" class="label">kirimasim-tests</text>
-  <text x="873.5" y="229" class="detail">IEEE 1800-2023 の適合テスト</text>
-  <rect x="737" y="264" width="273" height="72" class="tests"/>
-  <text x="873.5" y="293" class="label">kirimasim-uvm-tests</text>
-  <text x="873.5" y="317" class="detail">IEEE 1800.2 (UVM) の適合テスト</text>
-  <rect x="737" y="352" width="273" height="72" class="tests"/>
-  <text x="873.5" y="381" class="label">lsi-verification-handbook</text>
-  <text x="873.5" y="405" class="detail">動かせる RTL の例</text>
-
-  <rect x="385" y="536" width="270" height="86" class="tool"/>
-  <text x="520" y="566" class="label">kirimasim-ams</text>
-  <text x="520" y="590" class="detail">混合信号用の VPI ブリッジ</text>
-  <text x="520" y="610" class="detail">Icarus Verilog でも動く</text>
-  <rect x="737" y="543" width="273" height="72" class="sister"/>
-  <text x="873.5" y="572" class="label">kirimaspice</text>
-  <text x="873.5" y="596" class="detail">SPICE 回路シミュレータ</text>
-  <path class="link planned" d="M 305 579 H 385"/>
-  <text x="345" y="569" class="edge middle" style="font-size: 12px">FMU を実行</text>
-  <text x="345" y="599" class="edge middle" style="font-size: 12px">（予定）</text>
-  <rect x="35" y="536" width="270" height="86" class="tool"/>
-  <text x="170" y="566" class="label">kirimasim-fmi</text>
-  <text x="170" y="590" class="detail">FMI 3 の連成のマスター</text>
-  <text x="170" y="610" class="detail">Python、いまは M0</text>
-  <path class="link" d="M 737 476 H 625 V 352"/>
-  <text x="681" y="466" class="edge middle">実行</text>
-  <rect x="737" y="440" width="273" height="72" class="tests"/>
-  <text x="873.5" y="469" class="label">kirimasim-bench</text>
-  <text x="873.5" y="493" class="detail">ほかのシミュレータと比べる</text>
-  <rect x="35" y="380" width="270" height="86" class="tool"/>
-  <text x="170" y="410" class="label">kirimasim-unr</text>
-  <text x="170" y="434" class="detail">未達点の探索と到達例の再生</text>
-  <text x="170" y="454" class="detail">到達不能の証明を検査</text>
-  <path class="link" d="M 305 423 H 450 V 350"/>
-  <text x="378" y="413" class="edge middle">結果を読む</text>
-
-  <text x="35" y="677" class="label" style="text-anchor: start">フォーマル検証、VS Code 拡張、UVM</text>
-  <rect x="24" y="695" width="242" height="83" class="front"/>
-  <text x="145" y="729" class="label" style="font-size: 16px">kirimasim-formal</text>
-  <text x="145" y="756" class="detail">InFormal のフォーク</text>
-  <rect x="274" y="695" width="242" height="83" class="front"/>
-  <text x="395" y="729" class="label" style="font-size: 16px">kirimasim-formal-native</text>
-  <text x="395" y="756" class="detail">Z3 による有界モデル検査</text>
-  <rect x="524" y="695" width="242" height="83" class="front"/>
-  <text x="645" y="729" class="label" style="font-size: 16px">kirimasim-formal-tests</text>
-  <text x="645" y="756" class="detail">2 方式の照合と反例の再生</text>
-  <rect x="774" y="695" width="242" height="83" class="front"/>
-  <text x="895" y="729" class="label" style="font-size: 16px">kirimasim-vscode</text>
-  <text x="895" y="756" class="detail">ツールの実行と結果の表示</text>
-  <rect x="24" y="786" width="492" height="83" class="front"/>
-  <text x="270" y="820" class="label" style="font-size: 16px">kirimasim-uvm-template</text>
-  <text x="270" y="847" class="detail">UVM 検証環境のテンプレート（プレリリース）</text>
-  <rect x="524" y="786" width="492" height="83" class="front"/>
-  <text x="770" y="820" class="label" style="font-size: 16px">kirima-uvm</text>
-  <text x="770" y="847" class="detail">公式版の互換モードと修正モードを持つ UVM ライブラリ</text>
+  <rect x="47" y="264" width="296" height="58" rx="12" class="tests"/>
+  <text x="195" y="289.98" class="label mid">kirimasim-tests</text>
+  <text x="195" y="307.7" class="detail mid">IEEE 1800-2023 適合テスト</text>
+  <rect x="47" y="330" width="296" height="58" rx="12" class="tests"/>
+  <text x="195" y="355.98" class="label mid">lsi-verification-handbook</text>
+  <text x="195" y="373.7" class="detail mid">実行可能な RTL サンプル</text>
+  <rect x="47" y="396" width="296" height="58" rx="12" class="tests"/>
+  <text x="195" y="421.98" class="label mid">kirimasim-bench</text>
+  <text x="195" y="439.7" class="detail mid">他のシミュレータと性能を比較</text>
+  <rect x="47" y="462" width="296" height="58" rx="12" class="tests"/>
+  <text x="195" y="487.98" class="label mid">kirimasim-uvm-tests</text>
+  <text x="195" y="505.7" class="detail mid">IEEE 1800.2 UVM 適合テスト</text>
+  <rect x="445" y="240" width="350" height="76" rx="12" class="front"/>
+  <text x="620" y="266.48" class="label mid">kurochan001/slang</text>
+  <text x="620" y="283.4" class="detail mid">タグで固定するフォーク</text>
+  <text x="620" y="301.4" class="detail mid">上流にない修正を含む</text>
+  <rect x="445" y="376" width="350" height="110" rx="12" class="main"/>
+  <text x="620" y="426.64" class="main-label mid">kirimasim</text>
+  <text x="620" y="450.8" class="detail mid">SystemVerilog シミュレータ</text>
+  <rect x="897" y="264" width="296" height="70" rx="12" class="formal"/>
+  <text x="1045" y="295.98" class="label mid">kirimasim-formal</text>
+  <text x="1045" y="313.7" class="detail mid">InFormal のフォーク</text>
+  <rect x="897" y="344" width="296" height="70" rx="12" class="formal"/>
+  <text x="1045" y="375.98" class="label mid">kirimasim-formal-native</text>
+  <text x="1045" y="393.7" class="detail mid">slang と Z3 の独自検査器</text>
+  <rect x="897" y="424" width="296" height="70" rx="12" class="formal"/>
+  <text x="1045" y="455.98" class="label mid">kirimasim-formal-tests</text>
+  <text x="1045" y="473.7" class="detail mid">2 つの検査器を共通の期待値で照合</text>
+  <rect x="47" y="612" width="296" height="66" rx="12" class="env"/>
+  <text x="195" y="641.98" class="label mid">kirima-uvm</text>
+  <text x="195" y="659.7" class="detail mid">公式版の互換・修正モード</text>
+  <rect x="47" y="694" width="296" height="66" rx="12" class="tool"/>
+  <text x="195" y="723.98" class="label mid">kirimasim-regress</text>
+  <text x="195" y="741.7" class="detail mid">検証計画を実行し Excel に報告</text>
+  <rect x="457" y="586" width="326" height="70" rx="12" class="tool"/>
+  <text x="620" y="617.98" class="label mid">kirimasim-ams</text>
+  <text x="620" y="635.7" class="detail mid">VPI ブリッジ。Icarus Verilog でも動作</text>
+  <rect x="457" y="696" width="156" height="64" rx="12" class="tool"/>
+  <text x="535" y="723.9" class="small mid">kirimasim-fmi</text>
+  <text x="535" y="741.2" class="detail mid">FMI 3 マスター</text>
+  <rect x="627" y="696" width="156" height="64" rx="12" class="sister"/>
+  <text x="705" y="723.9" class="small mid">kirimaspice</text>
+  <text x="705" y="741.2" class="detail mid">SPICE シミュレータ</text>
+  <rect x="897" y="612" width="296" height="70" rx="12" class="tool"/>
+  <text x="1045" y="643.98" class="label mid">kirimasim-unr</text>
+  <text x="1045" y="661.7" class="detail mid">到達可能・不能・未決着に分類</text>
+  <rect x="47" y="826" width="316" height="60" rx="12" class="env"/>
+  <text x="205" y="852.98" class="label mid">kirimasim-uvm-builder</text>
+  <text x="205" y="870.7" class="detail mid">ブラウザで UVM 案件の ZIP を作る</text>
+  <rect x="457" y="826" width="326" height="60" rx="12" class="env"/>
+  <text x="620" y="852.98" class="label mid">kirimasim-uvm-template</text>
+  <text x="620" y="870.7" class="detail mid">UVM 検証環境のテンプレート</text>
+  <rect x="877" y="826" width="316" height="60" rx="12" class="env"/>
+  <text x="1035" y="852.98" class="label mid">kirimasim-vscode</text>
+  <text x="1035" y="870.7" class="detail mid">VS Code 拡張。実行と結果の比較</text>
 </svg>
