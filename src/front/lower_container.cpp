@@ -1262,14 +1262,12 @@ void Lowerer::allocateEntry(const Place& place, slang::SourceLocation sl) {
 Val Lowerer::objectReference(const Place& place, bool isConst, slang::SourceLocation sl) {
     // The one place that makes object.ref (SIR_SPEC.md 5.8): the cell of a
     // property, of a leaf of a structure property or of an element of either,
-    // of an integral, real, string, class or container type.
+    // of any type but an event.
     if (place.kind != Place::Kind::Element) unsupported(sl, "reference to a part of a property");
     if (!place.receiver) throw std::logic_error("missing class receiver in lowering");
     const auto& field = design_.classes[place.container.object.index()].fields[place.leaf];
     const Type type = field.type;
-    const bool scalar = sir::isIntegral(type) || type.kind == sir::TypeKind::Real ||
-                        type.kind == sir::TypeKind::ShortReal || type.kind == sir::TypeKind::String;
-    if ((!sir::isContainer(type) && !sir::isClass(type) && !scalar) || field.constant)
+    if (type.kind == sir::TypeKind::Event || field.constant)
         unsupported(sl, "reference to a class property of this type");
     std::vector<Operand> args{Operand::classField({place.container.object, place.leaf}),
                               place.receiver->op};

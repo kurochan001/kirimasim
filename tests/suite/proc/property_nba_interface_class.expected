@@ -1,0 +1,161 @@
+plain property this now item 1
+  then item 2
+plain property inside now item 1
+  then item 2
+plain property handle now item 1
+  then item 2
+plain property nested now item 1
+  then item 2
+plain element this now item 1
+  then item 2
+plain element inside now item 1
+  then item 2
+plain element handle now item 1
+  then item 2
+plain element nested now item 1
+  then item 2
+plain element2 this now item 1
+  then item 2
+plain element2 inside now item 1
+  then item 2
+plain element2 handle now item 1
+  then item 2
+plain element2 nested now item 1
+  then item 2
+plain member this now item 1
+  then item 2
+plain member inside now item 1
+  then item 2
+plain member handle now item 1
+  then item 2
+plain member nested now item 1
+  then item 2
+plain inherited this now item 1
+  then item 2
+plain inherited inside now item 1
+  then item 2
+plain inherited handle now item 1
+  then item 2
+plain inherited nested now item 1
+  then item 2
+delay property this now item 1
+  still item 1
+  then item 2
+delay property inside now item 1
+  still item 1
+  then item 2
+delay property handle now item 1
+  still item 1
+  then item 2
+delay property nested now item 1
+  still item 1
+  then item 2
+delay element this now item 1
+  still item 1
+  then item 2
+delay element inside now item 1
+  still item 1
+  then item 2
+delay element handle now item 1
+  still item 1
+  then item 2
+delay element nested now item 1
+  still item 1
+  then item 2
+delay element2 this now item 1
+  still item 1
+  then item 2
+delay element2 inside now item 1
+  still item 1
+  then item 2
+delay element2 handle now item 1
+  still item 1
+  then item 2
+delay element2 nested now item 1
+  still item 1
+  then item 2
+delay member this now item 1
+  still item 1
+  then item 2
+delay member inside now item 1
+  still item 1
+  then item 2
+delay member handle now item 1
+  still item 1
+  then item 2
+delay member nested now item 1
+  still item 1
+  then item 2
+delay inherited this now item 1
+  still item 1
+  then item 2
+delay inherited inside now item 1
+  still item 1
+  then item 2
+delay inherited handle now item 1
+  still item 1
+  then item 2
+delay inherited nested now item 1
+  still item 1
+  then item 2
+event property this now item 1
+  still item 1
+  then item 2
+event property inside now item 1
+  still item 1
+  then item 2
+event property handle now item 1
+  still item 1
+  then item 2
+event property nested now item 1
+  still item 1
+  then item 2
+event element this now item 1
+  still item 1
+  then item 2
+event element inside now item 1
+  still item 1
+  then item 2
+event element handle now item 1
+  still item 1
+  then item 2
+event element nested now item 1
+  still item 1
+  then item 2
+event element2 this now item 1
+  still item 1
+  then item 2
+event element2 inside now item 1
+  still item 1
+  then item 2
+event element2 handle now item 1
+  still item 1
+  then item 2
+event element2 nested now item 1
+  still item 1
+  then item 2
+event member this now item 1
+  still item 1
+  then item 2
+event member inside now item 1
+  still item 1
+  then item 2
+event member handle now item 1
+  still item 1
+  then item 2
+event member nested now item 1
+  still item 1
+  then item 2
+event inherited this now item 1
+  still item 1
+  then item 2
+event inherited inside now item 1
+  still item 1
+  then item 2
+event inherited handle now item 1
+  still item 1
+  then item 2
+event inherited nested now item 1
+  still item 1
+  then item 2
+outside item 1 item 1

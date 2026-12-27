@@ -24,14 +24,16 @@ struct NbaStringChar {
     std::optional<std::int64_t> index;
     std::uint8_t byte = 0;
 };
-/// Numeric property selected when the statement ran (8.29, 10.4.2).
-/// first is a word offset, width describes the whole selected element.
+/// Property selected when the statement ran (8.29, 10.4.2). first is a word
+/// offset, width describes the whole selected element. A handle, of a string or
+/// an object, is one word of 64 bits, a root until the update applies.
 struct NbaProperty {
     ObjectCell field;
     std::size_t first;
     std::uint32_t width;
     bool fourState;
     std::span<const W4> value;
+    bool handle = false;
 };
 struct NbaWrite {
     SlotBits target;

@@ -1,0 +1,161 @@
+plain property this now none
+  then 50
+plain property inside now none
+  then 50
+plain property handle now none
+  then 50
+plain property nested now none
+  then 50
+plain element this now none
+  then 50
+plain element inside now none
+  then 50
+plain element handle now none
+  then 50
+plain element nested now none
+  then 50
+plain element2 this now none
+  then 50
+plain element2 inside now none
+  then 50
+plain element2 handle now none
+  then 50
+plain element2 nested now none
+  then 50
+plain member this now none
+  then 50
+plain member inside now none
+  then 50
+plain member handle now none
+  then 50
+plain member nested now none
+  then 50
+plain inherited this now none
+  then 50
+plain inherited inside now none
+  then 50
+plain inherited handle now none
+  then 50
+plain inherited nested now none
+  then 50
+delay property this now none
+  still none
+  then 50
+delay property inside now none
+  still none
+  then 50
+delay property handle now none
+  still none
+  then 50
+delay property nested now none
+  still none
+  then 50
+delay element this now none
+  still none
+  then 50
+delay element inside now none
+  still none
+  then 50
+delay element handle now none
+  still none
+  then 50
+delay element nested now none
+  still none
+  then 50
+delay element2 this now none
+  still none
+  then 50
+delay element2 inside now none
+  still none
+  then 50
+delay element2 handle now none
+  still none
+  then 50
+delay element2 nested now none
+  still none
+  then 50
+delay member this now none
+  still none
+  then 50
+delay member inside now none
+  still none
+  then 50
+delay member handle now none
+  still none
+  then 50
+delay member nested now none
+  still none
+  then 50
+delay inherited this now none
+  still none
+  then 50
+delay inherited inside now none
+  still none
+  then 50
+delay inherited handle now none
+  still none
+  then 50
+delay inherited nested now none
+  still none
+  then 50
+event property this now none
+  still none
+  then 50
+event property inside now none
+  still none
+  then 50
+event property handle now none
+  still none
+  then 50
+event property nested now none
+  still none
+  then 50
+event element this now none
+  still none
+  then 50
+event element inside now none
+  still none
+  then 50
+event element handle now none
+  still none
+  then 50
+event element nested now none
+  still none
+  then 50
+event element2 this now none
+  still none
+  then 50
+event element2 inside now none
+  still none
+  then 50
+event element2 handle now none
+  still none
+  then 50
+event element2 nested now none
+  still none
+  then 50
+event member this now none
+  still none
+  then 50
+event member inside now none
+  still none
+  then 50
+event member handle now none
+  still none
+  then 50
+event member nested now none
+  still none
+  then 50
+event inherited this now none
+  still none
+  then 50
+event inherited inside now none
+  still none
+  then 50
+event inherited handle now none
+  still none
+  then 50
+event inherited nested now none
+  still none
+  then 50
+outside none none

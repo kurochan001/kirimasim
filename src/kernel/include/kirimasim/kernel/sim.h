@@ -667,6 +667,10 @@ public:
     /// Typed interpretation belongs to the tier. The visitor sees only
     /// owned values: NBA snapshots, pending drivers and held storage.
     bool visitPendingValues(PendingValueVisitor visitor, void* frame) const noexcept;
+    /// The same for the handles that updates of properties hold: the field, one
+    /// of a string or an object, and its value.
+    bool visitPendingHandles(bool (*visitor)(void*, ObjectFieldId, W4) noexcept,
+                             void* frame) const noexcept;
     /// Tiers call after publishing a heap mutation, before the next SIR
     /// instruction. Native callbacks also drain at their return/wait boundary.
     /// During a monitor/guard walk, notices wait in the shared change queue.
@@ -2100,6 +2104,7 @@ private:
         ObjectPin owner;
         ObjectRef target;
         std::pmr::vector<W4> value;
+        bool handle = false;  ///< value names a string or an object.
     };
     struct CapturedNba {
         explicit CapturedNba(std::pmr::memory_resource* memory)

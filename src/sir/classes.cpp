@@ -670,9 +670,11 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                     const bool scalar = isIntegral(field.type) ||
                                         field.type.kind == TypeKind::Real ||
                                         field.type.kind == TypeKind::ShortReal ||
-                                        field.type.kind == TypeKind::String;
+                                        field.type.kind == TypeKind::String ||
+                                        field.type.kind == TypeKind::Chandle ||
+                                        field.type.kind == TypeKind::VirtualInterface;
                     if (field.constant || (!held && !scalar))
-                        bad("object.ref needs a variable container, class handle or scalar "
+                        bad("object.ref needs a variable container, handle or scalar "
                             "integral, real or string field");
                     else if (in.type != refTypeOf(field.type, in.type.readOnlyRef))
                         bad("object.ref has the wrong result type");

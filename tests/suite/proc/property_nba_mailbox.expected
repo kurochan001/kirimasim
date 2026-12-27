@@ -1,0 +1,161 @@
+plain property this now none
+  then holds 2
+plain property inside now none
+  then holds 2
+plain property handle now none
+  then holds 2
+plain property nested now none
+  then holds 2
+plain element this now none
+  then holds 2
+plain element inside now none
+  then holds 2
+plain element handle now none
+  then holds 2
+plain element nested now none
+  then holds 2
+plain element2 this now none
+  then holds 2
+plain element2 inside now none
+  then holds 2
+plain element2 handle now none
+  then holds 2
+plain element2 nested now none
+  then holds 2
+plain member this now none
+  then holds 2
+plain member inside now none
+  then holds 2
+plain member handle now none
+  then holds 2
+plain member nested now none
+  then holds 2
+plain inherited this now none
+  then holds 2
+plain inherited inside now none
+  then holds 2
+plain inherited handle now none
+  then holds 2
+plain inherited nested now none
+  then holds 2
+delay property this now none
+  still none
+  then holds 2
+delay property inside now none
+  still none
+  then holds 2
+delay property handle now none
+  still none
+  then holds 2
+delay property nested now none
+  still none
+  then holds 2
+delay element this now none
+  still none
+  then holds 2
+delay element inside now none
+  still none
+  then holds 2
+delay element handle now none
+  still none
+  then holds 2
+delay element nested now none
+  still none
+  then holds 2
+delay element2 this now none
+  still none
+  then holds 2
+delay element2 inside now none
+  still none
+  then holds 2
+delay element2 handle now none
+  still none
+  then holds 2
+delay element2 nested now none
+  still none
+  then holds 2
+delay member this now none
+  still none
+  then holds 2
+delay member inside now none
+  still none
+  then holds 2
+delay member handle now none
+  still none
+  then holds 2
+delay member nested now none
+  still none
+  then holds 2
+delay inherited this now none
+  still none
+  then holds 2
+delay inherited inside now none
+  still none
+  then holds 2
+delay inherited handle now none
+  still none
+  then holds 2
+delay inherited nested now none
+  still none
+  then holds 2
+event property this now none
+  still none
+  then holds 2
+event property inside now none
+  still none
+  then holds 2
+event property handle now none
+  still none
+  then holds 2
+event property nested now none
+  still none
+  then holds 2
+event element this now none
+  still none
+  then holds 2
+event element inside now none
+  still none
+  then holds 2
+event element handle now none
+  still none
+  then holds 2
+event element nested now none
+  still none
+  then holds 2
+event element2 this now none
+  still none
+  then holds 2
+event element2 inside now none
+  still none
+  then holds 2
+event element2 handle now none
+  still none
+  then holds 2
+event element2 nested now none
+  still none
+  then holds 2
+event member this now none
+  still none
+  then holds 2
+event member inside now none
+  still none
+  then holds 2
+event member handle now none
+  still none
+  then holds 2
+event member nested now none
+  still none
+  then holds 2
+event inherited this now none
+  still none
+  then holds 2
+event inherited inside now none
+  still none
+  then holds 2
+event inherited handle now none
+  still none
+  then holds 2
+event inherited nested now none
+  still none
+  then holds 2
+outside none none

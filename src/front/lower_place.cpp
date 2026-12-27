@@ -698,12 +698,12 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
         const auto field = sir::ClassFieldId{p.container.object, p.leaf};
         const auto& metadata = design_.classes[field.declaring.index()].fields[field.index];
         if (nonblocking || delay || event) {
-            // object.ref fixes the receiver and unpacked indices now. A
-            // packed selection still goes through the ordinary ref NBA, so
-            // it merges into the value present at delivery (10.4.2, 8.29).
+            // object.ref fixes the receiver and unpacked indices now, of a
+            // property of any type but a container or an event. A packed
+            // selection still goes through the ordinary ref NBA, so it
+            // merges into the value present at delivery (10.4.2, 8.29).
             const auto type = metadata.type;
-            if (metadata.constant || (!sir::isIntegral(type) && type.kind != sir::TypeKind::Real &&
-                                      type.kind != sir::TypeKind::ShortReal))
+            if (metadata.constant || sir::isContainer(type) || type.kind == sir::TypeKind::Event)
                 unsupported(sl, "class property nonblocking or delayed target");
             Place element = p;
             element.kind = Place::Kind::Element;

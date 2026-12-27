@@ -229,6 +229,10 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
                             (target.leaf != 0 || !isContainer(target.target) ||
                              target.target.detail != reference.detail))
                             bad("container reference target differs from its declared value type");
+                        if ((reference.object != kNone || isClass(target.target)) &&
+                            (target.leaf != 0 || !isClass(target.target) ||
+                             reference != classRefType(target.target.object)))
+                            bad("class reference target differs from its static view");
                         if constexpr (std::is_same_v<T, NbaRefBitsTarget>) {
                             if (!isIntegral(target.target) || !isIntegral(value) ||
                                 value.width == 0 ||

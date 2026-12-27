@@ -1,0 +1,161 @@
+plain property this now first
+  then text 1
+plain property inside now first
+  then text 2
+plain property handle now first
+  then text 3
+plain property nested now first
+  then text 4
+plain element this now first
+  then text 5
+plain element inside now first
+  then text 6
+plain element handle now first
+  then text 7
+plain element nested now first
+  then text 8
+plain element2 this now first
+  then text 9
+plain element2 inside now first
+  then text 10
+plain element2 handle now first
+  then text 11
+plain element2 nested now first
+  then text 12
+plain member this now first
+  then text 13
+plain member inside now first
+  then text 14
+plain member handle now first
+  then text 15
+plain member nested now first
+  then text 16
+plain inherited this now first
+  then text 17
+plain inherited inside now first
+  then text 18
+plain inherited handle now first
+  then text 19
+plain inherited nested now first
+  then text 20
+delay property this now first
+  still first
+  then text 21
+delay property inside now first
+  still first
+  then text 22
+delay property handle now first
+  still first
+  then text 23
+delay property nested now first
+  still first
+  then text 24
+delay element this now first
+  still first
+  then text 25
+delay element inside now first
+  still first
+  then text 26
+delay element handle now first
+  still first
+  then text 27
+delay element nested now first
+  still first
+  then text 28
+delay element2 this now first
+  still first
+  then text 29
+delay element2 inside now first
+  still first
+  then text 30
+delay element2 handle now first
+  still first
+  then text 31
+delay element2 nested now first
+  still first
+  then text 32
+delay member this now first
+  still first
+  then text 33
+delay member inside now first
+  still first
+  then text 34
+delay member handle now first
+  still first
+  then text 35
+delay member nested now first
+  still first
+  then text 36
+delay inherited this now first
+  still first
+  then text 37
+delay inherited inside now first
+  still first
+  then text 38
+delay inherited handle now first
+  still first
+  then text 39
+delay inherited nested now first
+  still first
+  then text 40
+event property this now first
+  still first
+  then text 41
+event property inside now first
+  still first
+  then text 42
+event property handle now first
+  still first
+  then text 43
+event property nested now first
+  still first
+  then text 44
+event element this now first
+  still first
+  then text 45
+event element inside now first
+  still first
+  then text 46
+event element handle now first
+  still first
+  then text 47
+event element nested now first
+  still first
+  then text 48
+event element2 this now first
+  still first
+  then text 49
+event element2 inside now first
+  still first
+  then text 50
+event element2 handle now first
+  still first
+  then text 51
+event element2 nested now first
+  still first
+  then text 52
+event member this now first
+  still first
+  then text 53
+event member inside now first
+  still first
+  then text 54
+event member handle now first
+  still first
+  then text 55
+event member nested now first
+  still first
+  then text 56
+event inherited this now first
+  still first
+  then text 57
+event inherited inside now first
+  still first
+  then text 58
+event inherited handle now first
+  still first
+  then text 59
+event inherited nested now first
+  still first
+  then text 60
+outside first first

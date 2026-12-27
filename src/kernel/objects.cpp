@@ -397,8 +397,8 @@ ObjectResult<ObjectCell> Heap::objectCell(ObjectToken value, ObjectFieldId field
     if (layouts_[layout.index()].words.empty()) return {{}, ObjectError::InvalidField};
     return {{objects_.get(value.bits)->fields[index.value], layout}, ObjectError::None};
 }
-ObjectResult<ObjectRef> Heap::numericProperty(ObjectCell field, std::size_t first,
-                                              std::uint32_t width, bool fourState) const noexcept {
+ObjectResult<ObjectRef> Heap::nbaProperty(ObjectCell field, std::size_t first, std::uint32_t width,
+                                          bool fourState, bool handle) const noexcept {
     const auto* cell = cells_.get(field.cell.bits);
     if (!cell || cell->layout != field.layout || !cell->objectOwner || !width)
         return {{}, ObjectError::InvalidField};
@@ -416,7 +416,7 @@ ObjectResult<ObjectRef> Heap::numericProperty(ObjectCell field, std::size_t firs
         return {{}, ObjectError::InvalidField};
     for (std::uint32_t i = 0; i < count; ++i) {
         const auto& word = words[first + i];
-        if (word.nested != kNone || word.string || word.object != kNone || word.event ||
+        if (word.nested != kNone || word.event || (word.string || word.object != kNone) != handle ||
             word.fourState != fourState || word.mask != mask(std::min(64U, width - i * 64U)))
             return {{}, ObjectError::InvalidField};
     }

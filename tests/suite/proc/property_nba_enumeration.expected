@@ -1,0 +1,161 @@
+plain property this now IDLE
+  then BUSY
+plain property inside now IDLE
+  then BUSY
+plain property handle now IDLE
+  then BUSY
+plain property nested now IDLE
+  then BUSY
+plain element this now IDLE
+  then BUSY
+plain element inside now IDLE
+  then BUSY
+plain element handle now IDLE
+  then BUSY
+plain element nested now IDLE
+  then BUSY
+plain element2 this now IDLE
+  then BUSY
+plain element2 inside now IDLE
+  then BUSY
+plain element2 handle now IDLE
+  then BUSY
+plain element2 nested now IDLE
+  then BUSY
+plain member this now IDLE
+  then BUSY
+plain member inside now IDLE
+  then BUSY
+plain member handle now IDLE
+  then BUSY
+plain member nested now IDLE
+  then BUSY
+plain inherited this now IDLE
+  then BUSY
+plain inherited inside now IDLE
+  then BUSY
+plain inherited handle now IDLE
+  then BUSY
+plain inherited nested now IDLE
+  then BUSY
+delay property this now IDLE
+  still IDLE
+  then BUSY
+delay property inside now IDLE
+  still IDLE
+  then BUSY
+delay property handle now IDLE
+  still IDLE
+  then BUSY
+delay property nested now IDLE
+  still IDLE
+  then BUSY
+delay element this now IDLE
+  still IDLE
+  then BUSY
+delay element inside now IDLE
+  still IDLE
+  then BUSY
+delay element handle now IDLE
+  still IDLE
+  then BUSY
+delay element nested now IDLE
+  still IDLE
+  then BUSY
+delay element2 this now IDLE
+  still IDLE
+  then BUSY
+delay element2 inside now IDLE
+  still IDLE
+  then BUSY
+delay element2 handle now IDLE
+  still IDLE
+  then BUSY
+delay element2 nested now IDLE
+  still IDLE
+  then BUSY
+delay member this now IDLE
+  still IDLE
+  then BUSY
+delay member inside now IDLE
+  still IDLE
+  then BUSY
+delay member handle now IDLE
+  still IDLE
+  then BUSY
+delay member nested now IDLE
+  still IDLE
+  then BUSY
+delay inherited this now IDLE
+  still IDLE
+  then BUSY
+delay inherited inside now IDLE
+  still IDLE
+  then BUSY
+delay inherited handle now IDLE
+  still IDLE
+  then BUSY
+delay inherited nested now IDLE
+  still IDLE
+  then BUSY
+event property this now IDLE
+  still IDLE
+  then BUSY
+event property inside now IDLE
+  still IDLE
+  then BUSY
+event property handle now IDLE
+  still IDLE
+  then BUSY
+event property nested now IDLE
+  still IDLE
+  then BUSY
+event element this now IDLE
+  still IDLE
+  then BUSY
+event element inside now IDLE
+  still IDLE
+  then BUSY
+event element handle now IDLE
+  still IDLE
+  then BUSY
+event element nested now IDLE
+  still IDLE
+  then BUSY
+event element2 this now IDLE
+  still IDLE
+  then BUSY
+event element2 inside now IDLE
+  still IDLE
+  then BUSY
+event element2 handle now IDLE
+  still IDLE
+  then BUSY
+event element2 nested now IDLE
+  still IDLE
+  then BUSY
+event member this now IDLE
+  still IDLE
+  then BUSY
+event member inside now IDLE
+  still IDLE
+  then BUSY
+event member handle now IDLE
+  still IDLE
+  then BUSY
+event member nested now IDLE
+  still IDLE
+  then BUSY
+event inherited this now IDLE
+  still IDLE
+  then BUSY
+event inherited inside now IDLE
+  still IDLE
+  then BUSY
+event inherited handle now IDLE
+  still IDLE
+  then BUSY
+event inherited nested now IDLE
+  still IDLE
+  then BUSY
+outside IDLE IDLE

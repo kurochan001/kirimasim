@@ -108,6 +108,65 @@ TEST(NbaPayload, PropertyKeepsItsOwnerAndMergesIntoTheLiveElementAtDelivery) {
         }
 }
 
+TEST(NbaPayload, HandleOfAPropertyIsVisitedUntilTheUpdateApplies) {
+    k::Context c;
+    const auto p = origin(c);
+    auto& heap = c.heap();
+    auto& scheduler = c.scheduler();
+    k::HeapWord string;
+    string.string = true;
+    k::HeapWord event;
+    event.event = true;
+    const auto text = heap.addLayout({&string, 1});
+    const auto number = heap.addLayout(std::array{k::HeapWord{}});
+    const auto trigger = heap.addLayout({&event, 1});
+    ASSERT_TRUE(text);
+    ASSERT_TRUE(number);
+    ASSERT_TRUE(trigger);
+    const std::array<k::ObjectField, 3> fields{{{text.value}, {number.value}, {trigger.value}}};
+    k::ObjectClass type;
+    type.name = "Named";
+    type.fields = fields;
+    ASSERT_EQ(heap.addClasses({&type, 1}), k::ObjectError::None);
+    k::Rng rng;
+    auto made = heap.newObject(k::ObjectClassId{0}, rng);
+    ASSERT_TRUE(made);
+    const auto cell = [&](std::uint32_t field) {
+        return heap.objectCell(made.value.token(), {k::ObjectClassId{0}, field}).value;
+    };
+    // A handle goes into a field of handles only, and nothing else does.
+    const k::W4 value{77, 0};
+    const auto write = [&](std::uint32_t field, bool handle) {
+        const k::NbaWrite item{
+            {k::kNone}, {}, {}, k::NbaProperty{cell(field), 0, 64, false, {&value, 1}, handle}};
+        return scheduler.captureNba(p, {&item, 1});
+    };
+    EXPECT_EQ(write(0, false).error, k::NbaError::InvalidTarget);
+    EXPECT_EQ(write(1, true).error, k::NbaError::InvalidTarget);
+    EXPECT_EQ(write(2, false).error, k::NbaError::InvalidTarget);
+    EXPECT_EQ(write(2, true).error, k::NbaError::InvalidTarget);
+    const auto seen = [&] {
+        std::vector<std::uint64_t> values;
+        EXPECT_TRUE(scheduler.visitPendingHandles(
+            [](void* frame, k::ObjectFieldId field, k::W4 item) noexcept {
+                if (field.index != 0) return false;
+                static_cast<std::vector<std::uint64_t>*>(frame)->push_back(item.a);
+                return true;
+            },
+            &values));
+        return values;
+    };
+    const auto numeric = write(1, false);
+    ASSERT_TRUE(numeric);
+    EXPECT_TRUE(seen().empty());
+    const auto handle = write(0, true);
+    ASSERT_TRUE(handle);
+    EXPECT_EQ(seen(), std::vector<std::uint64_t>{77});
+    ASSERT_EQ(scheduler.discardNba(handle.ticket), k::NbaError::None);
+    EXPECT_TRUE(seen().empty());
+    ASSERT_EQ(scheduler.discardNba(numeric.ticket), k::NbaError::None);
+}
+
 TEST(NbaPayload, InvalidPropertyBatchRollsBackAndDiscardDropsThePin) {
     k::Context c;
     const auto p = origin(c);

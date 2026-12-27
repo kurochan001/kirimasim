@@ -186,7 +186,7 @@ staged construction, inheritance, direct and virtual methods, waiting tasks,
 shallow copies and retained receivers. Each specialization shares its own static properties.
 You can update a selected bit of a property, pass a supported property to a function
 by `ref`, trigger a scalar event field and wait for `obj.ready` in a procedure.
-The [class limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) include nonblocking assignments to string, handle, container and structure properties,
+The [class limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) include nonblocking assignments to event and container properties and to whole arrays and structures in objects,
 and `@*` and continuous assignments that depend on object state. They may read a handle itself, as `h == null` does.
 
 ### Can an explicitly clocked process use class objects?

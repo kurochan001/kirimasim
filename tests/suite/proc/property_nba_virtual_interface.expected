@@ -1,0 +1,161 @@
+plain property this now bus 1
+  then bus 2
+plain property inside now bus 1
+  then bus 2
+plain property handle now bus 1
+  then bus 2
+plain property nested now bus 1
+  then bus 2
+plain element this now bus 1
+  then bus 2
+plain element inside now bus 1
+  then bus 2
+plain element handle now bus 1
+  then bus 2
+plain element nested now bus 1
+  then bus 2
+plain element2 this now bus 1
+  then bus 2
+plain element2 inside now bus 1
+  then bus 2
+plain element2 handle now bus 1
+  then bus 2
+plain element2 nested now bus 1
+  then bus 2
+plain member this now bus 1
+  then bus 2
+plain member inside now bus 1
+  then bus 2
+plain member handle now bus 1
+  then bus 2
+plain member nested now bus 1
+  then bus 2
+plain inherited this now bus 1
+  then bus 2
+plain inherited inside now bus 1
+  then bus 2
+plain inherited handle now bus 1
+  then bus 2
+plain inherited nested now bus 1
+  then bus 2
+delay property this now bus 1
+  still bus 1
+  then bus 2
+delay property inside now bus 1
+  still bus 1
+  then bus 2
+delay property handle now bus 1
+  still bus 1
+  then bus 2
+delay property nested now bus 1
+  still bus 1
+  then bus 2
+delay element this now bus 1
+  still bus 1
+  then bus 2
+delay element inside now bus 1
+  still bus 1
+  then bus 2
+delay element handle now bus 1
+  still bus 1
+  then bus 2
+delay element nested now bus 1
+  still bus 1
+  then bus 2
+delay element2 this now bus 1
+  still bus 1
+  then bus 2
+delay element2 inside now bus 1
+  still bus 1
+  then bus 2
+delay element2 handle now bus 1
+  still bus 1
+  then bus 2
+delay element2 nested now bus 1
+  still bus 1
+  then bus 2
+delay member this now bus 1
+  still bus 1
+  then bus 2
+delay member inside now bus 1
+  still bus 1
+  then bus 2
+delay member handle now bus 1
+  still bus 1
+  then bus 2
+delay member nested now bus 1
+  still bus 1
+  then bus 2
+delay inherited this now bus 1
+  still bus 1
+  then bus 2
+delay inherited inside now bus 1
+  still bus 1
+  then bus 2
+delay inherited handle now bus 1
+  still bus 1
+  then bus 2
+delay inherited nested now bus 1
+  still bus 1
+  then bus 2
+event property this now bus 1
+  still bus 1
+  then bus 2
+event property inside now bus 1
+  still bus 1
+  then bus 2
+event property handle now bus 1
+  still bus 1
+  then bus 2
+event property nested now bus 1
+  still bus 1
+  then bus 2
+event element this now bus 1
+  still bus 1
+  then bus 2
+event element inside now bus 1
+  still bus 1
+  then bus 2
+event element handle now bus 1
+  still bus 1
+  then bus 2
+event element nested now bus 1
+  still bus 1
+  then bus 2
+event element2 this now bus 1
+  still bus 1
+  then bus 2
+event element2 inside now bus 1
+  still bus 1
+  then bus 2
+event element2 handle now bus 1
+  still bus 1
+  then bus 2
+event element2 nested now bus 1
+  still bus 1
+  then bus 2
+event member this now bus 1
+  still bus 1
+  then bus 2
+event member inside now bus 1
+  still bus 1
+  then bus 2
+event member handle now bus 1
+  still bus 1
+  then bus 2
+event member nested now bus 1
+  still bus 1
+  then bus 2
+event inherited this now bus 1
+  still bus 1
+  then bus 2
+event inherited inside now bus 1
+  still bus 1
+  then bus 2
+event inherited handle now bus 1
+  still bus 1
+  then bus 2
+event inherited nested now bus 1
+  still bus 1
+  then bus 2
+outside bus 1 bus 1

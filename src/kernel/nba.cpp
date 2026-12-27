@@ -92,8 +92,8 @@ NbaCapture Scheduler::captureNba(ProcessId origin, std::span<const NbaWrite> wri
             }
             if (write.property) {
                 const auto& prop = *write.property;
-                const auto target =
-                    ctx_.heap().numericProperty(prop.field, prop.first, prop.width, prop.fourState);
+                const auto target = ctx_.heap().nbaProperty(prop.field, prop.first, prop.width,
+                                                            prop.fourState, prop.handle);
                 if (!target) return {{}, NbaError::InvalidTarget};
                 auto owner = ctx_.heap().pinObject(target.value.object);
                 if (!owner) return {{}, NbaError::ResourceLimit};
@@ -102,7 +102,8 @@ NbaCapture Scheduler::captureNba(ProcessId origin, std::span<const NbaWrite> wri
                 staged.properties.push_back(
                     {std::move(owner.value),
                      target.value,
-                     {prop.value.begin(), prop.value.end(), ctx_.heap().memoryResource()}});
+                     {prop.value.begin(), prop.value.end(), ctx_.heap().memoryResource()},
+                     prop.handle});
                 staged.fields.push_back({write.target, 0, 0, {}, index});
                 continue;
             }

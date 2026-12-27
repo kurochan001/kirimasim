@@ -1,0 +1,161 @@
+plain property this now 1.5
+  then 2.5
+plain property inside now 1.5
+  then 2.5
+plain property handle now 1.5
+  then 2.5
+plain property nested now 1.5
+  then 2.5
+plain element this now 1.5
+  then 2.5
+plain element inside now 1.5
+  then 2.5
+plain element handle now 1.5
+  then 2.5
+plain element nested now 1.5
+  then 2.5
+plain element2 this now 1.5
+  then 2.5
+plain element2 inside now 1.5
+  then 2.5
+plain element2 handle now 1.5
+  then 2.5
+plain element2 nested now 1.5
+  then 2.5
+plain member this now 1.5
+  then 2.5
+plain member inside now 1.5
+  then 2.5
+plain member handle now 1.5
+  then 2.5
+plain member nested now 1.5
+  then 2.5
+plain inherited this now 1.5
+  then 2.5
+plain inherited inside now 1.5
+  then 2.5
+plain inherited handle now 1.5
+  then 2.5
+plain inherited nested now 1.5
+  then 2.5
+delay property this now 1.5
+  still 1.5
+  then 2.5
+delay property inside now 1.5
+  still 1.5
+  then 2.5
+delay property handle now 1.5
+  still 1.5
+  then 2.5
+delay property nested now 1.5
+  still 1.5
+  then 2.5
+delay element this now 1.5
+  still 1.5
+  then 2.5
+delay element inside now 1.5
+  still 1.5
+  then 2.5
+delay element handle now 1.5
+  still 1.5
+  then 2.5
+delay element nested now 1.5
+  still 1.5
+  then 2.5
+delay element2 this now 1.5
+  still 1.5
+  then 2.5
+delay element2 inside now 1.5
+  still 1.5
+  then 2.5
+delay element2 handle now 1.5
+  still 1.5
+  then 2.5
+delay element2 nested now 1.5
+  still 1.5
+  then 2.5
+delay member this now 1.5
+  still 1.5
+  then 2.5
+delay member inside now 1.5
+  still 1.5
+  then 2.5
+delay member handle now 1.5
+  still 1.5
+  then 2.5
+delay member nested now 1.5
+  still 1.5
+  then 2.5
+delay inherited this now 1.5
+  still 1.5
+  then 2.5
+delay inherited inside now 1.5
+  still 1.5
+  then 2.5
+delay inherited handle now 1.5
+  still 1.5
+  then 2.5
+delay inherited nested now 1.5
+  still 1.5
+  then 2.5
+event property this now 1.5
+  still 1.5
+  then 2.5
+event property inside now 1.5
+  still 1.5
+  then 2.5
+event property handle now 1.5
+  still 1.5
+  then 2.5
+event property nested now 1.5
+  still 1.5
+  then 2.5
+event element this now 1.5
+  still 1.5
+  then 2.5
+event element inside now 1.5
+  still 1.5
+  then 2.5
+event element handle now 1.5
+  still 1.5
+  then 2.5
+event element nested now 1.5
+  still 1.5
+  then 2.5
+event element2 this now 1.5
+  still 1.5
+  then 2.5
+event element2 inside now 1.5
+  still 1.5
+  then 2.5
+event element2 handle now 1.5
+  still 1.5
+  then 2.5
+event element2 nested now 1.5
+  still 1.5
+  then 2.5
+event member this now 1.5
+  still 1.5
+  then 2.5
+event member inside now 1.5
+  still 1.5
+  then 2.5
+event member handle now 1.5
+  still 1.5
+  then 2.5
+event member nested now 1.5
+  still 1.5
+  then 2.5
+event inherited this now 1.5
+  still 1.5
+  then 2.5
+event inherited inside now 1.5
+  still 1.5
+  then 2.5
+event inherited handle now 1.5
+  still 1.5
+  then 2.5
+event inherited nested now 1.5
+  still 1.5
+  then 2.5
+outside 1.5 1.5

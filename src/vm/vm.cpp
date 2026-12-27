@@ -3904,10 +3904,9 @@ private:
                         return;
                     } else {
                         const auto reference = value(operand(target.reference));
-                        const bool property =
-                            isPropertyRef(reference) && !readonlyRef(reference) &&
-                            target.leaf == 0 && target.dims.empty() &&
-                            (sir::isIntegral(target.target) || isRealType(target.target));
+                        const bool property = isPropertyRef(reference) && !readonlyRef(reference) &&
+                                              target.leaf == 0 && target.dims.empty() &&
+                                              nbaPropertyType(target.target);
                         if (property) {
                             if (!reference.a) return;
                         } else {
@@ -3982,6 +3981,10 @@ private:
                         if (property) {
                             auto& entry = captured.emplace_back();
                             entry.target = {kernel::kNone, 0, lsb, width};
+                            if (!objectWords(origin, in, target.target, data, true)) {
+                                valid = false;
+                                return;
+                            }
                             entry.propertyValue = std::move(data);
                             entry.property =
                                 propertyPayload(reference, target.target, entry.propertyValue);
@@ -5157,6 +5160,25 @@ private:
         // fields, never arbitrary words that happen to resemble handles.
         return rootActivation(vars);
     }
+    static bool rootPendingHandle(void* frame, kernel::ObjectFieldId field, W4 value) noexcept {
+        auto& vm = *static_cast<Interpreter*>(frame);
+        const auto& type = vm.d_.classes[field.declaring.index()].fields[field.index].type;
+        try {
+            if (!sir::isClass(type)) {
+                vm.stringRoots_.push_back(value.a);
+                return true;
+            }
+            const auto object =
+                vm.heap_.wordObject(value, kernel::ObjectClassId{type.object.index()});
+            if (!object) return false;
+            vm.rootObject(object.value.bits);
+            return true;
+        } catch (const std::bad_alloc&) {
+            return false;
+        } catch (const std::length_error&) {
+            return false;
+        }
+    }
     static bool rootPendingValue(void* frame, kernel::SlotId slot,
                                  std::span<const std::uint64_t> values) noexcept {
         auto& vm = *static_cast<Interpreter*>(frame);
@@ -5514,7 +5536,8 @@ private:
                 }
             }
         }
-        if (!sched_.visitPendingValues(&rootPendingValue, this)) {
+        if (!sched_.visitPendingValues(&rootPendingValue, this) ||
+            !sched_.visitPendingHandles(&rootPendingHandle, this)) {
             collectionLimit(eventsOnly);
             return;
         }
@@ -11848,23 +11871,34 @@ private:
         return true;
     }
 
+    /// The types of the properties that an NBA may write: a container needs its
+    /// own copy, and an event its own binding.
+    static bool nbaPropertyType(sir::Type type) {
+        return !sir::isContainer(type) && type.kind != sir::TypeKind::Event;
+    }
     static kernel::NbaProperty propertyPayload(W4 ref, sir::Type type, std::span<const W4> data) {
         const auto width = sir::isIntegral(type)                   ? type.width
                            : type.kind == sir::TypeKind::ShortReal ? 32U
                                                                    : 64U;
-        return {{{ref.a}, refLayout(ref)}, refWord(ref), width, sir::isFourState(type), data};
+        return {{{ref.a}, refLayout(ref)},
+                refWord(ref),
+                width,
+                sir::isFourState(type),
+                data,
+                type.kind == sir::TypeKind::String || sir::isClass(type)};
     }
 
     // The existing reference instructions carry a selected element. The
     // scheduler owns the property and RHS, independent of this frame.
     bool issuePropertyNba(Frame& origin, const sir::Instr& in, W4 ref, sir::Type type,
-                          std::uint32_t lsb, std::uint32_t width, std::span<const W4> data,
+                          std::uint32_t lsb, std::uint32_t width, std::vector<W4> data,
                           std::uint64_t delay) {
-        if (readonlyRef(ref) || (!sir::isIntegral(type) && !isRealType(type))) {
-            designError(origin, in, "NBA target must refer to a writable numeric property");
+        if (readonlyRef(ref) || !nbaPropertyType(type)) {
+            designError(origin, in, "NBA target must refer to a writable property");
             return false;
         }
         if (!ref.a) return true;
+        if (!objectWords(origin, in, type, data, true)) return false;
         const kernel::NbaWrite write{
             {kernel::kNone, 0, lsb, width}, {}, {}, propertyPayload(ref, type, data)};
         const auto batch = sched_.captureNba(origin.kernelId, {&write, 1});
@@ -12002,7 +12036,8 @@ private:
             width = inside->n;
         }
         if (property)
-            return issuePropertyNba(origin, in, reference, formal.target, lsb, width, data, *delay);
+            return issuePropertyNba(origin, in, reference, formal.target, lsb, width,
+                                    std::move(data), *delay);
         if (sir::isContainer(type) && !nbaArray(origin, in, slot, base + *selected, data[0]))
             return false;
         nbaSlotWide(origin, slot, base + *selected, lsb, width, data.data(), *delay);

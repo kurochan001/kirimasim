@@ -2121,8 +2121,8 @@ bool Scheduler::visitPendingValues(PendingValueVisitor visitor, void* frame) con
     for (const CapturedNba& batch : capturedNbas_)
         if (batch.state != NbaState::Free)
             for (const NbaField& field : batch.fields) {
-                // Numeric values have no tracing edges. Each captured
-                // property holds a pin on the entire instance (8.29).
+                // Each captured property holds a pin on the entire instance
+                // (8.29), and visitPendingHandles gives its handle.
                 if (field.property != kNone) continue;
                 if (!visitor(frame, field.target.slot,
                              {batch.value.data() + field.offset, field.words}))
@@ -2150,6 +2150,15 @@ bool Scheduler::visitPendingValues(PendingValueVisitor visitor, void* frame) con
             }
         }
     }
+    return true;
+}
+
+bool Scheduler::visitPendingHandles(bool (*visitor)(void*, ObjectFieldId, W4) noexcept,
+                                    void* frame) const noexcept {
+    for (const CapturedNba& batch : capturedNbas_)
+        for (const CapturedProperty& property : batch.properties)
+            if (property.handle && !visitor(frame, property.target.field, property.value.front()))
+                return false;
     return true;
 }
 

@@ -143,10 +143,11 @@ bool classExecutionShapeSupported(const Design& d) {
         if (!scan(sub, processes + i, frame)) return false;
     }
     for (const auto& layout : d.nbaLayouts) {
-        // A numeric destination reference is resolved once at issue. The
+        // A handle written and a destination reference are values taken once
+        // at issue; a container of objects would need a copy of its own. The
         // event and its guard still have their own observer checks below.
         for (const auto type : layout.values)
-            if (objectType(d, type)) return false;
+            if (isContainer(type) && objectType(d, type)) return false;
         for (const auto& event : layout.events)
             if (!std::visit(
                     [&](const auto& item) {
@@ -172,8 +173,7 @@ bool classExecutionShapeSupported(const Design& d) {
                             return item.slot != kNone && observeSlot(item.slot);
                         else if constexpr (std::is_same_v<T, NbaRefTarget> ||
                                            std::is_same_v<T, NbaRefBitsTarget>)
-                            return isIntegral(item.target) || item.target.kind == TypeKind::Real ||
-                                   item.target.kind == TypeKind::ShortReal;
+                            return !isContainer(item.target) && item.target.kind != TypeKind::Event;
                         else
                             return std::is_same_v<T, NbaTriggerTarget>;
                     },
