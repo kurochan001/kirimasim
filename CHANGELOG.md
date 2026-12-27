@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Properties and sampled-value functions may read elements of queues, dynamic arrays and associative arrays and ask for their size and keys, select by an index known only at run time, and call automatic functions, which may read module variables, also inside `$sampled` and `$past` (16.5.1, 16.9.3; [ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
 - The clock of a concurrent assertion, of `expect` and of a clocking block may be any event control: an edge of an expression, as `@(posedge (a & b))`, of an array element or a call, a named event with `iff`, in a list or in an array, and the end points of a sequence, as `@(seq)` (9.4.2, 14.3, 16.5, 16.13.6; [SCHEDULER_SPEC](docs/spec/SCHEDULER_SPEC.md)).
 - `$readmemh`, `$readmemb`, `$writememh` and `$writememb` take dynamic arrays, queues, associative arrays with an integral index, and a row or a slice of any array, as `$readmemh("bank.hex", mem[i])` (21.4, 21.5; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md) 7).
 - Covergroups may sample at block events, as `covergroup cg @@(begin run or end job);`, where a named block, a task, a function or a method begins or ends (19.3). `type_option.strobe = 1` samples once at the end of the time step, and `type_option.distribute_first = 1` shares values out to bins before the `with` clause (19.5.1.1, 19.7.1). A covergroup may have no points (19.11) ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
@@ -52,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `const'` cast in a concurrent assertion of a module, in `$sampled` or in `$past` gives the current value, not the sample (16.5.1, #435).
 - The memory file tasks through a `ref` argument ended kirimasim with a signal when an object or a container holds the memory, and loaded row 0 when the actual was a row that does not exist (7.4.5, 13.5.2; #434).
 - A shallow copy of an object (`new h`) has null for the handle of its embedded covergroup (8.12). It kept the handle of the original, so that the copy sampled the covergroup of the original (#432).
 - A fixed-size array held by a queue or a dynamic array in a fixed-size array, as `a[1][0]` of `row_t a[2][$];`, can be used as a whole with constant indices. `%p` and a comparison ran on without an end and took more and more memory, and as an argument of a function it was an internal error (#431).

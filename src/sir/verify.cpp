@@ -705,9 +705,7 @@ private:
             if (r.slot.index() < d_.slots.size()) {
                 const auto& slot = d_.slot(r.slot);
                 const auto t = slot.type;
-                if (slot.dims.empty() &&
-                    (t.kind == TypeKind::Queue || t.kind == TypeKind::DynArray) &&
-                    t.detail.index() < d_.types.size()) {
+                if (slot.dims.empty() && isContainer(t) && t.detail.index() < d_.types.size()) {
                     const auto& row = d_.typeEntry(t.detail);
                     if (!row.fixedRow && isIntegral(row.value)) container = &row;
                 }
@@ -732,6 +730,8 @@ private:
                 bad("invalid typed default sample");
             const auto& source = d_.slot(r.slot);
             if (container) {
+                if (source.type.kind == TypeKind::Assoc && !input.elementInitials.empty())
+                    bad("a sampled associative array starts empty");
                 if ((container->maxElements &&
                      input.elementInitials.size() > container->maxElements) ||
                     std::ranges::any_of(input.elementInitials, [&](ConstId id) {
@@ -4871,19 +4871,19 @@ private:
                             } else {
                                 checkGuard(body, op, bad);
                             }
-                            const bool sampledCast =
-                                i >= 8 && propertyContainerCast(d_.subroutines[op.id]);
+                            const bool containers =
+                                i >= 8 && propertyContainerReads(d_.subroutines[op.id]);
                             for (const auto& block : d_.subroutines[op.id].blocks) {
                                 for (const auto& ins : block.instrs) {
                                     const bool call =
                                         ins.op == Op::Call && !ins.operands.empty() &&
                                         ins.operands.front().kind == Operand::Kind::Subroutine &&
                                         propertyFunction(d_, ins.operands.front().asSubroutine());
-                                    const bool cast = sampledCast && (ins.op == Op::ContainerRead ||
-                                                                      ins.op == Op::ContainerSize ||
-                                                                      ins.op == Op::DesignError);
+                                    const bool container =
+                                        containers &&
+                                        (propertyContainerOp(ins) || ins.op == Op::DesignError);
                                     if (!staticIntegralConditionOp(ins.op) && !countsBits(ins) &&
-                                        !propertyTime(ins) && !call && !cast)
+                                        !propertyTime(ins) && !call && !container)
                                         bad("concurrent property guard must be a pure integral "
                                             "expression");
                                     // Such a property takes a step later.

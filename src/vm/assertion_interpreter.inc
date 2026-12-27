@@ -427,18 +427,23 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
         if (i >= 8 && calls[i - 8]) continue;
         const auto& deps = depsOf(bodyOf(ops[i].asSubroutine()));
         if (deps.events || !deps.frames.empty() || !deps.refs.empty()) return false;
-        // A verified bit-stream cast reads private snapshots. It has no
-        // sensitivity to writes on the live heap.
-        if (deps.heap && (i == 5 || !sir::propertyContainerCast(d_.subroutines[ops[i].id])))
-            return false;
-        for (const auto& read : deps.reads) {
-            if (i == 5)
+        if (i == 5) {
+            if (deps.heap) return false;
+            for (const auto& read : deps.reads)
                 binding.disableInputs.push_back(kernelSlot(read.slot));
-            else if (std::ranges::contains(localSlots, kernelSlot(read.slot))) {
-                continue;
-            } else {
-                const auto from = kept.find(read.slot);
-                const auto slot = from == kept.end() ? read.slot : from->second;
+            continue;
+        }
+        // What the predicate reads itself: private samples, also those of
+        // containers, so it has no sensitivity to writes on the live heap. A
+        // function that it calls reads static variables as they are when it
+        // runs (16.5.1).
+        for (const auto& block : d_.subroutines[ops[i].id].blocks)
+            for (const auto& in : block.instrs) {
+                if (in.op != Op::Load && in.op != Op::LoadElem) continue;
+                const auto read = in.operands.front().asSlot();
+                if (std::ranges::contains(localSlots, kernelSlot(read))) continue;
+                const auto from = kept.find(read);
+                const auto slot = from == kept.end() ? read : from->second;
                 const auto row = std::ranges::find_if(d_.sampledInputs, [&](const auto& sample) {
                     return sample.current == slot ||
                            (sample.clock && (sample.clock->previous == slot ||
@@ -446,13 +451,12 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
                 });
                 if (row != d_.sampledInputs.end())
                     binding.sampledInputs.push_back(kernelSlot(row->source.slot));
-                else if (sir::isClockingInput(d_, read.slot))
+                else if (sir::isClockingInput(d_, read))
                     // The block samples it (16.18); read as it is now.
-                    binding.sampledInputs.push_back(kernelSlot(read.slot));
+                    binding.sampledInputs.push_back(kernelSlot(read));
                 else
                     return false;
             }
-        }
     }
     auto& runtime = propertyBindings_.emplace_back(PropertyRuntime{
         &frame, &site, {}, binding.predicates, std::move(localSlots), std::move(chunks), {}});

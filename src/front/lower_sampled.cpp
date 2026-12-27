@@ -207,6 +207,11 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
     row.clock = clock;
     const auto* init = source.kind == ast::SymbolKind::Net ? nullptr : declaredInitializer(source);
     if (sir::isContainer(type)) {
+        if (const auto& entry = design_.typeEntry(type.detail);
+            !design_.slot(slot).dims.empty() || entry.fixedRow || !sir::isIntegral(entry.value))
+            unsupported(sl, "a sampled container of this type");
+        if (type.kind == sir::TypeKind::Assoc && init)
+            unsupported(sl, "a sampled associative array with an initializer");
         row.initial = constant(type, 0).op.asConst();
         if (init) {
             const auto cv = constantValue(*init);
@@ -283,14 +288,36 @@ std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) {
     return kept->second;
 }
 
+namespace {
+
+// The containers whose samples a private slot holds: a copy of the elements
+// at the start of the time slot.
+bool isSampledContainer(const ast::Type& type) {
+    return type.isQueue() || type.kind == ast::SymbolKind::DynamicArrayType ||
+           type.isAssociativeArray();
+}
+
+// The questions about a container that read nothing but its sample.
+bool containerQuery(std::string_view name) {
+    constexpr std::array names{"$size",      "$left", "$right", "$low",  "$high",
+                               "$increment", "size",  "num",    "exists"};
+    return std::ranges::contains(names, name);
+}
+
+}  // namespace
+
 void Lowerer::bindSampledName(const ast::Expression& e,
                               const std::map<const ast::Expression*, const ast::Expression*>& bases,
                               const std::optional<sir::SampleClock>& clock, SampleReads& reads) {
     const auto* binding = &e;
     std::vector<const ast::FieldSymbol*> fields;
+    bool contained = false;  // In an element of a container.
     for (auto* part = &e; bases.contains(part);) {
         part = bases.at(part);
+        if (const auto* select = part->as_if<ast::ElementSelectExpression>())
+            contained = contained || isSampledContainer(select->value().type->getCanonicalType());
         if (!isUnpackedMember(*part)) continue;
+        if (contained) unsupported(e.sourceRange.start(), "a sampled container of this type");
         binding = part;
         const auto& member = part->as<ast::MemberAccessExpression>().member;
         fields.push_back(&member.as<ast::FieldSymbol>());
@@ -420,13 +447,61 @@ void Lowerer::bindCheckerReads(const ast::Statement& body, SampleReads& reads) {
     body.visit(visitor);
 }
 
+bool Lowerer::currentCast(const ast::Expression& e) {
+    const auto* cast = e.as_if<ast::ConversionExpression>();
+    return cast != nullptr && cast->isConstCast && !constantValue(e);
+}
+
+// The value of such a cast among sampled reads. The predicate of a property
+// reads samples only, so there a function of its own reads the value, as a
+// function that the property calls would.
+Val Lowerer::currentValue(const ast::Expression& cast) {
+    const auto at = cast.sourceRange.start();
+    const auto type = typeOf(*cast.type, at);
+    struct Restore {
+        Lowerer& lowerer;
+        const SampleReads* reads = std::exchange(lowerer.sampleReads_, nullptr);
+        PropertyClock* clock = std::exchange(lowerer.propertyClock_, nullptr);
+        std::optional<Body> body;
+        ~Restore() {
+            lowerer.sampleReads_ = reads;
+            lowerer.propertyClock_ = clock;
+            if (body) lowerer.b_ = std::move(*body);
+        }
+    };
+    const auto id = sir::SubroutineId{static_cast<std::uint32_t>(design_.subroutines.size())};
+    {
+        Restore restore{*this};
+        if (restore.clock == nullptr) return lowerExpr(cast);
+        sir::Subroutine function;
+        function.name = "$current." + std::to_string(id.index());
+        function.automatic = true;
+        function.instance = instance_;
+        function.returnType = type;
+        function.loc = loc(at);
+        function.blocks.resize(1);
+        design_.subroutines.push_back(std::move(function));
+        Body own;
+        own.isSub = true;
+        own.sub = id;
+        own.scale = b_.scale;
+        own.scope = b_.scope;
+        restore.body = std::exchange(b_, std::move(own));
+        terminate(sir::Op::Ret, {coerce(lowerExpr(cast), type, at).op}, at);
+    }
+    if (!sir::propertyFunction(design_, id)) unsupported(at, "a const cast of this form here");
+    return emit(sir::Op::Call, type, {sir::Operand::subroutine(id)}, at);
+}
+
 void Lowerer::bindSampleReads(const ast::Expression& expression,
                               const std::optional<sir::SampleClock>& clock, SampleReads* reads,
                               bool property) {
     // Unpacked bases are allowed only along the path to an integral
     // leaf. Keep the selects in order without evaluating any index here:
-    // each index expression gets its own sampled reads (16.5.1).
-    const bool indexed = property || propertyClock_ != nullptr;
+    // each index expression gets its own sampled reads (16.5.1). A gate of a
+    // history is no sample: the kernel tests it at the clock's change, and it
+    // reads static packed storage only.
+    const bool gate = reads == nullptr && !property;
     std::map<const ast::Expression*, const ast::Expression*> bases;
     const auto selectBase = [&](const ast::Expression& base, const ast::Expression& select) {
         if (base.kind != ast::ExpressionKind::NamedValue &&
@@ -440,8 +515,9 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
             const ast::Expression& e = node;
             const auto at = e.sourceRange.start();
             checkStack(at);
-            // A string that a match item passes to its call (16.11).
-            if (property && e.type->isString() && constantValue(e)) return;
+            // A string that a match item passes to its call (16.11), or the key
+            // of an associative array.
+            if (!gate && e.type->isString() && constantValue(e)) return;
             if (e.kind == ast::ExpressionKind::UnboundedLiteral) return;  // [9:$]
             if (!e.type->isIntegral() && !bases.contains(&e) &&
                 e.kind != ast::ExpressionKind::ValueRange)
@@ -451,8 +527,6 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 bases.emplace(overlay, &e);
                 for (const auto* part = &e; part != overlay;) {
                     if (const auto* select = part->template as_if<ast::ElementSelectExpression>()) {
-                        if (!indexed && !constInt(select->selector()))
-                            unsupported(at, "runtime selection in a sampled operand");
                         select->selector().visit(v);
                         part = &select->value();
                     } else {
@@ -483,6 +557,9 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         sym.kind == ast::SymbolKind::Specparam ||
                         sym.kind == ast::SymbolKind::EnumValue || assertionLocals_.contains(&sym))
                         break;
+                    // An automatic variable is sampled as its current value,
+                    // also where a past one is asked for (16.5.1).
+                    if (propertyClock_ == nullptr && !property && !gate && findFrameVar(sym)) break;
                     if ((sym.kind != ast::SymbolKind::Variable &&
                          sym.kind != ast::SymbolKind::Net &&
                          sym.kind != ast::SymbolKind::FormalArgument) ||
@@ -494,29 +571,37 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 }
                 case ast::ExpressionKind::ElementSelect: {
                     const auto& select = e.template as<ast::ElementSelectExpression>();
-                    if (!indexed && !constInt(select.selector()))
+                    if (gate && !constInt(select.selector()))
                         unsupported(at, "runtime selection in a sampled operand");
-                    if (indexed && select.value().type->getCanonicalType().kind ==
-                                       ast::SymbolKind::FixedSizeUnpackedArrayType) {
+                    if (const auto& from = select.value().type->getCanonicalType();
+                        !gate && (from.kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
+                                  isSampledContainer(from)))
                         selectBase(select.value(), e);
-                    }
                     break;
                 }
                 case ast::ExpressionKind::RangeSelect: {
                     const auto& range = e.template as<ast::RangeSelectExpression>();
-                    if (!constInt(range.left()) || !constInt(range.right()))
+                    if (gate && (!constInt(range.left()) || !constInt(range.right())))
                         unsupported(at, "runtime selection in a sampled operand");
                     break;
                 }
                 case ast::ExpressionKind::Call: {
                     const auto& called = e.template as<ast::CallExpression>();
                     const auto name = called.getSubroutineName();
-                    if (property && called.isSystemCall() &&
+                    if (gate) unsupported(at, "sampled operand of this form");
+                    // What a call asks of a container, it asks of the sample.
+                    if (called.isSystemCall() && !called.arguments().empty() &&
+                        containerQuery(name) &&
+                        isSampledContainer(called.arguments()[0]->type->getCanonicalType())) {
+                        selectBase(*called.arguments()[0], e);
+                        break;
+                    }
+                    if (called.isSystemCall() &&
                         (name == "$isunknown" || name == "$onehot0" || name == "$onehot" ||
                          name == "$countones" || name == "$countbits" || name == "$signed" ||
                          name == "$unsigned"))
                         break;
-                    if (property && !called.isSystemCall()) {
+                    if (!called.isSystemCall()) {
                         // The actual arguments are visited below and read their
                         // Preponed samples. The body runs on those values when
                         // the attempt evaluates this predicate (16.5.1, 16.6).
@@ -539,7 +624,9 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     }
                     // End points of sequences are current values (16.13.6);
                     // the simulation time is that of the match.
-                    if (property && sequenceMethods_.contains({&e, propertyClock_})) return;
+                    if (!clock && propertyClock_ != nullptr &&
+                        sequenceMethods_.contains({&e, propertyClock_}))
+                        return;
                     if (property && called.isSystemCall() && called.arguments().empty() &&
                         (name == "$time" || name == "$stime")) {
                         if (keptSamples_)
@@ -563,18 +650,16 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 case ast::ExpressionKind::IntegerLiteral:
                 case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral: break;
                 case ast::ExpressionKind::Conversion:
-                    if (capturedCasts_.contains(&e)) return;
-                    if (indexed) {
-                        if (const auto* value = singleElementCast(e)) {
-                            if (value->kind != ast::ExpressionKind::NamedValue &&
-                                value->kind != ast::ExpressionKind::HierarchicalValue)
-                                unsupported(at, "a sampled container without static storage");
-                            bases.emplace(value, &e);
-                        }
+                    if (capturedCasts_.contains(&e) || currentCast(e)) return;
+                    if (const auto* value = singleElementCast(e)) {
+                        if (value->kind != ast::ExpressionKind::NamedValue &&
+                            value->kind != ast::ExpressionKind::HierarchicalValue)
+                            unsupported(at, "a sampled container without static storage");
+                        bases.emplace(value, &e);
                     }
                     break;
                 case ast::ExpressionKind::MemberAccess:
-                    if (indexed && isUnpackedMember(e))
+                    if (isUnpackedMember(e))
                         selectBase(e.template as<ast::MemberAccessExpression>().value(), e);
                     break;
                 case ast::ExpressionKind::BinaryOp:

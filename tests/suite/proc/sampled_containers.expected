@@ -1,0 +1,9 @@
+6: q0 6 6 past 0 size 2 1 twice 2 0 past m 0 x i 0 0
+16: q0 7 7 past 6 size 4 2 twice 4 2 past m 1 x i 1 1
+26: q0 8 8 past 7 size 6 3 twice 6 4 past m 2 x i 2 0
+36: q0 9 9 past 8 size 8 4 twice 8 6 past m 3 x i 3 1
+46: q0 10 10 past 9 size 10 5 twice 10 8 past m x 0 i 4 x
+c1 25
+c2 5
+c3 25 35
+c4

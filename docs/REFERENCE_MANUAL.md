@@ -500,7 +500,11 @@ Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`
 `intersect`, `within`, `throughout` and `first_match`; properties take `not`, `and`, `or`,
 `implies`, `iff`, the implications and followed-by operators, `if`/`else`, `case`,
 `nexttime`, `always`, `eventually`, the `until` family and `sync_accept_on`/`sync_reject_on`,
-with their strong forms; named sequences and properties take arguments. `$rose`, `$fell`,
+with their strong forms; named sequences and properties take arguments.
+The clock may be any event control: an edge of a signal or of an expression, a
+named event, a clocking block or the end of a sequence, alone or in a list. Operands
+may read variables, elements and sizes of arrays, queues and associative arrays, and
+call automatic functions; a `const'` cast gives the current value. `$rose`, `$fell`,
 `$stable`, `$changed` and `$past(e, n)` use the property's clock or the inferred
 procedural clock unless an explicit clock is given. In 0.7.1,
 a history clock can watch a packed signal or fixed range for a change,

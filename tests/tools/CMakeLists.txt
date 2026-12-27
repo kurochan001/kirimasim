@@ -180,6 +180,10 @@ add_test(NAME tools/gen_memory_place_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_memory_place_matrix.py --check)
 set_tests_properties(tools/gen_memory_place_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_sampled_operand_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sampled_operand_matrix.py --check)
+set_tests_properties(tools/gen_sampled_operand_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_clock_term_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clock_term_matrix.py --check)
 set_tests_properties(tools/gen_clock_term_matrix PROPERTIES LABELS Tools)

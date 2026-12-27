@@ -645,7 +645,7 @@ assignment only. These forms are still refused:
 - `index` with a dimension other than 1, and `index` or an `_index` form for an associative array with structure keys;
 - the ordering methods on one array of a container, as `q[0].sort`, with a clause that writes something;
 - `sort` and `rsort` on a queue or dynamic array of structures;
-- array methods in sampled values of assertions.
+- array methods other than `size`, `num` and `exists` in sampled values of assertions.
 
 The [matrix of 169 cases](../tools/gen_array_map_index_matrix.py) covers the kinds
 of arrays, key and element types, places, uses of the result and clauses that write.

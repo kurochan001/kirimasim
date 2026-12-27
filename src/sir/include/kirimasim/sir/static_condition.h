@@ -82,12 +82,16 @@ inline bool propertyTime(const Instr& in) {
            in.operands.front().kind == Operand::Kind::Text && in.operands.front().text == "$time";
 }
 
-/// A predicate may inspect a sampled bit stream. The verifier also
-/// checks that every load belongs to the predicate's sampled inputs.
-bool propertyContainerCast(const Subroutine& guard);
+/// An operation that asks a container for its size, an element or a key.
+bool propertyContainerOp(const Instr& in);
 
-/// An automatic predicate helper may only compute from its own inputs,
-/// including through calls to other helpers (16.5.1, 16.6).
+/// Whether a predicate reads containers and only such as it loads itself. The
+/// verifier also checks that every load belongs to its sampled inputs.
+bool propertyContainerReads(const Subroutine& guard);
+
+/// A function that a predicate calls: it computes from its inputs, which are
+/// samples, and from static variables, which it reads as they are when it runs
+/// (16.5.1, 16.6), also through calls to other such functions.
 bool propertyFunction(const Design& design, SubroutineId root);
 
 /// Whether the slot is a clockvar that a clocking block samples: a property

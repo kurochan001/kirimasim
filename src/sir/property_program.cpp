@@ -20,28 +20,23 @@ bool isClockingInput(const Design& design, SlotId slot) {
     });
 }
 
-bool propertyContainerCast(const Subroutine& guard) {
+bool propertyContainerOp(const Instr& in) {
+    return in.op == Op::ContainerSize || in.op == Op::ContainerRead || in.op == Op::AssocFind;
+}
+
+bool propertyContainerReads(const Subroutine& guard) {
     std::vector<TempId> values;
     for (const auto& block : guard.blocks)
         for (const auto& in : block.instrs)
-            if (in.op == Op::Load &&
-                (in.type.kind == TypeKind::Queue || in.type.kind == TypeKind::DynArray))
-                values.push_back(in.result);
+            if (in.op == Op::Load && isContainer(in.type)) values.push_back(in.result);
     if (values.empty()) return false;
-    bool checked = false, read = false;
-    for (const auto& block : guard.blocks) {
-        for (const auto& in : block.instrs) {
-            if (in.op != Op::ContainerSize && in.op != Op::ContainerRead) continue;
-            if (in.operands.empty() || in.operands.front().kind != Operand::Kind::Temp ||
-                !std::ranges::contains(values, in.operands.front().asTemp()))
+    for (const auto& block : guard.blocks)
+        for (const auto& in : block.instrs)
+            if (propertyContainerOp(in) &&
+                (in.operands.empty() || in.operands.front().kind != Operand::Kind::Temp ||
+                 !std::ranges::contains(values, in.operands.front().asTemp())))
                 return false;
-            if (in.op == Op::ContainerSize)
-                checked = true;
-            else
-                read = true;
-        }
-    }
-    return checked && read;
+    return true;
 }
 
 bool propertyFunction(const Design& design, SubroutineId root) {
@@ -69,10 +64,15 @@ bool propertyFunction(const Design& design, SubroutineId root) {
                         ins.operands.front().kind != Operand::Kind::Subroutine)
                         return false;
                     pending.push_back(ins.operands.front().asSubroutine());
-                } else if (ins.op == Op::Load || ins.op == Op::LoadElem ||
-                           (!staticIntegralConditionOp(ins.op) && ins.op != Op::Fload &&
-                            ins.op != Op::Fstore && ins.op != Op::CodeHit &&
-                            ins.op != Op::CodeExpr && !countsBits(ins))) {
+                } else if (ins.op == Op::Load && isContainer(ins.type)) {
+                    continue;
+                } else if ((ins.op == Op::Load || ins.op == Op::LoadElem ||
+                            propertyContainerOp(ins)) &&
+                           !isIntegral(ins.type)) {
+                    return false;
+                } else if (!propertyContainerOp(ins) && !staticIntegralConditionOp(ins.op) &&
+                           ins.op != Op::Fload && ins.op != Op::Fstore && ins.op != Op::CodeHit &&
+                           ins.op != Op::CodeExpr && !countsBits(ins)) {
                     return false;
                 }
             }

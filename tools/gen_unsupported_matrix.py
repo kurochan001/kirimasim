@@ -248,6 +248,13 @@ ITEMS = [
     ("fixed_rows_associative", "int «»x[string][2];", "type 'int$[0:1]'"),
     ("sequence_declaration", "logic sa, sb;\n  sequence «»sq; sa ##1 sb; endsequence",
      "sequence declaration"),
+    # Sampled operands (ASSERTION_COVERAGE_SPEC.md, the item of that name).
+    ("sampled_container_type",
+     "bit ck;\n  string names[$];\n  check: assert property (@(posedge ck) «»names.size() == 0);",
+     "a sampled container of this type"),
+    ("sampled_assoc_initializer",
+     "bit ck;\n  int m[int] = '{1: 2};\n  check: assert property (@(posedge ck) «»m[1] == 2);",
+     "a sampled associative array with an initializer"),
     # Clocks of concurrent properties (ASSERTION_COVERAGE_SPEC.md, "Clocks of
     # concurrent properties").
     ("property_clock_assigned_event",

@@ -790,6 +790,44 @@ TEST(SampledValuesSir, PreservesArrayShapeAndChecksEveryInitialValue) {
     reject([](auto&, auto& input) { input.elementInitials[3] = s::kNone; });
 }
 
+TEST(SampledValuesSir, BindsWholeContainersOfIntegralElements) {
+    for (const auto kind :
+         {s::TypeEntryKind::Queue, s::TypeEntryKind::DynArray, s::TypeEntryKind::Assoc}) {
+        s::Design good;
+        good.instances = {{"top", "top", s::kNone}};
+        auto& entry = good.types.emplace_back();
+        entry.kind = kind;
+        entry.value = s::s2(32);
+        const bool keyed = kind == s::TypeEntryKind::Assoc;
+        if (keyed) {
+            entry.keyParts = {s::s2(32)};
+            entry.keyLayout = s::PatternId{0};
+            good.patterns.emplace_back().value = s::s2(32);
+        }
+        s::Type type;
+        type.kind = keyed                                ? s::TypeKind::Assoc
+                    : kind == s::TypeEntryKind::DynArray ? s::TypeKind::DynArray
+                                                         : s::TypeKind::Queue;
+        type.detail = s::TypeId{0};
+        good.slots = {{"top.q", type}, {"current", type}};
+        good.names = {{"top.q", s::SlotId{0}}};
+        good.constants = {{type, {0}, {}}, {s::s2(32), {7}, {}}};
+        auto& row = good.sampledInputs.emplace_back();
+        row.sourceDeclaration = 0;
+        row.source = {s::SlotId{0}};
+        row.current = s::SlotId{1};
+        row.initial = s::ConstId{0};
+        for (const auto& error : s::verify(good))
+            ADD_FAILURE() << error.message;
+        // Only what has an order takes the elements of an initializer.
+        row.elementInitials = {s::ConstId{1}};
+        EXPECT_EQ(s::verify(good).empty(), !keyed);
+        row.elementInitials.clear();
+        good.types.front().value.kind = s::TypeKind::Real;
+        EXPECT_FALSE(s::verify(good).empty());
+    }
+}
+
 TEST(SampledValuesSir, PreservesBindingsAndRejectsInvalidStorage) {
     s::Design good;
     good.instances = {{"top", "top", s::kNone}};

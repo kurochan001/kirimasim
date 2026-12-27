@@ -3994,6 +3994,10 @@ private:
         bool future = false;  ///< Those of the next tick of the global clock (16.9.4).
     };
     sir::SubroutineId historyGuard(const ast::Expression& e);
+    /// A const cast of what is no constant: its current value, never a sample
+    /// (16.5.1).
+    bool currentCast(const ast::Expression& e);
+    Val currentValue(const ast::Expression& cast);
     void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
                          SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;

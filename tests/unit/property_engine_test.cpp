@@ -86,6 +86,40 @@ TEST(PropertyFunction, ChecksTheWholeCallGraphWithoutExpandingRecursion) {
     EXPECT_FALSE(s::propertyFunction(d, root));
 }
 
+TEST(PropertyFunction, ReadsIntegralVariablesAndContainers) {
+    namespace s = kirimasim::sir;
+    s::Design d;
+    auto& fn = d.subroutines.emplace_back();
+    fn.automatic = true;
+    fn.returnType = s::u2(1);
+    auto& op = fn.blocks.emplace_back().instrs.emplace_back();
+    const s::SubroutineId root{0};
+    op.operands = {s::Operand::slot(s::SlotId{0})};
+    s::Type queue;
+    queue.kind = s::TypeKind::Queue;
+    s::Type real;
+    real.kind = s::TypeKind::Real;
+    for (const auto reading : {s::Op::Load, s::Op::LoadElem}) {
+        op.op = reading;
+        op.type = s::s2(32);
+        EXPECT_TRUE(s::propertyFunction(d, root));
+        op.type = real;
+        EXPECT_FALSE(s::propertyFunction(d, root));
+    }
+    op.op = s::Op::Load;
+    op.type = queue;
+    EXPECT_TRUE(s::propertyFunction(d, root));
+    op.op = s::Op::ContainerRead;
+    op.operands = {s::Operand::temp(s::TempId{0}), s::Operand::constant(s::ConstId{0})};
+    op.type = s::s2(32);
+    EXPECT_TRUE(s::propertyFunction(d, root));
+    op.type = real;
+    EXPECT_FALSE(s::propertyFunction(d, root));
+    op.op = s::Op::ContainerClear;
+    op.type = queue;
+    EXPECT_FALSE(s::propertyFunction(d, root));
+}
+
 TEST(PropertyProgram, TimingWordsOfTheFirstForm) {
     const auto now = parsePropertyProgram("now", 3);
     ASSERT_TRUE(now.has_value());
