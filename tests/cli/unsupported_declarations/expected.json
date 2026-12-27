@@ -69,65 +69,65 @@
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "constructed_mailbox_2": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "constructed_mailbox_2_together": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "constructed_mailbox_3": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 11,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "constructed_mailbox_3_together": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 7,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "method_local_associative_1": [
@@ -170,36 +170,36 @@
    {
     "column": 50,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "method_local_mailbox_2": [
    {
     "column": 50,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 50,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "method_local_mailbox_3": [
    {
     "column": 50,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 50,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 50,
     "line": 7,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "module_variable_associative_1": [
@@ -242,36 +242,36 @@
    {
     "column": 21,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "module_variable_mailbox_2": [
    {
     "column": 21,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 21,
     "line": 9,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "module_variable_mailbox_3": [
    {
     "column": 21,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 21,
     "line": 9,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 21,
     "line": 10,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "package_variable_associative_1": [
@@ -314,36 +314,36 @@
    {
     "column": 21,
     "line": 4,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "package_variable_mailbox_2": [
    {
     "column": 21,
     "line": 4,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 21,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "package_variable_mailbox_3": [
    {
     "column": 21,
     "line": 4,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 21,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 21,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "static_reach_associative_1": [
@@ -415,67 +415,67 @@
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "static_reach_mailbox_2": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "static_reach_mailbox_2_together": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "static_reach_mailbox_3": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 8,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 11,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ],
   "static_reach_mailbox_3_together": [
    {
     "column": 23,
     "line": 5,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 6,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    },
    {
     "column": 23,
     "line": 7,
-    "message": "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)"
+    "message": "unsupported: container of unpacked structures with array members of this type (not implemented yet)"
    }
   ]
  },
- "generator": "gen_unsupported_declarations_matrix.py@6"
+ "generator": "gen_unsupported_declarations_matrix.py@7"
 }
