@@ -820,133 +820,51 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 item.guards.push_back(iff);
                 return static_cast<std::uint32_t>(item.guards.size() - 1);
             };
-            const auto setIndex = [&](std::vector<CoverageRange> ranges) {
-                for (std::size_t s = 0; s < item.sets.size(); ++s)
-                    if (sir::sameBinRanges<SVInt>(item.sets[s], ranges))
-                        return static_cast<std::uint32_t>(s);
-                item.sets.push_back(std::move(ranges));
-                return static_cast<std::uint32_t>(item.sets.size() - 1);
+            // What the kernel can be told of a wide point (matchesBySets): 64
+            // sets, and none of x or z bits, which are x in the bits of the sets.
+            const auto manySets = [&](const ast::CoverageBinSymbol& bin) {
+                unsupported(bin.location,
+                            "more than 64 sets of values in the transition and default bins "
+                            "of a coverpoint wider than 64 bits");
             };
-            // What the kernel can be told of a wide point (matchesBySets).
-            const auto checkSets = [&](const ast::CoverageBinSymbol& bin) {
-                if (!item.matchesBySets()) return;
-                if (item.matchedSets().size() > 64)
-                    unsupported(bin.location,
-                                "more than 64 sets of values in the transition and default bins "
-                                "of a coverpoint wider than 64 bits");
-                // A value with x or z bits is x in the bits of the sets.
-                if (std::ranges::any_of(item.sets, [](const auto& set) {
-                        return std::ranges::any_of(set, &CoverageRange::exact);
-                    }))
-                    unsupported(bin.location, "a transition over x or z bits of a coverpoint "
-                                              "wider than 64 bits");
+            // The declarations of transitions (19.5.2).
+            std::vector<const ast::CoverageBinSymbol*> transitionBins;
+            std::vector<sir::DeclaredTransitions<SVInt>> transitions;
+            using Role = sir::DeclaredBins<SVInt>::Role;
+            const auto roleOf = [](const ast::CoverageBinSymbol& bin) {
+                return bin.binsKind == ast::CoverageBinSymbol::Bins          ? Role::Counted
+                       : bin.binsKind == ast::CoverageBinSymbol::IllegalBins ? Role::Illegal
+                                                                             : Role::Ignored;
             };
-            // A transition bin (19.5.2): alternatives of steps, each a value
-            // set taken with a repetition.
             const auto transitionBin = [&](const ast::CoverageBinSymbol& bin) {
                 using List = ast::CoverageBinSymbol::TransRangeList;
-                const bool regular = bin.binsKind == ast::CoverageBinSymbol::Bins;
-                const char* marker = regular ? "transition bin"
-                                     : bin.binsKind == ast::CoverageBinSymbol::IgnoreBins
-                                         ? "ignored transition"
-                                         : "illegal transition";
-                struct Item {
-                    std::vector<CoverageRange> ranges;
-                    std::uint32_t kind = 0, min = 1, max = 1;
-                };
-                std::vector<std::vector<Item>> alternatives;
                 checkTransitionLengths(bin);
+                transitionBins.push_back(&bin);
+                auto& declaration = transitions.emplace_back();
+                declaration.name = bin.name;
+                declaration.role = roleOf(bin);
+                declaration.array = bin.isArray;
                 for (const auto& set : bin.getTransList()) {
-                    auto& alternative = alternatives.emplace_back();
+                    auto& alternative = declaration.alternatives.emplace_back();
                     for (const auto& list : set) {
-                        Item step;
+                        auto& step = alternative.emplace_back();
                         for (const auto* e : list.items)
                             entryRanges(bin, *e, step.ranges);
                         step.kind = list.repeatKind == List::GoTo             ? 1
                                     : list.repeatKind == List::Nonconsecutive ? 2
                                                                               : 0;
-                        if (list.repeatFrom) {
-                            const auto from = number(*list.repeatFrom);
-                            const auto to = list.repeatTo ? number(*list.repeatTo) : from;
-                            if (from == 0 || to < from || to > 65536)
-                                unsupported(list.repeatFrom->sourceRange.start(),
-                                            "a transition repetition of 0, reversed or above "
-                                            "65536");
-                            step.min = static_cast<std::uint32_t>(from);
-                            step.max = static_cast<std::uint32_t>(to);
-                        }
-                        alternative.push_back(std::move(step));
+                        if (!list.repeatFrom) continue;
+                        const auto from = number(*list.repeatFrom);
+                        const auto to = list.repeatTo ? number(*list.repeatTo) : from;
+                        if (from == 0 || to < from || to > 65536)
+                            unsupported(list.repeatFrom->sourceRange.start(),
+                                        "a transition repetition of 0, reversed or above "
+                                        "65536");
+                        step.min = static_cast<std::uint32_t>(from);
+                        step.max = static_cast<std::uint32_t>(to);
                     }
                     if (alternative.size() == 1 && alternative[0].max == 1)
                         declarationError(bin.location, "a transition of length 0");
-                }
-                // An item whose values all take no part matches no sample:
-                // its alternatives go, and a bin left with none is empty and
-                // has no counter (19.5.6, 19.5.7).
-                std::erase_if(alternatives, [](const std::vector<Item>& alternative) {
-                    return std::ranges::any_of(alternative,
-                                               [](const Item& s) { return s.ranges.empty(); });
-                });
-                if (alternatives.empty()) return;
-                CoveragePoint::Transition proto{marker,
-                                                regular ? std::string{} : std::string(bin.name),
-                                                guardIndex(bin.getIffExpr()),
-                                                {}};
-                proto.symbol = &bin;
-                proto.binName = {std::string(bin.name)};
-                if (!regular || !bin.isArray) {
-                    for (auto& alternative : alternatives) {
-                        auto& steps = proto.alternatives.emplace_back();
-                        for (auto& s : alternative)
-                            steps.push_back({setIndex(std::move(s.ranges)), s.kind, s.min, s.max});
-                    }
-                    item.transitions.push_back(std::move(proto));
-                    return;
-                }
-                // A bin array has a bin for each sequence of values: each
-                // repetition takes any value of its item (19.5.2).
-                for (const auto& alternative : alternatives) {
-                    std::vector<std::vector<std::uint32_t>> sequences{{}};
-                    for (const auto& s : alternative) {
-                        const auto values = membersOf(bin, s.ranges);
-                        std::vector<std::uint32_t> singles;
-                        // kirimasim: unordered-ok Used only to test membership.
-                        std::unordered_set<SVInt> seen;
-                        for (const auto& v : values)
-                            if (seen.insert(v).second)
-                                singles.push_back(setIndex({{v, v, false, v.hasUnknown()}}));
-                        std::vector<std::vector<std::uint32_t>> next;
-                        for (const auto& prefix : sequences) {
-                            std::vector<std::vector<std::uint32_t>> partial{prefix};
-                            for (std::uint32_t c = 1; c <= s.max; ++c) {
-                                std::vector<std::vector<std::uint32_t>> grown;
-                                for (const auto& p : partial)
-                                    for (const auto v : singles) {
-                                        if (grown.size() + next.size() >= 65536)
-                                            unsupported(bin.location, "large coverage bin array");
-                                        grown.push_back(p);
-                                        grown.back().push_back(v);
-                                    }
-                                partial = std::move(grown);
-                                if (c >= s.min)
-                                    next.insert(next.end(), partial.begin(), partial.end());
-                            }
-                        }
-                        sequences = std::move(next);
-                    }
-                    for (const auto& sequence : sequences) {
-                        if (item.transitions.size() >= 65536)
-                            unsupported(bin.location, "large coverage bin array");
-                        auto& t = item.transitions.emplace_back(proto);
-                        auto& steps = t.alternatives.emplace_back();
-                        auto& name = t.binName.text;
-                        for (const auto s : sequence) {
-                            name += steps.empty() ? "[" : "=>";
-                            name += sir::binValueText(binType, item.sets[s].front().low);
-                            steps.push_back({s, 0, 1, 1});
-                        }
-                        name += ']';
-                    }
                 }
             };
             // A default bin (19.5.1) takes the known values outside the
@@ -1002,7 +920,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 if (!bin.getTransList().empty()) {
                     declaredBins = declaredBins || regular;
                     transitionBin(bin);
-                    checkSets(bin);
                     continue;
                 }
                 declaredBins = declaredBins || regular;
@@ -1013,10 +930,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 auto& declaration = declarations.emplace_back();
                 auto& run = runBins.emplace_back();
                 declaration.name = bin.name;
-                declaration.role = regular ? Declared::Role::Counted
-                                   : bin.binsKind == ast::CoverageBinSymbol::IllegalBins
-                                       ? Declared::Role::Illegal
-                                       : Declared::Role::Ignored;
+                declaration.role = roleOf(bin);
                 if (array) declaration.form = size ? Declared::Form::Shared : Declared::Form::Each;
                 auto& ranges = declaration.ranges;
                 // The values and intervals of an array of real bins, with
@@ -1126,6 +1040,41 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     declaration.size = number(*size);
                 }
             }
+            {
+                using Error = sir::TransitionLayout<SVInt>::Error;
+                auto laid = sir::layOutTransitions<SVInt>(binType, transitions);
+                if (laid.error != Error::None)
+                    unsupported(transitionBins[laid.at]->location,
+                                laid.error == Error::TooMany
+                                    ? "large coverage bin array"
+                                    : "a transition bin whose exclusions take more than "
+                                      "1048576 states to check, or that reads wildcard "
+                                      "values of a coverpoint wider than 16 bits");
+                for (std::size_t s = 0; width > 64 && s < laid.sets.size(); ++s) {
+                    const auto& bin = *transitionBins[laid.setOwners[s]];
+                    if (s == 64) manySets(bin);
+                    if (std::ranges::any_of(laid.sets[s], &CoverageRange::exact))
+                        unsupported(bin.location, "a transition over x or z bits of a coverpoint "
+                                                  "wider than 64 bits");
+                }
+                for (const auto k : laid.declared)
+                    guardIndex(transitionBins[k]->getIffExpr());
+                item.sets = std::move(laid.sets);
+                for (auto& bin : laid.bins) {
+                    const auto& symbol = *transitionBins[bin.declaration];
+                    const auto role = transitions[bin.declaration].role;
+                    item.transitions.push_back(
+                        {role == Role::Counted   ? "transition bin"
+                         : role == Role::Ignored ? "ignored transition"
+                                                 : "illegal transition",
+                         role == Role::Counted ? std::string{} : std::string(symbol.name),
+                         guardIndex(symbol.getIffExpr()),
+                         std::move(bin.alternatives),
+                         &symbol,
+                         {},
+                         std::move(bin.name)});
+                }
+            }
             for (const auto* bin : defaults)
                 readsRun = readsRun || (bin->getNumberOfBinsExpr() &&
                                         readsRunValue(group, *bin->getNumberOfBinsExpr()));
@@ -1154,39 +1103,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             // Values that an array of bins shares out become ranges again.
             for (auto& bin : item.bins)
                 bin.ranges = sir::mergeBinRanges<SVInt>(bin.ranges);
-            // A sequence of a transition bin that cannot be matched without
-            // matching an ignored or illegal transition is removed, and a
-            // bin left with none is empty (19.5.5, 19.5.6), as a counted
-            // match that contains an excluded one is (whatever its iff).
-            std::vector<std::vector<sir::BinTransitionItem<SVInt>>> excludedTransitions;
-            const auto itemsOf = [&](const std::vector<CoveragePoint::Step>& steps) {
-                std::vector<sir::BinTransitionItem<SVInt>> items;
-                items.reserve(steps.size());
-                for (const auto& s : steps)
-                    items.push_back({item.sets[s.set], s.kind, s.min, s.max});
-                return items;
-            };
-            for (const auto& t : item.transitions)
-                if (std::string_view(t.marker) != "transition bin")
-                    for (const auto& steps : t.alternatives)
-                        excludedTransitions.push_back(itemsOf(steps));
-            if (!excludedTransitions.empty())
-                std::erase_if(item.transitions, [&](CoveragePoint::Transition& t) {
-                    if (std::string_view(t.marker) != "transition bin") return false;
-                    std::erase_if(
-                        t.alternatives, [&](const std::vector<CoveragePoint::Step>& steps) {
-                            const auto excluded = sir::binTransitionExcluded<SVInt>(
-                                itemsOf(steps), excludedTransitions, width, pointSigned, fourState,
-                                std::size_t{1} << 20);
-                            if (!excluded)
-                                unsupported(t.symbol ? t.symbol->location : cp.location,
-                                            "a transition bin whose exclusions take more than "
-                                            "1048576 states to check, or that reads wildcard "
-                                            "values of a coverpoint wider than 16 bits");
-                            return *excluded;
-                        });
-                    return t.alternatives.empty();
-                });
             // A cross reads the values of the last items (19.6.1).
             for (auto& t : item.transitions)
                 for (const auto& steps : t.alternatives) {
@@ -1197,7 +1113,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             for (const auto* bin : defaults) {
                 if (readsRun) break;
                 defaultBin(*bin, laid.declared);
-                checkSets(*bin);
+                if (item.matchesBySets() && item.matchedSets().size() > 64) manySets(*bin);
             }
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();

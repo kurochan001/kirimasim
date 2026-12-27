@@ -1729,9 +1729,7 @@ public:
         std::uint32_t left = UINT32_MAX, right = UINT32_MAX;
         // The bins the kernel matches against the sampled value (SIR_SPEC,
         // "Functional covergroup records in format 1").
-        struct Step {
-            std::uint32_t set = 0, kind = 0, min = 1, max = 1;
-        };
+        using Step = sir::TransitionLayout<slang::SVInt>::Step;
         struct Transition {
             const char* marker = "transition bin";
             std::string name;

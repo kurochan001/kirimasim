@@ -333,5 +333,88 @@ TEST(CoverageBins, DeclarationsBecomeBins) {
     declarationsBecomeBins<SVInt>();
     declarationsBecomeBins<BinValue>();
 }
+
+// 19.5.2, 19.5.5 to 19.5.7: the bins of transitions as `name = set*repetition
+// => ...`, with the sets in brackets.
+template <class I> std::vector<std::string> described(const TransitionLayout<I>& laid) {
+    using N = BinInteger<I>;
+    std::vector<std::string> out;
+    for (const auto& bin : laid.bins) {
+        auto text = bin.name.text + " =";
+        for (const auto& steps : bin.alternatives) {
+            text += " (";
+            for (const auto& step : steps) {
+                if (!text.ends_with('(')) text += " => ";
+                for (const auto& r : laid.sets[step.set])
+                    text += "{" + N::text(r.low) +
+                            (N::same(r.low, r.high) ? "" : ":" + N::text(r.high)) + "}";
+                if (step.kind != 0 || step.max != 1)
+                    text += std::string{"*>="[step.kind]} + std::to_string(step.min) + ":" +
+                            std::to_string(step.max);
+            }
+            text += ")";
+        }
+        out.push_back(text);
+    }
+    return out;
+}
+
+template <class I> void declarationsBecomeTransitions() {
+    using S = Small<I>;
+    using Declared = DeclaredTransitions<I>;
+    using Layout = TransitionLayout<I>;
+    using Role = typename DeclaredBins<I>::Role;
+    using Strings = std::vector<std::string>;
+    const auto n = [&](int v) { return S::number(v, false); };
+    const auto one = [&](int v) { return BinRange<I>{n(v), n(v)}; };
+    const BinRange<I> some{n(1), n(3)};
+    const BinType<I> type{4, false, false};
+    std::vector<Declared> declared{
+        {"a", Role::Counted, false, {{{{one(1)}}, {{one(2), one(4)}, 1, 2, 3}}, {{{one(2)}, 2}}}},
+        {"b", Role::Counted, true, {{{{some, one(2)}}, {{one(7)}, 0, 1, 2}}}},
+        // An item without values takes its alternative away.
+        {"c", Role::Counted, false, {{{{}}, {{one(1)}}}, {{{one(5)}}, {{one(1)}}}}},
+        {"none", Role::Counted, true, {{{{one(1)}}, {{}}}}},
+    };
+    auto laid = layOutTransitions<I>(type, declared);
+    ASSERT_EQ(laid.error, Layout::Error::None);
+    EXPECT_EQ(described(laid),
+              (Strings{"a = ({1} => {2}{4}>2:3) ({2}=1:1)", "b[1=>7] = ({1} => {7})",
+                       "b[1=>7=>7] = ({1} => {7} => {7})", "b[2=>7] = ({2} => {7})",
+                       "b[2=>7=>7] = ({2} => {7} => {7})", "b[3=>7] = ({3} => {7})",
+                       "b[3=>7=>7] = ({3} => {7} => {7})", "c = ({5} => {1})"}));
+    EXPECT_EQ(laid.declared, (std::vector<std::uint32_t>{0, 1, 2}));
+    EXPECT_EQ(laid.sets.size(), 6U);  // 1; 2 and 4; 2; 3; 7; 5.
+    EXPECT_EQ(laid.setOwners, (std::vector<std::uint32_t>{0, 0, 0, 1, 1, 2}));
+
+    // What holds an excluded transition goes, but nothing of the excluded ones.
+    declared.push_back({"i", Role::Ignored, false, {{{{one(7)}}, {{one(7)}}}}});
+    declared.push_back({"bad", Role::Illegal, true, {{{{one(2)}}, {{some, one(7)}}}}});
+    EXPECT_EQ(described(layOutTransitions<I>(type, declared)),
+              (Strings{"a = ({1} => {2}{4}>2:3) ({2}=1:1)", "b[1=>7] = ({1} => {7})",
+                       "b[3=>7] = ({3} => {7})", "c = ({5} => {1})", "i = ({7} => {7})",
+                       "bad = ({2} => {1:3}{7})"}));
+
+    // 16 values three times in a row are 4,096 bins, five times too many.
+    declared = {{"d", Role::Counted, true, {{{{{n(0), n(15)}}, 0, 3, 3}}}}};
+    EXPECT_EQ(layOutTransitions<I>(type, declared).bins.size(), 4096U);
+    declared.push_back({"e", Role::Counted, true, {{{{{n(0), n(15)}}, 0, 5, 5}}}});
+    laid = layOutTransitions<I>(type, declared);
+    EXPECT_EQ(laid.error, Layout::Error::TooMany);
+    EXPECT_EQ(laid.at, 1U);
+    // Patterns of a wide point have too many values to look at each.
+    const auto pattern = S::pattern(std::string(31, '0') + "x", false);
+    const BinType<I> wide{32, false, false};
+    const auto five = S::number(5, false, 32);
+    declared = {{"w", Role::Counted, false, {{{{{pattern, pattern, true}}}, {{{five, five}}}}}},
+                {"i", Role::Ignored, false, {{{{{five, five}}}, {{{five, five}}}}}}};
+    laid = layOutTransitions<I>(wide, declared);
+    EXPECT_EQ(laid.error, Layout::Error::States);
+    EXPECT_EQ(laid.at, 0U);
+}
+TEST(CoverageBins, DeclarationsBecomeTransitions) {
+    declarationsBecomeTransitions<SVInt>();
+    declarationsBecomeTransitions<BinValue>();
+}
 }  // namespace
 }  // namespace kirimasim::sir

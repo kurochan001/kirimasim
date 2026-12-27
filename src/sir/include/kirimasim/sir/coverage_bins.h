@@ -1043,4 +1043,162 @@ binTransitionExcluded(std::span<const BinTransitionItem<I>> alternative,
     }
     return true;
 }
+
+/// The most states that binTransitionExcluded visits for an alternative.
+inline constexpr std::size_t kLargestBinExclusion = std::size_t{1} << 20;
+
+/// A declaration of transitions (19.5.2): alternatives of items, each with its
+/// values in the order of the source, with repeats, and its repetition as
+/// BinTransitionItem has it.
+template <class I> struct DeclaredTransitions {
+    struct Item {
+        std::vector<BinRange<I>> ranges;
+        std::uint32_t kind = 0, min = 1, max = 1;
+    };
+    std::string name;
+    typename DeclaredBins<I>::Role role = DeclaredBins<I>::Role::Counted;
+    bool array = false;  ///< A bin for each sequence of values.
+    std::vector<std::vector<Item>> alternatives;
+};
+
+/// What the declarations of the transitions of a point make.
+template <class I> struct TransitionLayout {
+    enum class Error : std::uint8_t {
+        None,
+        TooMany,  ///< More than kLargestBinArray bins or members of an item.
+        States    ///< binTransitionExcluded has no answer.
+    };
+    struct Step {
+        std::uint32_t set = 0, kind = 0, min = 1, max = 1;
+    };
+    struct Bin {
+        std::uint32_t declaration = 0;
+        BinName name;
+        std::vector<std::vector<Step>> alternatives;
+    };
+    Error error = Error::None;
+    std::uint32_t at = 0;  ///< The declaration with the error.
+    /// The distinct sets of values of the items, and the first declaration
+    /// that has each.
+    std::vector<std::vector<BinRange<I>>> sets;
+    std::vector<std::uint32_t> setOwners;
+    /// The declarations that have an alternative whose items all have values,
+    /// also when it cannot be matched.
+    std::vector<std::uint32_t> declared;
+    std::vector<Bin> bins;  ///< Ignored and illegal ones, too, in order.
+};
+
+/// Lays out the declarations of transitions. An alternative with an item that
+/// is left without values matches nothing and is dropped (19.5.7), and so is
+/// one of a counted bin that cannot be matched without matching an excluded
+/// transition (19.5.5, 19.5.6). A bin without alternatives is no bin.
+template <class I>
+TransitionLayout<I> layOutTransitions(const BinType<I>& type,
+                                      std::span<const DeclaredTransitions<I>> declarations) {
+    using N = BinInteger<I>;
+    using Role = typename DeclaredBins<I>::Role;
+    using Layout = TransitionLayout<I>;
+    using Error = typename Layout::Error;
+    Layout out;
+    std::uint32_t k = 0;
+    const auto failed = [&](Error error, std::uint32_t at) {
+        out.error = error;
+        out.at = at;
+        return std::move(out);
+    };
+    const auto setOf = [&](std::vector<BinRange<I>> ranges) {
+        for (std::size_t s = 0; s < out.sets.size(); ++s)
+            if (sameBinRanges<I>(out.sets[s], ranges)) return static_cast<std::uint32_t>(s);
+        out.sets.push_back(std::move(ranges));
+        out.setOwners.push_back(k);
+        return static_cast<std::uint32_t>(out.sets.size() - 1);
+    };
+    for (; k < declarations.size(); ++k) {
+        const auto& d = declarations[k];
+        std::vector<const std::vector<typename DeclaredTransitions<I>::Item>*> alternatives;
+        for (const auto& alternative : d.alternatives)
+            if (std::ranges::none_of(alternative,
+                                     [](const auto& item) { return item.ranges.empty(); }))
+                alternatives.push_back(&alternative);
+        if (alternatives.empty()) continue;
+        out.declared.push_back(k);
+        if (d.role != Role::Counted || !d.array) {
+            auto& bin = out.bins.emplace_back(k, BinName{d.name});
+            for (const auto* alternative : alternatives) {
+                auto& steps = bin.alternatives.emplace_back();
+                for (const auto& item : *alternative)
+                    steps.push_back({setOf(item.ranges), item.kind, item.min, item.max});
+            }
+            continue;
+        }
+        // Each repetition of an item takes any of its values.
+        for (const auto* alternative : alternatives) {
+            std::vector<std::vector<std::uint32_t>> sequences{{}};
+            for (const auto& item : *alternative) {
+                const auto values = binMembers<I>(item.ranges);
+                if (!values) return failed(Error::TooMany, k);
+                std::vector<std::uint32_t> singles;
+                std::set<std::string> seen;
+                for (const auto& v : *values)
+                    if (seen.insert(N::text(v)).second)
+                        singles.push_back(setOf({{v, v, false, N::hasUnknown(v)}}));
+                std::vector<std::vector<std::uint32_t>> next;
+                for (const auto& prefix : sequences) {
+                    std::vector<std::vector<std::uint32_t>> partial{prefix};
+                    for (std::uint32_t c = 1; c <= item.max; ++c) {
+                        std::vector<std::vector<std::uint32_t>> grown;
+                        for (const auto& p : partial)
+                            for (const auto v : singles) {
+                                if (grown.size() + next.size() >= kLargestBinArray)
+                                    return failed(Error::TooMany, k);
+                                grown.push_back(p);
+                                grown.back().push_back(v);
+                            }
+                        partial = std::move(grown);
+                        if (c >= item.min) next.insert(next.end(), partial.begin(), partial.end());
+                    }
+                }
+                sequences = std::move(next);
+            }
+            for (const auto& sequence : sequences) {
+                if (out.bins.size() >= kLargestBinArray) return failed(Error::TooMany, k);
+                auto& bin = out.bins.emplace_back(k, BinName{d.name});
+                auto& steps = bin.alternatives.emplace_back();
+                for (const auto s : sequence) {
+                    bin.name.text += steps.empty() ? "[" : "=>";
+                    bin.name.text += binValueText(type, out.sets[s].front().low);
+                    steps.push_back({s});
+                }
+                bin.name.text += ']';
+            }
+        }
+    }
+    const auto itemsOf = [&](const std::vector<typename Layout::Step>& steps) {
+        std::vector<BinTransitionItem<I>> items;
+        items.reserve(steps.size());
+        for (const auto& s : steps)
+            items.push_back({out.sets[s.set], s.kind, s.min, s.max});
+        return items;
+    };
+    std::vector<std::vector<BinTransitionItem<I>>> excluded;
+    for (const auto& bin : out.bins)
+        if (declarations[bin.declaration].role != Role::Counted)
+            for (const auto& steps : bin.alternatives)
+                excluded.push_back(itemsOf(steps));
+    if (excluded.empty()) return out;
+    std::optional<std::uint32_t> unknown;
+    std::erase_if(out.bins, [&](auto& bin) {
+        if (declarations[bin.declaration].role != Role::Counted || unknown) return false;
+        std::erase_if(bin.alternatives, [&](const auto& steps) {
+            const auto never =
+                binTransitionExcluded<I>(itemsOf(steps), excluded, type.width, type.isSigned,
+                                         type.fourState, kLargestBinExclusion);
+            if (!never && !unknown) unknown = bin.declaration;
+            return never.value_or(false);
+        });
+        return bin.alternatives.empty();
+    });
+    if (unknown) return failed(Error::States, *unknown);
+    return out;
+}
 }  // namespace kirimasim::sir
