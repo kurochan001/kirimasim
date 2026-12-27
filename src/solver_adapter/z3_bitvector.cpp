@@ -262,12 +262,14 @@ class Z3Solver final : public Solver {
 public:
     explicit Z3Solver(const Limits& limits) : limits_(limits) {}
     std::unique_ptr<BitVectorProblem> problem() override {
-        return std::make_unique<Z3Problem>(limits_, &context_);
+        if (!context_) context_.emplace();
+        return std::make_unique<Z3Problem>(limits_, &*context_);
     }
 
 private:
     Limits limits_;
-    z3::context context_;
+    // Made for the first problem: most runs ask Z3 nothing.
+    std::optional<z3::context> context_;
 };
 }  // namespace
 

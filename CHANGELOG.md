@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A run that asks Z3 nothing no longer prepares it at the start, which took about 3 ms ([SPEEDUPS](docs/SPEEDUPS.md#random-values)).
+
 ## [0.7.5] - 2026-12-28
 
 This release accepts many more legal forms in test benches and assertions: `ref` ports, inherited covergroups, functions and arrays in constraints, structures as DPI-C arguments, and any event control as the clock of a property. `randomize()` under constraints is much faster, and more than 30 reported bugs are fixed.

@@ -237,7 +237,7 @@ Most of these questions are easy, so kirimasim now answers them itself and asks 
 - **Known combinations.** Legal combinations found earlier in the call are kept. One in the wanted range answers yes.
 - **Ranges.** Each variable and each part of a constraint has a range of possible values. When a constraint cannot hold within them, the answer is no. The idea of ranges that serve signed and unsigned numbers alike is from a paper that RANDOMIZE_SPEC names.
 - **Small changes.** Another value for one variable of a known combination, or a few variables moved as little as needed. Only the rows that read a changed variable are computed again.
-- **One environment** for Z3 serves the whole run.
+- **One environment** for Z3 serves the whole run. It is made at the first question that goes to Z3 (Unreleased). In 0.7.5 every run made it at its start, also a run without `randomize()`, which took about 3 ms.
 
 The values for a seed are the same as before. The tests compare them with the rule of the specification, applied to a list of all combinations.
 
