@@ -1,0 +1,19 @@
+num 4 1
+1 00001 xxxxx 1z0x1 s1
+4 left
+1 00001 xxxxx 1z0x1 s1
+3 left
+2 00010 xxxxx 1z0x1 s2
+3 left
+2 00010 xxxxx 1z0x1 s2
+2 left
+3 00011 xxxxx 1z0x1 s3
+1 left
+4 00100 xxxxx 1z0x1 s4
+1 left
+4 00100 xxxxx 1z0x1 s4
+0 left
+0
+4 00100 xxxxx 1z0x1 s4
+at 2
+5 00101 xxxxx 1z0x1 s5
