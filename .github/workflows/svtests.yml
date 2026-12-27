@@ -1,0 +1,67 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: sv-tests with UVM_NO_DPI
+
+on:
+  push:
+    branches: [ci/svtests]
+
+permissions:
+  contents: read
+
+jobs:
+  svtests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare FST compression dependencies
+        uses: ./.github/actions/fst-dependencies
+
+      - name: Cache FetchContent downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/release/_deps/*-src
+            build/release/_deps/*-subbuild
+            build/release/_deps/*-tmp
+            build/release/CMakeFiles/fc-stamp
+          key: fetchcontent-ubuntu-24.04-release-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
+
+      - name: Cache the Icarus build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/kirimasim
+          key: icarus-${{ hashFiles('tools/build_icarus.sh') }}
+
+      - name: Install the tools to build Icarus
+        uses: ./.github/actions/apt-install
+        with:
+          packages: autoconf gperf bison flex
+
+      - run: cmake --preset release
+      - run: cmake --build --preset release --target kirimasim
+
+      - name: sv-tests against Icarus
+        # bash runs with pipefail, so a failure of the tool fails the step even
+        # though tee, the last command of the pipe, succeeds.
+        shell: bash
+        run: |
+          iverilog=$(tools/build_icarus.sh)
+          git init -q sv-tests
+          git -C sv-tests fetch -q --depth 1 https://github.com/chipsalliance/sv-tests.git \
+            15490e95fd978ada1c1dc59b7c4b53a7edb23b78
+          git -C sv-tests checkout -q FETCH_HEAD
+          git -C sv-tests submodule update -q --init --depth 1 third_party/tests/uvm
+          python3 tools/svtests.py --sv-tests sv-tests --kirimasim build/release/src/driver/kirimasim \
+            --iverilog "$iverilog" --out build/svtests | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: svtests-linux
+          path: build/svtests
+          retention-days: 14
+

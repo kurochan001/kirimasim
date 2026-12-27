@@ -26,6 +26,10 @@ is optional and only for comparison, is run like sv-tests' Verilator
 runner: verilator --timing --binary with that runner's warning and build
 options, then the built program.
 
+kirimasim gets the macro UVM_NO_DPI, as Verilator does from its runner: the
+UVM library gives it for use without its C functions, and sv-tests names no
+C file of that library, so the imported functions would have no definition.
+
 Writes results.json (every test, every tool, with the seconds of each
 tool's two steps) and summary.md (totals and counts per chapter, and each
 tool's seconds summed over the tests) to --out, and prints the summary.
@@ -162,7 +166,8 @@ def timed(cmd: list[str], cwd: str, timeout: int) -> tuple[int, str, float]:
 
 
 def run_kirimasim(exe: str, files, incdirs, defines, top, cwd, timeout):
-    cmd = [exe] + [f"+incdir+{d}" for d in incdirs] + [f"+define+{d}" for d in defines]
+    cmd = [exe] + [f"+incdir+{d}" for d in incdirs] + ["+define+UVM_NO_DPI"]
+    cmd += [f"+define+{d}" for d in defines]
     if top:
         cmd.append(f"--top={top}")
     _, _, build = timed(cmd + ["--dump-sir"] + files, cwd, timeout)
