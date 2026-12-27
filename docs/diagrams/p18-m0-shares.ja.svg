@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 514" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">テストベンチの実行時間の内訳</title>
+  <desc id="description">5 本のテストベンチの積み上げ棒グラフ。UVM のストリーム: インタプリタ 49%, オブジェクトと文字列 25%, カーネル 5%, 乱数の値の選択 7%, メモリ・コピー・その他 14%。 クラスのスコアボード: インタプリタ 47%, オブジェクトと文字列 27%, カーネル 11%, 乱数の値の選択 0%, メモリ・コピー・その他 15%。 アサーション 50 個のバス: インタプリタ 29%, オブジェクトと文字列 0%, カーネル 59%, 乱数の値の選択 0%, メモリ・コピー・その他 12%。 クロスのある covergroup: インタプリタ 2%, オブジェクトと文字列 0%, カーネル 97%, 乱数の値の選択 0%, メモリ・コピー・その他 1%。 ランダムなトランザクション: インタプリタ 1%, オブジェクトと文字列 0%, カーネル 0%, 乱数の値の選択 98%, メモリ・コピー・その他 0%。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 15px; fill: #3c5365; }
+    .label { font-size: 16px; font-weight: 500; }
+    .key { font-size: 15px; }
+    .num { font-size: 15px; font-weight: 600; }
+    .note { font-size: 14px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="512" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">テストベンチの実行時間の内訳</text>
+  <text class="sub" x="30" y="70">VM での実行、0.7.4 とその後の修正、実行全体に占める割合、5 回の中央値、2026 年 12 月 27 日</text>
+  <rect x="30" y="96" width="14" height="14" rx="3" fill="#257de0"/>
+  <text class="key" x="51" y="108">インタプリタ</text>
+  <rect x="162" y="96" width="14" height="14" rx="3" fill="#f47230"/>
+  <text class="key" x="183" y="108">オブジェクトと文字列</text>
+  <rect x="352" y="96" width="14" height="14" rx="3" fill="#00b894"/>
+  <text class="key" x="373" y="108">カーネル</text>
+  <rect x="456" y="96" width="14" height="14" rx="3" fill="#f2a600"/>
+  <text class="key" x="477" y="108">乱数の値の選択</text>
+  <rect x="608" y="96" width="14" height="14" rx="3" fill="#c3ced6"/>
+  <text class="key" x="629" y="108">メモリ・コピー・その他</text>
+  <path d="M607.0 164 V440" stroke="#162f42" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <text class="note" x="607.0" y="158" text-anchor="middle">半分</text>
+  <text class="label" x="248" y="196" text-anchor="end">UVM のストリーム</text>
+  <rect x="262.0" y="176" width="333.6" height="30" fill="#257de0"/>
+  <text class="num" x="428.8" y="196" text-anchor="middle" style="fill:#fff">49%</text>
+  <rect x="597.6" y="176" width="168.9" height="30" fill="#f47230"/>
+  <text class="num" x="682.1" y="196" text-anchor="middle">25%</text>
+  <rect x="768.5" y="176" width="32.8" height="30" fill="#00b894"/>
+  <text class="num" x="784.9" y="196" text-anchor="middle">5%</text>
+  <rect x="803.3" y="176" width="48.4" height="30" fill="#f2a600"/>
+  <text class="num" x="827.5" y="196" text-anchor="middle">7%</text>
+  <path d="M853.7 176 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H853.7 z" fill="#c3ced6"/>
+  <text class="num" x="902.9" y="196" text-anchor="middle">14%</text>
+  <text class="label" x="248" y="252" text-anchor="end">クラスのスコアボード</text>
+  <rect x="262.0" y="232" width="321.7" height="30" fill="#257de0"/>
+  <text class="num" x="422.9" y="252" text-anchor="middle" style="fill:#fff">47%</text>
+  <rect x="585.7" y="232" width="183.3" height="30" fill="#f47230"/>
+  <text class="num" x="677.4" y="252" text-anchor="middle">27%</text>
+  <rect x="771.0" y="232" width="73.3" height="30" fill="#00b894"/>
+  <text class="num" x="807.6" y="252" text-anchor="middle">11%</text>
+  <path d="M846.3 232 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H846.3 z" fill="#c3ced6"/>
+  <text class="num" x="899.1" y="252" text-anchor="middle">15%</text>
+  <text class="label" x="248" y="308" text-anchor="end">アサーション 50 個のバス</text>
+  <rect x="262.0" y="288" width="200.7" height="30" fill="#257de0"/>
+  <text class="num" x="362.3" y="308" text-anchor="middle" style="fill:#fff">29%</text>
+  <rect x="464.7" y="288" width="403.1" height="30" fill="#00b894"/>
+  <text class="num" x="666.2" y="308" text-anchor="middle">59%</text>
+  <path d="M869.8 288 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H869.8 z" fill="#c3ced6"/>
+  <text class="num" x="910.9" y="308" text-anchor="middle">12%</text>
+  <text class="label" x="248" y="364" text-anchor="end">クロスのある covergroup</text>
+  <rect x="262.0" y="344" width="13.5" height="30" fill="#257de0"/>
+  <rect x="277.5" y="344" width="668.1" height="30" fill="#00b894"/>
+  <text class="num" x="611.6" y="364" text-anchor="middle">97%</text>
+  <rect x="947.7" y="344" width="4.3" height="30" fill="#c3ced6"/>
+  <text class="label" x="248" y="420" text-anchor="end">ランダムなトランザクション</text>
+  <rect x="262.0" y="400" width="4.9" height="30" fill="#257de0"/>
+  <path d="M268.9 400 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H268.9 z" fill="#f2a600"/>
+  <text class="num" x="610.5" y="420" text-anchor="middle">99%</text>
+  <text class="note" x="30" y="490">native 化で減らせるのは、最大でも青の部分だけです。カーネルは、スケジューラ、アサーションのエンジン、カバレッジです。</text>
+</svg>

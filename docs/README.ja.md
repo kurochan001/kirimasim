@@ -135,7 +135,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.5 は通常�
 
 制約内の `$countones` に対応し、[SPI 転送試験](notes/p7-uvm-workloads.ja.md#再実行2026-12-11)で MOSI と MISO の照合が各 5 件成功しました。SPI の試験をもとに、[参照の走査を高速化](https://github.com/kurochan001/kirimasim/commit/c6069a4357c905048d8514a5a2cb1bc921a36f9b)し、[大規模な設計のカバレッジ出力を修正](https://github.com/kurochan001/kirimasim/commit/0e6d4da2f79310546eb9ac5f0339f830dbd56787)しました。[P7 の基準測定](notes/p7-uvm-baseline.ja.md)に W1〜W5 の背景を、[ベンチマーク結果](BENCHMARKS.ja.md#p7-spi-avip)に SIR の保存と再利用を含む 5 項目の測定内容をまとめています。
 
-[テストベンチを native で動かす提案書](notes/native-testbench-proposal.ja.md)は、下見で分かった時間の使われ方を示します。フェーズ P18 の M0 として測定が承認されています。それより後の段階は未承認です。
+[テストベンチを native で動かす提案書](notes/native-testbench-proposal.ja.md)は、下見で分かった時間の使われ方を示します。フェーズ P18 の M0 として[測定を終えました](notes/native-testbench-m0-measurements.ja.md)。時間の多くはインタプリタの外にあるので、先にカーネルを速くすることを勧めています。それより後の段階は未承認です。
 
 [P15 計画](notes/p15-fewer-events-plan.ja.md)は同期 RTL を対象とします。結果、代償、残っているものは[終了記録](notes/p15-exit.ja.md)にあります。[M0 の測定記録](notes/p15-m0-measurements.ja.md)と[実装状況](notes/p15-fewer-events-plan.ja.md)も参照してください。[2 状態の実行が Verilator より遅い原因と対策案](notes/two-state-verilator-gap.ja.md)は分析と提案で、まだ承認されていません。[M5 の報告](measurements/2026-12-19/p7-exit/README.ja.md)で CVA6 の並列実行と独立したテストの処理量を測りました。
 

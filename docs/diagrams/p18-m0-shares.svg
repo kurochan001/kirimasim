@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 514" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Where the time of a test bench goes</title>
+  <desc id="description">Stacked bars of five test benches. UVM stream: Interpreter 49%, Objects and strings 25%, Kernel 5%, Choice of random values 7%, Memory, copies, other 14%. Class scoreboard: Interpreter 47%, Objects and strings 27%, Kernel 11%, Choice of random values 0%, Memory, copies, other 15%. 50 assertions on a bus: Interpreter 29%, Objects and strings 0%, Kernel 59%, Choice of random values 0%, Memory, copies, other 12%. Covergroups with crosses: Interpreter 2%, Objects and strings 0%, Kernel 97%, Choice of random values 0%, Memory, copies, other 1%. Random transactions: Interpreter 1%, Objects and strings 0%, Kernel 0%, Choice of random values 98%, Memory, copies, other 0%.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 15px; fill: #3c5365; }
+    .label { font-size: 16px; font-weight: 500; }
+    .key { font-size: 15px; }
+    .num { font-size: 15px; font-weight: 600; }
+    .note { font-size: 14px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="512" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Where the time of a test bench goes</text>
+  <text class="sub" x="30" y="70">Interpreter tier, 0.7.4 with later fixes, share of the run; medians of five rounds, 27 December 2026</text>
+  <rect x="30" y="96" width="14" height="14" rx="3" fill="#257de0"/>
+  <text class="key" x="51" y="108">Interpreter</text>
+  <rect x="148" y="96" width="14" height="14" rx="3" fill="#f47230"/>
+  <text class="key" x="169" y="108">Objects and strings</text>
+  <rect x="330" y="96" width="14" height="14" rx="3" fill="#00b894"/>
+  <text class="key" x="351" y="108">Kernel</text>
+  <rect x="416" y="96" width="14" height="14" rx="3" fill="#f2a600"/>
+  <text class="key" x="437" y="108">Choice of random values</text>
+  <rect x="626" y="96" width="14" height="14" rx="3" fill="#c3ced6"/>
+  <text class="key" x="647" y="108">Memory, copies, other</text>
+  <path d="M607.0 164 V440" stroke="#162f42" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <text class="note" x="607.0" y="158" text-anchor="middle">half</text>
+  <text class="label" x="248" y="196" text-anchor="end">UVM stream</text>
+  <rect x="262.0" y="176" width="333.6" height="30" fill="#257de0"/>
+  <text class="num" x="428.8" y="196" text-anchor="middle" style="fill:#fff">49%</text>
+  <rect x="597.6" y="176" width="168.9" height="30" fill="#f47230"/>
+  <text class="num" x="682.1" y="196" text-anchor="middle">25%</text>
+  <rect x="768.5" y="176" width="32.8" height="30" fill="#00b894"/>
+  <text class="num" x="784.9" y="196" text-anchor="middle">5%</text>
+  <rect x="803.3" y="176" width="48.4" height="30" fill="#f2a600"/>
+  <text class="num" x="827.5" y="196" text-anchor="middle">7%</text>
+  <path d="M853.7 176 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H853.7 z" fill="#c3ced6"/>
+  <text class="num" x="902.9" y="196" text-anchor="middle">14%</text>
+  <text class="label" x="248" y="252" text-anchor="end">Class scoreboard</text>
+  <rect x="262.0" y="232" width="321.7" height="30" fill="#257de0"/>
+  <text class="num" x="422.9" y="252" text-anchor="middle" style="fill:#fff">47%</text>
+  <rect x="585.7" y="232" width="183.3" height="30" fill="#f47230"/>
+  <text class="num" x="677.4" y="252" text-anchor="middle">27%</text>
+  <rect x="771.0" y="232" width="73.3" height="30" fill="#00b894"/>
+  <text class="num" x="807.6" y="252" text-anchor="middle">11%</text>
+  <path d="M846.3 232 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H846.3 z" fill="#c3ced6"/>
+  <text class="num" x="899.1" y="252" text-anchor="middle">15%</text>
+  <text class="label" x="248" y="308" text-anchor="end">50 assertions on a bus</text>
+  <rect x="262.0" y="288" width="200.7" height="30" fill="#257de0"/>
+  <text class="num" x="362.3" y="308" text-anchor="middle" style="fill:#fff">29%</text>
+  <rect x="464.7" y="288" width="403.1" height="30" fill="#00b894"/>
+  <text class="num" x="666.2" y="308" text-anchor="middle">59%</text>
+  <path d="M869.8 288 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H869.8 z" fill="#c3ced6"/>
+  <text class="num" x="910.9" y="308" text-anchor="middle">12%</text>
+  <text class="label" x="248" y="364" text-anchor="end">Covergroups with crosses</text>
+  <rect x="262.0" y="344" width="13.5" height="30" fill="#257de0"/>
+  <rect x="277.5" y="344" width="668.1" height="30" fill="#00b894"/>
+  <text class="num" x="611.6" y="364" text-anchor="middle">97%</text>
+  <rect x="947.7" y="344" width="4.3" height="30" fill="#c3ced6"/>
+  <text class="label" x="248" y="420" text-anchor="end">Random transactions</text>
+  <rect x="262.0" y="400" width="4.9" height="30" fill="#257de0"/>
+  <path d="M268.9 400 H948.0 a4 4 0 0 1 4 4 v22 a4 4 0 0 1 -4 4 H268.9 z" fill="#f2a600"/>
+  <text class="num" x="610.5" y="420" text-anchor="middle">99%</text>
+  <text class="note" x="30" y="490">Generated code can save at most the blue part. Kernel: scheduler, assertion engine and coverage.</text>
+</svg>

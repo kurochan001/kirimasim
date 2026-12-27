@@ -112,7 +112,7 @@ The choice of busy subroutines is in M1, not at the end, because of the 10,215 s
 1. **Approve M0,** the measurement alone? Recommended: yes. *Approved on 2026-12-27.*
 2. **Phase number.** Recommended: P18, the first free one. *P18, decided on 2026-12-27; the README has its row.*
 3. **The solver.** Should `randomize()` above 16 bits be made faster now, ahead of M1? Done without waiting, under the maintainer's standing approval of recommendations: the values for a seed stay the same ([RANDOMIZE_SPEC](../spec/RANDOMIZE_SPEC.md#questions-answered-without-the-solver)). Nothing is left to decide here, unless the maintainer wants it changed.
-4. **The conditions to go on after M0** (half of the time, 200 subroutines for 80%). Recommended: as in the table, and to be reviewed with the results.
+4. **The conditions to go on after M0** (half of the time, 200 subroutines for 80%). Recommended: as in the table, and to be reviewed with the results. *Measured on 2026-12-27: the first is not met (49% and 47%), the second is ([results](native-testbench-m0-measurements.md)). Recommended now: make the kernel faster first, then measure again.*
 
 ## Not confirmed
 

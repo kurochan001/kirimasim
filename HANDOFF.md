@@ -7,7 +7,7 @@
 - **P7 is complete.** The [exit record](docs/notes/p7-exit.md) gives the result of each gate and the work that continues.
 - **0.7.5 is the latest release.** See the [changelog](CHANGELOG.md) for the fixes and the [follow-up work](docs/notes/composition-proposal.md#follow-up-work) for pending checks.
 - **P15 and P16 are complete.** The exit records of [P15](docs/notes/p15-exit.md) and [P16](docs/notes/p16-exit.md) give the results and what stays open. The open ideas for speed need a plan of their own.
-- **P18 is at M0, a measurement only.** Nothing of the [native test benches](docs/notes/native-testbench-proposal.md) goes into `src/` before the maintainer has seen the numbers and approved M1.
+- **P18: M0, the measurement, is done.** [The results](docs/notes/native-testbench-m0-measurements.md) recommend a faster kernel (K1 to K4) before generated code. Nothing of the [native test benches](docs/notes/native-testbench-proposal.md) goes into `src/` before the maintainer has approved M1.
 
 Written on 2026-11-29 at the maintainer's request, at commit `4c1f6610`, by the session that wrote the review and the three proposals named below (Claude Fable 5.2, working in a cloud workspace without the measurement inputs). It tells the Claude Code session that continues on the maintainer's machine what is approved, what to do next and where to stop. It names no private paths, machines or people.
 
