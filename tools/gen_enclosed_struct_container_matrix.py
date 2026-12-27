@@ -694,6 +694,20 @@ module top;
 endmodule
 """, ["1", "1", "1", "5 '{'{n:1, s:\"s1\"}, '{n:2, s:\"s2\"}} 3 15", "7 '{} 0",
       "8 '{'{n:4, s:\"s4\"}} 6 '{'{}, '{'{n:5, s:\"s5\"}}}"]),
+    "constant_table": ("the default of a constant's associative array (7.9.11), which a copy does not take", """
+typedef item_t table_t[string];
+typedef struct { int n; table_t m; } tab_t;
+module sub #(tab_t P = '{3, '{"a": '{1, "x"}, default: '{9, "d"}}}) ();
+  tab_t v = P;
+  table_t w;
+  initial begin
+    $display("%0d %s %0d %s", P.m["a"].n, P.m["a"].s, P.m["zz"].n, P.m["zz"].s);
+    w = P.m; w["b"] = P.m["other"];
+    $display("%0d %0d %0d %s", v.m.num(), v.m["a"].n, w.num(), w["b"].s);
+  end
+endmodule
+module top; sub s(); endmodule
+""", ["1 x 9 d", "1 1 2 d"]),
     "streams": ("bit-streams, $bits, formatting and scanning", """
 module top;
   typedef struct { byte a; byte b; } pair_t;
