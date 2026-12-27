@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "extern_methods.h"
 #include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
@@ -981,6 +982,33 @@ void Lowerer::lowerForeach(const std::vector<const ast::ForeachLoopStatement::Lo
     endLoop(loop);
 }
 
+sir::ProcessId Lowerer::forkChild(ForkCode code, const ForkBranch& branch,
+                                  slang::function_ref<void()> body) {
+    // The parent is the process, or the task, whose body holds the fork.
+    sir::Process child;
+    child.name = (b_.isSub ? design().subroutine(b_.sub).name : proc().name) + "." + branch.name;
+    child.kind = sir::ProcessKind::General;
+    child.instance = b_.isSub ? design().subroutine(b_.sub).instance : proc().instance;
+    child.parent = bodyOwner();
+    child.loc = loc(branch.at);
+    child.blocks.resize(1);
+    const auto id = static_cast<sir::ProcessId>(design().processes.size());
+    Body next;
+    next.proc = id;
+    captureForkEnvironment(code, child, next, branch.waits);
+    design().processes.push_back(std::move(child));
+    Body saved = std::move(b_);
+    b_ = std::move(next);
+    initLexical(branch.automatic);
+    b_.scale = saved.scale;
+    b_.scope = branch.scope;
+    body();
+    if (!b_.dead) terminate(Op::Ret, {}, branch.fork);
+    finishLexical();
+    b_ = std::move(saved);
+    return id;
+}
+
 void Lowerer::lowerFork(const ast::BlockStatement& b) {
     const slang::SourceLocation sl = startOf(b);
     // Each statement of the fork is a child process (SIR_SPEC.md 7.5).
@@ -1004,7 +1032,6 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
         emitVoid(Op::ScopeEnter, {Operand::scope(*control), Operand::block(*exit)}, sl);
     }
     pushLexical(automatic, control, sl, &b);
-    const sir::Owner parent = bodyOwner();
     const std::uint32_t forkNumber = b_.forks++;
     // Children not waited for may outlive the named blocks around the fork.
     if (b.blockKind != ast::StatementBlockKind::JoinAll)
@@ -1019,10 +1046,6 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
         if (stmt->kind == ast::StatementKind::VariableDeclaration) lowerStatement(*stmt);
     b_.scope = outerScope;
     placeStatement(&b, Mark::Begin);
-    // The parent is the process, or the task, whose body holds the fork.
-    const std::string owner = b_.isSub ? design().subroutine(b_.sub).name : proc().name;
-    const sir::InstanceId instance =
-        b_.isSub ? design().subroutine(b_.sub).instance : proc().instance;
     const bool hasChildren = std::any_of(stmts.begin(), stmts.end(), [](const auto* stmt) {
         return stmt->kind != ast::StatementKind::VariableDeclaration &&
                stmt->kind != ast::StatementKind::Empty;
@@ -1032,30 +1055,17 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
     for (std::size_t i = 0; i < stmts.size(); ++i) {
         if (stmts[i]->kind == ast::StatementKind::VariableDeclaration) continue;
         if (stmts[i]->kind == ast::StatementKind::Empty) continue;
-        sir::Process child;
-        child.name = owner + ".fork" + std::to_string(forkNumber) + "." + std::to_string(i);
-        child.kind = sir::ProcessKind::General;
-        child.instance = instance;
-        child.parent = parent;
-        child.loc = loc(startOf(*stmts[i]));
-        child.blocks.resize(1);
-        const auto id = static_cast<sir::ProcessId>(design().processes.size());
-        Body next;
-        next.proc = id;
-        captureForkEnvironment(*stmts[i], child, next,
-                               b.blockKind == ast::StatementBlockKind::JoinAll);
-        design().processes.push_back(std::move(child));
-        Body saved = std::move(b_);
-        b_ = std::move(next);
-        initLexical(automatic);
-        b_.scale = saved.scale;
-        b_.scope = scope;
-        associateOutermostScope(*stmts[i]);
-        lowerStatement(*stmts[i]);
-        if (!b_.dead) terminate(Op::Ret, {}, sl);
-        finishLexical();
-        b_ = std::move(saved);
-        ops.push_back(Operand::process(id));
+        const ForkBranch branch{.name =
+                                    "fork" + std::to_string(forkNumber) + "." + std::to_string(i),
+                                .at = startOf(*stmts[i]),
+                                .fork = sl,
+                                .scope = scope,
+                                .automatic = automatic,
+                                .waits = b.blockKind == ast::StatementBlockKind::JoinAll};
+        ops.push_back(Operand::process(forkChild(stmts[i], branch, [&] {
+            associateOutermostScope(*stmts[i]);
+            lowerStatement(*stmts[i]);
+        })));
     }
     // A declaration-only parallel block has no children and cannot wait.
     const auto finish = [&] {
@@ -1089,10 +1099,16 @@ void Lowerer::lowerDisable(const ast::DisableStatement& d) {
                                  : nullptr;
     if (sym == nullptr) unsupported(sl, "disable of this target");
     if (sym->kind == ast::SymbolKind::Subroutine) {
-        // Every call of the task ends (9.6.2).
-        const sir::SubroutineId id = subroutineOf(sym->as<ast::SubroutineSymbol>(), sl);
+        // Every call of the task ends (9.6.2): of a task that modules define
+        // for an interface, the calls of every definition, or of the one that
+        // the name leads to through its module (25.7.4).
+        const auto& task = sym->as<ast::SubroutineSymbol>();
+        auto bodies = definitionsOf(task);
+        const auto& path = t.as<ast::ArbitrarySymbolExpression>().hierRef.path;
+        if (const auto* one = definitionThrough(task, path)) bodies = {one};
         placeStatement(&d, Mark::End);
-        emitVoid(Op::DisableTask, {Operand::subroutine(id)}, sl);
+        for (const auto* body : bodies)
+            emitVoid(Op::DisableTask, {Operand::subroutine(subroutineOf(*body, sl))}, sl);
         return;
     }
     if (sym->kind != ast::SymbolKind::StatementBlock) unsupported(sl, "disable of this block");
@@ -1248,7 +1264,8 @@ bool Lowerer::mayFork(const ast::SubroutineSymbol& sub) {
             if (!c.isSystemCall() && mayFork(*std::get<0>(c.subroutine))) forks = true;
             v.visitDefault(c);
         });
-    sub.visit(visitor);
+    if (isBroadcast(sub)) forks = true;
+    definitionOf(sub).visit(visitor);
     mayFork_[&sub] = forks;
     return forks;
 }
@@ -1903,9 +1920,10 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
             action->as<ast::ExpressionStatement>().expr.kind == ast::ExpressionKind::Call)
             call = &action->as<ast::ExpressionStatement>().expr.as<ast::CallExpression>();
         if (call == nullptr) unsupported(sl, "this action of a deferred assertion");
-        if (!call->isSystemCall() &&
-            design_.subroutine(subroutineOf(*std::get<0>(call->subroutine), sl)).mayWait)
-            unsupported(sl, "deferred assertion whose action is a task that may wait");
+        if (!call->isSystemCall())
+            if (const auto& sub = *std::get<0>(call->subroutine);
+                isBroadcast(sub) || design_.subroutine(subroutineOf(definitionOf(sub), sl)).mayWait)
+                unsupported(sl, "deferred assertion whose action is a task that may wait");
     }
     std::vector<const ast::Expression*> passed;
     std::vector<Val> values;

@@ -1056,6 +1056,11 @@ add_test(NAME cli/ref_ports
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/ref_ports PROPERTIES LABELS Cli)
 
+add_test(NAME cli/extern_methods
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_extern_method_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/extern_methods PROPERTIES LABELS Cli)
+
 add_test(NAME cli/real_literal_range
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_real_literal_range_tests.py
         $<TARGET_FILE:kirimasim>)

@@ -210,8 +210,7 @@ void Lowerer::finishLexical() {
         original = std::move(result);
     }
 }
-void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next,
-                                     bool waits) {
+void Lowerer::captureForkEnvironment(ForkCode code, sir::Process& child, Body& next, bool waits) {
     next.classReceiverSymbol = b_.classReceiverSymbol;
     next.procedure = b_.procedure;
     std::set<std::uint32_t> active;
@@ -249,7 +248,7 @@ void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& c
     auto visitor = ast::makeVisitor(
         VisitRandSequenceBlocks{}, [&](auto&, const ast::NamedValueExpression& e) { reference(e); },
         [&](auto&, const ast::HierarchicalValueExpression& e) { reference(e); });
-    stmt.visit(visitor);
+    std::visit([&](const auto* one) { one->visit(visitor); }, code);
     std::vector<sir::FrameVarId> mapping(frameVars().size(), sir::FrameVarId{sir::kNone});
     for (std::uint32_t i = 0; i < frameVars().size(); ++i) {
         const auto& row = frameVars()[i];

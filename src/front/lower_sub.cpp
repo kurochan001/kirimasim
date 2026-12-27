@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "extern_methods.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/expressions/MiscExpressions.h"
@@ -50,6 +51,11 @@ sir::Direction directionOf(ast::ArgumentDirection d) {
 
 sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                                         slang::SourceLocation sl) {
+    if (isExternMethod(sym))
+        error(sl,
+              "no module defines '" + std::string(sym.name) +
+                  "', which its interface only declares (IEEE 1800-2023 25.7)",
+              sym.location, "declared here");
     // A subroutine of a package or compilation unit is one in the design
     // and belongs to its row (SIR_SPEC.md 3.3); the others, to the instance
     // that declares them, whichever scope calls them, so that one called
@@ -1033,7 +1039,8 @@ std::optional<Lowerer::LaterWork> Lowerer::laterWork(const ast::SubroutineSymbol
             if (!c.isSystemCall()) {
                 const ast::SubroutineSymbol& callee = *std::get<0>(c.subroutine);
                 if (callee.subroutineKind == ast::SubroutineKind::Function)
-                    if (const std::optional<LaterWork> inner = laterWork(callee); inner && !found)
+                    if (const std::optional<LaterWork> inner = laterWork(definitionOf(callee));
+                        inner && !found)
                         found = inner;
             }
             v.visitDefault(c);
@@ -1041,6 +1048,47 @@ std::optional<Lowerer::LaterWork> Lowerer::laterWork(const ast::SubroutineSymbol
     f.visit(visitor);  // its declarations and its body
     laterWork_[&f] = found;
     return found;
+}
+
+void Lowerer::lowerBroadcast(const ast::CallExpression& call, const ast::SubroutineSymbol& task,
+                             const ast::SubroutineSymbol* through,
+                             const std::vector<const ast::Expression*>& actuals) {
+    const slang::SourceLocation sl = call.sourceRange.start();
+    const auto callOf = [&](const ast::SubroutineSymbol* definition) {
+        interfaceCallee_ = through;
+        interfaceActuals_ = actuals;
+        broadcastTo_ = definition;
+        (void)lowerCallTo(call, nullptr);
+    };
+    if (through == nullptr && evalSymbol_ != nullptr)
+        if (const auto* one = definitionNamed(call, *evalSymbol_)) return callOf(one);
+    const auto definitions = definitionsOf(task);
+    if (definitions.empty()) {
+        // An error with the result that the standard gives, nothing
+        // (SCHEDULER_SPEC.md 16.2).
+        emitVoid(Op::Syscall,
+                 {Operand::str("$error"), scopeOperand(),
+                  Operand::str("no module defines the task '" + std::string(task.name) + "'")},
+                 sl, sir::ErrorOrigin::Explicit);
+        return;
+    }
+    promoteLexical();
+    const auto fork = "fork" + std::to_string(b_.forks++) + ".";
+    std::vector<Operand> ops;
+    for (const auto* definition : definitions) {
+        const ForkBranch branch{.name = fork + std::to_string(ops.size()),
+                                .at = sl,
+                                .fork = sl,
+                                .scope = b_.scope,
+                                .automatic = true,
+                                .waits = true};
+        ops.push_back(Operand::process(forkChild(&call, branch, [&] { callOf(definition); })));
+    }
+    ops.push_back(Operand::str("join"));
+    const auto after = newBlock();
+    ops.push_back(Operand::block(after));
+    terminate(Op::Fork, std::move(ops), sl);
+    setBlock(after);
 }
 
 Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
@@ -1056,7 +1104,15 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     if (callee == nullptr && !construction && call.thisClass() != nullptr &&
         call.thisClass()->type->isVirtualInterface())
         return lowerInterfaceCall(call, retTo);
-    const auto& sym = *calledMethod(callee != nullptr ? callee : std::get<0>(call.subroutine));
+    const auto& called = callee != nullptr ? *callee : *std::get<0>(call.subroutine);
+    const auto* const branch = std::exchange(broadcastTo_, nullptr);
+    if (branch == nullptr && isBroadcast(called)) {
+        lowerBroadcast(call, called, callee, instanceActuals);
+        return {Operand::temp(sir::TempId{0}), sir::voidType()};
+    }
+    // A method that the interface only declares runs in the module that
+    // defines it (25.7).
+    const auto& sym = *calledMethod(branch != nullptr ? branch : &definitionOf(called));
     if (sym.flags.has(ast::MethodFlags::DPIImport)) {
         if (auto signature = dpiSignature(sym); !signature.empty())
             return lowerDpiCall(call, sym, std::move(signature));

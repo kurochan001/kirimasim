@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "extern_methods.h"
 #include "kirimasim/sir/property_program.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
@@ -71,7 +72,8 @@ sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::Sour
         for (const auto* arg : sub.getArguments())
             if (arg->direction != ast::ArgumentDirection::In)
                 unsupported(sl, "a match item call with an argument that is not an input");
-        if (sub.subroutineKind == ast::SubroutineKind::Task && mayWait(sub.getBody()))
+        if (sub.subroutineKind == ast::SubroutineKind::Task &&
+            (isBroadcast(sub) || mayWait(definitionOf(sub).getBody())))
             unsupported(sl, "a match item call of a task that may wait");
     }
     sir::Subroutine fn;

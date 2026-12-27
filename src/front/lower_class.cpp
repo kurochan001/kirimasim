@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // Approved class contract 1/3/5: canonical descriptors and ordinary lowering.
+#include "extern_methods.h"
 #include "lowerer.h"
 
 #include "kirimasim/sir/classes.h"
@@ -337,8 +338,10 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                     if (const auto* owner = declaringClass(*callee);
                         owner && isRuntimeClass(*owner))
                         discoverType(*owner, node.sourceRange.start(), discoverType);
-                    requested.insert(callee);
-                    callee->visit(v);
+                    for (const auto* body : definitionsOf(*callee)) {
+                        requested.insert(body);
+                        body->visit(v);
+                    }
                 } else {
                     discoverNamedVariables(node);
                 }

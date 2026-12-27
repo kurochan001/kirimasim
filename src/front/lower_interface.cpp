@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include "extern_methods.h"
 #include "lowerer.h"
 #include "slang/ast/expressions/CallExpression.h"
 #include "slang/ast/expressions/ConversionExpression.h"
@@ -417,7 +418,17 @@ Val Lowerer::lowerInterfaceCall(const ast::CallExpression& call, const Storage* 
         const auto* found = body.find(sym.name);
         if (found == nullptr || found->kind != ast::SymbolKind::Subroutine)
             unsupported(sl, "call of this subroutine through a virtual interface");
-        interfaceCallee_ = &found->as<ast::SubroutineSymbol>();
+        const auto& method = found->as<ast::SubroutineSymbol>();
+        if (!isBroadcast(method) && isExternMethod(definitionOf(method))) {
+            // Nothing says what the call does then (25.7), so it ends the run
+            // as one through a null handle does.
+            emitVoid(sir::Op::Syscall,
+                     {sir::Operand::str("$fatal"), scopeOperand(), constant(sir::u2(32), 1).op,
+                      sir::Operand::str("no module defines '" + std::string(method.name) + "'")},
+                     sl);
+            return;
+        }
+        interfaceCallee_ = &method;
         interfaceActuals_ = instanceActuals(call, *interfaceCallee_, body);
         const Val r = lowerCallTo(call, retTo);
         if (value)

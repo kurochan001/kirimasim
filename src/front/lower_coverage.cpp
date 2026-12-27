@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include "extern_methods.h"
 #include "kirimasim/sir/coverage_layout.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
@@ -446,7 +447,7 @@ void Lowerer::checkCoverageDeclaration(const ast::CovergroupType& group) {
             } else {
                 // A function it calls has no side effects and reads nothing
                 // outside itself that is not constant (19.5).
-                const auto& callee = *std::get<0>(call.subroutine);
+                const auto& callee = definitionOf(*std::get<0>(call.subroutine));
                 if (const auto* site = forbiddenEffect(effects_.of(callee), true, false))
                     error(call.sourceRange.start(),
                           "function '" + std::string(callee.name) +

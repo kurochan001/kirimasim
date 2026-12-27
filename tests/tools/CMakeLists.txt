@@ -1471,6 +1471,9 @@ set_tests_properties(tools/gen_handle_event_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_ref_port_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_ref_port_matrix.py --check)
 set_tests_properties(tools/gen_ref_port_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_extern_method_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_extern_method_matrix.py --check)
+set_tests_properties(tools/gen_extern_method_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_object_wait_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_object_wait_matrix.py --check)
 set_tests_properties(tools/gen_object_wait_matrix PROPERTIES LABELS Tools)

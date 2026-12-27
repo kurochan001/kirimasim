@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "extern_methods.h"
 #include "first_diagnostic.h"
 #include "randsequence.h"
 #include "slang/ast/ASTVisitor.h"
@@ -247,7 +248,7 @@ public:
             systemCall(call);
             return;
         }
-        const auto& callee = *std::get<0>(call.subroutine);
+        const auto& callee = definitionOf(*std::get<0>(call.subroutine));
         const auto at = call.sourceRange.start();
         if (callee.flags.has(ast::MethodFlags::DPIImport) &&
             !callee.flags.has(ast::MethodFlags::Pure))
@@ -502,9 +503,11 @@ EffectSummary SubroutineEffects::summarise(const ast::SubroutineSymbol& subrouti
 }
 
 const EffectSummary& SubroutineEffects::of(const ast::SubroutineSymbol& subroutine) {
+    // What a module does for the interface (25.7).
+    const auto& body = definitionOf(subroutine);
     std::set<const ast::SubroutineSymbol*> pending;
-    (void)summarise(subroutine, pending);
-    return done_.at(&subroutine);
+    (void)summarise(body, pending);
+    return done_.at(&body);
 }
 
 bool SubroutineEffects::mayWrite(const ast::Expression& expression) {

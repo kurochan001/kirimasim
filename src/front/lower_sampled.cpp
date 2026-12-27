@@ -6,6 +6,7 @@
 #include <array>
 #include <map>
 
+#include "extern_methods.h"
 #include "kirimasim/sir/static_condition.h"
 #include "lowerer.h"
 #include "slang/analysis/DataFlowAnalysis.h"
@@ -511,7 +512,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         // The actual arguments are visited below and read their
                         // Preponed samples. The body runs on those values when
                         // the attempt evaluates this predicate (16.5.1, 16.6).
-                        const ast::SubroutineSymbol& fn = *std::get<0>(called.subroutine);
+                        const auto& fn = definitionOf(*std::get<0>(called.subroutine));
                         if (called.thisClass() || fn.flags.has(ast::MethodFlags::DPIImport) ||
                             fn.defaultLifetime != ast::VariableLifetime::Automatic)
                             unsupported(at, "a sampled call other than an automatic function");

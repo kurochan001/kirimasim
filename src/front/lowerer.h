@@ -914,6 +914,20 @@ public:
     void associateOutermostScope(const ast::Statement& s);
     /// Whether an expression names an automatic variable.
     bool readsAutomatic(const ast::Expression& e) const;
+    /// What a branch of a fork runs: a statement, or a call that the source
+    /// has once for several branches.
+    using ForkCode = std::variant<const ast::Statement*, const ast::Expression*>;
+    struct ForkBranch {
+        std::string name;            ///< After the name of the process around it.
+        slang::SourceLocation at;    ///< Where its code is.
+        slang::SourceLocation fork;  ///< Where the fork is.
+        std::string scope;
+        bool automatic;  ///< The lifetime of what it declares.
+        bool waits;      ///< The parent waits for its end.
+    };
+    /// Makes the process of a branch (SIR_SPEC.md 7.5); `body` lowers its code.
+    sir::ProcessId forkChild(ForkCode code, const ForkBranch& branch,
+                             slang::function_ref<void()> body);
     void lowerFork(const ast::BlockStatement& b);
     /// Where a statement starts: a block at its first token (begin, fork or
     /// its label), as slang gives a block the range of its body, which is
@@ -1349,6 +1363,8 @@ public:
     /// instance (lowerInterfaceCall).
     const ast::SubroutineSymbol* interfaceCallee_ = nullptr;
     std::vector<const ast::Expression*> interfaceActuals_;
+    /// Set while lowering the call of one definition of a broadcast.
+    const ast::SubroutineSymbol* broadcastTo_ = nullptr;
     std::optional<Place> classPlace(const ast::Expression& expression, slang::SourceLocation sl);
     Place placeOf(const ast::Expression& lhs, slang::SourceLocation sl);
     Val referencePlace(const Place& place, bool isConst, slang::SourceLocation sl);
@@ -2086,6 +2102,12 @@ public:
     /// The call itself; `ret` receives an aggregate return value.
     /// A call of an interface's task or function through a handle.
     Val lowerInterfaceCall(const ast::CallExpression& call, const Storage* retTo);
+    /// A call of an `extern forkjoin` task: a fork-join of the calls of its
+    /// definitions, or the one that the name leads to (25.7.4). `through` is
+    /// the task of the instance that a virtual interface names, or null.
+    void lowerBroadcast(const ast::CallExpression& call, const ast::SubroutineSymbol& task,
+                        const ast::SubroutineSymbol* through,
+                        const std::vector<const ast::Expression*>& actuals);
     Val lowerCallTo(const ast::CallExpression& call, const Storage* ret,
                     std::optional<sir::ClassId> construction = {}, bool baseConstruction = false);
     /// A statement of a function that schedules work to run after the
@@ -2813,8 +2835,7 @@ public:
     void endFixedControl(const ast::Statement& control, slang::SourceLocation at);
     /// `waits`: the parent waits for the child, so that it can use variables
     /// that the parent has only by reference.
-    void captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next,
-                                bool waits);
+    void captureForkEnvironment(ForkCode code, sir::Process& child, Body& next, bool waits);
     sir::ActivationInfo& activationInfo();
 
 private:

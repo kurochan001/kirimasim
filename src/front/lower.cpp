@@ -29,6 +29,7 @@
 
 #include "driver_checks.h"
 #include "elaborate.h"
+#include "extern_methods.h"
 #include "first_diagnostic.h"
 #include "foreign.h"
 #include "kirimasim/front/front.h"
@@ -405,9 +406,11 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
             if (sub.flags.has(ast::MethodFlags::DPIContext))
                 return checkDpi && hasWaitingDpiExport(sub.getParentScope()->getCompilation());
             if (isVirtualMethod(sub) || sub.flags.has(ast::MethodFlags::BuiltIn)) return true;
-            if (std::find(seen.begin(), seen.end(), &sub) != seen.end()) return false;
-            seen.push_back(&sub);
-            return mayWaitIn(sub.getBody(), seen, checkDpi);
+            if (isBroadcast(sub)) return true;  // The join of its fork.
+            const auto& body = definitionOf(sub);
+            if (std::find(seen.begin(), seen.end(), &body) != seen.end()) return false;
+            seen.push_back(&body);
+            return mayWaitIn(body.getBody(), seen, checkDpi);
         }
         case ast::StatementKind::List:
             for (const ast::Statement* item : s.as<ast::StatementList>().list)
@@ -3112,8 +3115,9 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::AssertionPort:     // its input: the actual is in its place
             case ast::SymbolKind::Checker:           // a copy for each instance (17.3)
             case ast::SymbolKind::Sequence:          // expanded where instanced (16.8)
-            case ast::SymbolKind::Property: continue;  // expanded where instanced (16.12)
-            case ast::SymbolKind::Subroutine:          // lowered when first called
+            case ast::SymbolKind::Property:          // expanded where instanced (16.12)
+            case ast::SymbolKind::MethodPrototype: continue;  // defined by modules (25.7)
+            case ast::SymbolKind::Subroutine:                 // lowered when first called
                 reportDpiImport(member);
                 continue;
             case ast::SymbolKind::Net: {
