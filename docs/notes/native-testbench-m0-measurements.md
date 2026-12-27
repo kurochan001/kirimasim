@@ -10,7 +10,7 @@ Date: 2026-12-27. Source: `73ec96ff7`, between 0.7.4 and 0.7.5. This is the resu
 - **The busy code is small.** At most 84 bodies hold 80% of the executed instructions, also in UVM, where 2,684 bodies run. That condition is met.
 - **M1 alone would give at most 1.23×,** less than the 1.3× that the plan asks of it.
 - **The largest costs are in the kernel.** In one test bench a single line, `bins page[8] = {[256:limit]};`, takes 95% of the time.
-- **Recommendation:** make the kernel faster first (K1 to K4 below), then measure again and decide on M1.
+- **Recommendation:** make the kernel faster first (K1 to K4 below), then measure again and decide on M1. This was done on 2026-12-28; see [After K1 to K5](#after-k1-to-k5).
 
 [![Stacked bars. The interpreter takes 49% of the UVM stream, 47% of the class scoreboard, 29% of the bus with 50 assertions, 2% of the covergroups and 1% of the random transactions. The rest is objects and strings, the kernel, the choice of random values, and memory.](../diagrams/p18-m0-shares.svg)](../diagrams/p18-m0-shares.svg)
 
@@ -85,6 +85,39 @@ A function costs about 25 ms of compiler time. The 54 busiest bodies of the UVM 
 | **K4** | Fewer steps from a handle to a property | 1.2× | `uvm_stream`, `class_scoreboard` |
 
 These steps change no results, no SIR and no specification, help on both tiers, and need no build time. After them the interpreter's share is larger, so M1 may then meet its condition. The same five test benches will show it.
+
+## After K1 to K5
+
+K1 to K4 were made on 2026-12-28, and after them a fifth step in the interpreter itself:
+
+- **K5:** the interpreter already kept runs of simple instructions on numbers in a compact form. Handles, strings and properties are in it now, and a call of a method copies less.
+
+[SPEEDUPS](../SPEEDUPS.md) describes each step. The output of the five test benches did not change.
+
+| Test bench | Length | Instructions of 0.7.5 | After K4 | After K5 | Change since 0.7.5 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `coverage_cross` | `+cycles=20000` | 81.3 billion | 2.6 billion | 2.5 billion | −97% |
+| `random_items` | `+rounds=1000` | 34.4 billion | 5.2 billion | 5.1 billion | −85% |
+| `class_scoreboard` | `+items=40000` | 24.8 billion | 19.4 billion | 13.5 billion | −45% |
+| `assertion_bus` | `+cycles=30000` | 13.0 billion | 10.2 billion | 10.2 billion | −22% |
+| `uvm_stream` | `+items=8000`, without the start | 26.6 billion | 21.5 billion | 14.3 billion | −46% |
+
+| Test bench | Interpreter's share in 0.7.5 | After K4 (lowest–highest) | After K5 (lowest–highest) |
+| --- | ---: | ---: | ---: |
+| `coverage_cross` | 2% | 46% (45–47) | 46% (43–47) |
+| `random_items` | 1% | 5% (4–6) | 4% (4–5) |
+| `class_scoreboard` | 47% | 55% (54–58) | 55% (54–56) |
+| `assertion_bus` | 29% | 38% (37–39) | 38% (38–38) |
+| `uvm_stream` | 49% | 55% (54–56) | 58% (57–60) |
+
+- **The two test benches made of classes take 45% fewer instructions**, about 1.8 times less work. The aim of M1 is 1.3×. This gain needs no compiler and no build time, and holds on both tiers.
+- **The condition for M1 is met now:** the interpreter has more than half of the time in these two. It stays above half because the work around it shrank as well.
+- **The aim of M1 cannot be reached by M1 alone.** With these shares it gives at most 1.28× on `class_scoreboard` and 1.29× on `uvm_stream`. M1 and M2 together give at most 1.32× and 1.85×.
+- **All of the interpreter** is worth at most 2.2× and 2.4×. Much of it runs bodies that wait, fork or use a mailbox, which neither M1 nor M2 covers.
+
+**Recommendation now:** do not start M1 yet, and go on with K5's way first: containers, strings and calls with outputs still take the long path. How much this gains is not confirmed. In `class_scoreboard` no single kind of instruction stands out any more, so each further step will gain less than K5 did. Then measure again. M1 is worth a new look when the compact form has no more to give.
+
+The shares are the median of three samples of 4 s for each test bench, one at a time, while other work kept the machine busy. The bounds use the instruction counts of the table above, and assume that every instruction costs the same.
 
 ## How it was measured
 
