@@ -625,6 +625,75 @@ endmodule
       "2 1 4", "'{1}", "5 3", "'{2, 0, 3, 8}",
       "'{'{'{n:2, s:\"s2\"}}, '{'{n:2, s:\"s2\"}, '{n:1, s:\"s1\"}}}",
       "00 01 20 30 31 00 10 11 ", "3 4 2", "0 1 1"]),
+    "created": ("a write of a member creates the entries of all the arrays around it", """
+module top;
+  typedef struct { int v; string s; } leaf_t;
+  typedef struct { string t; leaf_t m[string]; int n; leaf_t q[$]; } mid_t;
+  typedef struct { int a; mid_t w[int]; string z; } deep_t;
+  mid_t one[string], two[string][int];
+  deep_t three[string];
+  typedef struct { mid_t a, b; } pair_t;
+  class box; pair_t p[string]; endclass
+  box o = new;
+  function automatic void shown(string what, mid_t v);
+    $display("%s %0d <%s> %0d %0d", what, v.n, v.t, v.m.num(), v.q.size());
+  endfunction
+  function automatic void put(ref int v); v = 5; endfunction
+  task automatic inside_task();
+    mid_t y[int][string];
+    y[2]["b"].m["c"].s = "d"; y[2]["b"].m["c"].v++; y[2]["a"].q.push_back('{1, "e"});
+    $display("%0d %0d %0d %p", y.num(), y[2].num(), y.exists(1), y);
+  endtask
+  initial begin
+    one["x"].m["y"].v = 1;
+    shown("member", one["x"]); $display("%0d %p", one.num(), one);
+    one["z"].q.push_back('{2, "f"});
+    shown("queue", one["z"]); $display("%0d %0d", one.num(), one["z"].m.exists("y"));
+    put(one["r"].m["y"].v);
+    shown("ref", one["r"]); $display("%0d %p", one.num(), one["r"].m);
+    two["x"][3].m["y"].s = "g";
+    shown("two keys", two["x"][3]); $display("%0d %0d %p", two.num(), two["x"].num(), two);
+    two["x"][3].m["w"].v = 4;
+    shown("again", two["x"][3]); $display("%0d %p", two["x"].num(), two["x"][3].m);
+    three["x"].w[1].m["y"].v = 6;
+    shown("three deep", three["x"].w[1]);
+    $display("%0d %0d <%s> %p", three.num(), three["x"].a, three["x"].z, three);
+    three["x"].w[2].m["y"].v = 7; three["u"].w[2].n = 8;
+    $display("%0d %0d %0d %0d", three.num(), three["x"].w.num(), three["u"].w.num(),
+             three["u"].w[2].m.num());
+    o.p["x"].b.m["y"].v = 9;
+    shown("property", o.p["x"].b); shown("beside", o.p["x"].a);
+    $display("%0d %p", o.p.num(), o.p["x"].b.m);
+    inside_task();
+  end
+endmodule
+""", ["member 0 <> 1 0", "1 '{\"x\":'{t:\"\", m:'{\"y\":'{v:1, s:\"\"}}, n:0, q:'{}}}",
+      "queue 0 <> 0 1", "2 0", "ref 0 <> 1 0", "3 '{\"y\":'{v:5, s:\"\"}}", "two keys 0 <> 1 0",
+      "1 1 '{\"x\":'{3:'{t:\"\", m:'{\"y\":'{v:0, s:\"g\"}}, n:0, q:'{}}}}", "again 0 <> 2 0",
+      "1 '{\"w\":'{v:4, s:\"\"}, \"y\":'{v:0, s:\"g\"}}", "three deep 0 <> 1 0",
+      "1 0 <> '{\"x\":'{a:0, w:'{1:'{t:\"\", m:'{\"y\":'{v:6, s:\"\"}}, n:0, q:'{}}}, z:\"\"}}",
+      "2 2 1 0", "property 0 <> 1 0", "beside 0 <> 0 0", "1 '{\"y\":'{v:9, s:\"\"}}",
+      "1 2 0 '{2:'{\"a\":'{t:\"\", m:'{}, n:0, q:'{'{v:1, s:\"e\"}}}, \"b\":'{t:\"\", "
+      "m:'{\"c\":'{v:1, s:\"d\"}}, n:0, q:'{}}}}"]),
+    "randomized": ("randomize() leaves such members, which are not random, as they are", """
+module top;
+  typedef struct { rand bit [3:0] k; list_t c; int n; rand bit [3:0] j[2]; } draw_t;
+  class box;
+    rand draw_t p, q[2];
+    list_t beside[2];
+    constraint values { p.k == 5; p.j[1] > 14; foreach (q[i]) q[i].k == i + 7; }
+  endclass
+  box o = new;
+  initial begin
+    o.p.c = '{mk(1), mk(2)}; o.p.n = 3; o.q[1].c = '{mk(4)}; o.q[1].n = 6; o.beside[1] = '{mk(5)};
+    repeat (3) $display("%0d", o.randomize());
+    $display("%0d %p %0d %0d", o.p.k, o.p.c, o.p.n, o.p.j[1]);
+    $display("%0d %p %0d", o.q[0].k, o.q[0].c, o.q[0].n);
+    $display("%0d %p %0d %p", o.q[1].k, o.q[1].c, o.q[1].n, o.beside);
+  end
+endmodule
+""", ["1", "1", "1", "5 '{'{n:1, s:\"s1\"}, '{n:2, s:\"s2\"}} 3 15", "7 '{} 0",
+      "8 '{'{n:4, s:\"s4\"}} 6 '{'{}, '{'{n:5, s:\"s5\"}}}"]),
     "streams": ("bit-streams, $bits, formatting and scanning", """
 module top;
   typedef struct { byte a; byte b; } pair_t;

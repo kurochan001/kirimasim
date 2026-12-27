@@ -149,7 +149,8 @@ def nested_diagnostics(exe, work):
     for dim in ('[$]', '[]'):
         kept = bucket.format(dim=dim, init=' = \'{\'{1, "a"}}')
         cases += [(kept, 'bucket b[$];', default),
-                  (kept + 'typedef struct {bucket in; int n;} outer; ', 'outer b[];', default)]
+                  (kept + 'typedef struct {bucket in; int n;} outer; ', 'outer b[];', default),
+                  (kept + 'typedef struct {bucket in[string]; int n;} outer; ', 'outer b[];', default)]
     for prefix, decl, why in cases:
         for body in (prefix + decl, f'initial begin {prefix}automatic {decl} end',
                      f'class box; {prefix}{decl} endclass box obj; initial obj = new;'):
