@@ -1619,6 +1619,17 @@ TEST(VpiFront, StructuresInContainersNameTheContainersOfTheirMembers) {
         {outside, [](auto& d, auto& whole, auto&, auto&) { mistype(d, whole, "top.kinds"); }},
         {outside,
          [](auto& d, auto& whole, auto&, auto&) { d.slot(whole.slot).dims.push_back({1, 0}); }},
+        // Other dimensions around a member alone, and around a structure
+        // none of whose members has a row.
+        {outside,
+         [](auto& d, auto& whole, auto&, auto&) {
+             d.slot(d.foreignObjects[whole.members[0]].slot).dims.push_back({1, 0});
+         }},
+        {outside,
+         [](auto&, auto& whole, auto&, auto&) {
+             whole.members = {UINT32_MAX};
+             whole.dims.push_back({1, 0});
+         }},
         {"dimensions without a structure",
          [](auto&, auto&, auto&, auto& other) { other.containers = 1; }}};
     for (std::size_t i = 0; i < std::size(faults); ++i) {
