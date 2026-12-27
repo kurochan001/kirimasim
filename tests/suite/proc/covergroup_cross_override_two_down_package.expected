@@ -1,0 +1,3 @@
+base: cv 50.00 cf 100.00 vf 25.00
+derived: cv 50.00 cf 100.00 vf 25.00 cl 100.00
+leaf: cv 50.00 cf 100.00 vf 50.00 cl 100.00

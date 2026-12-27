@@ -9,7 +9,7 @@
 :fourstate: no
 :nondeterministic: no
 :issue: 95
-:generator: gen_covergroup_cross_override_matrix.py@1
+:generator: gen_covergroup_cross_override_matrix.py@2
 :should_fail_because: a cross does not override a coverpoint of its name
 :expected_error: 28:5: error: redefinition of 'cf'
 */
