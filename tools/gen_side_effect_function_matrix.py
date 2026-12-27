@@ -91,6 +91,31 @@ BEHAVIOURS = {
     "own_production": ("automatic", "int t;", "randsequence(main) main : part(a); "
                        "part(int k) : { int u; u = k; t = u; }; endsequence", None, ANY),
     "static_local": ("static", "int t;", "t = a; t = t + 1;", None, ANY),
+    "static_branches": ("static", "int t;", "if (a > 1) t = a; else t = 2; t = t + 1;",
+        None, ANY),
+    "static_case": ("static", "int t;",
+                    "case (a) 1: t = 5; 2: begin t = 3; end default: t = a; endcase t = t + 1;",
+        None, ANY),
+    "static_in_branch": ("static", "int t;", "if (a > 1) begin t = a; t = t + 1; end",
+        None, ANY),
+    "static_in_loop": ("static", "int t, i;",
+                       "for (i = 0; i < 4; i++) begin t = a + i; t = t + 1; end",
+        None, ANY),
+    "static_after_return": ("static", "int t;",
+                            "if (a > 1) return RESULT; else t = a; t = t + 1;",
+        None, ANY),
+    "static_elements": ("static", "int t[2];", "t[0] = a; t[1] = t[0] + 1;",
+        None, ANY),
+    "static_parts": ("static", "bit [7:0] t;", "t[3:0] = a; t[7:4] = t[3:0];",
+        None, ANY),
+    "static_joined": ("static", "bit [3:0] t, u;", "{t, u} = a; t = t + u;",
+        None, ANY),
+    "static_one_branch": ("static", "int n;", "if (a > 1) n = a; n = n + 1;",
+        "keeps the static variable 'n' from one call to the next", ()),
+    "static_some_items": ("static", "int n;", "case (a) 1: n = 5; 2: n = 3; endcase n = n + 1;",
+        "keeps the static variable 'n' from one call to the next", ()),
+    "static_bit_counter": ("static", "bit [1:0] n;", "n[0] = ~n[0];",
+        "keeps the static variable 'n' from one call to the next", ()),
     "own_queue": ("automatic", "int lq[$];", "lq.push_back(a);", None, ANY),
     "new_object": ("automatic", "made m;", "m = new(a);", None, ANY),
     "pure_import": ("automatic", "int t;", "t = c_pure(a);", None, ANY),
@@ -120,6 +145,17 @@ DOES = {
     "pure": "computes on an automatic local",
     "own_production": "computes on locals in the code of a randsequence",
     "static_local": "assigns a static local before reading it",
+    "static_branches": "assigns a static local in both branches of an if before reading it",
+    "static_case": "assigns a static local in every item of a case before reading it",
+    "static_in_branch": "assigns and reads a static local in one branch",
+    "static_in_loop": "assigns and reads a static local in a loop",
+    "static_after_return": "leaves in the branch that does not assign a static local",
+    "static_elements": "assigns a static array element by element",
+    "static_parts": "assigns a static local part by part",
+    "static_joined": "assigns static locals in a concatenation",
+    "static_one_branch": "assigns a static local in one branch only and reads it",
+    "static_some_items": "assigns a static local in some items of a case and reads it",
+    "static_bit_counter": "inverts a bit of a static local",
     "own_queue": "pushes onto its own queue",
     "new_object": "constructs a new object",
     "pure_import": "calls a pure imported function",
@@ -188,6 +224,7 @@ def function(context, behaviour):
     if context == "resolution":
         if behaviour == "own_argument":
             statements = "d.delete();"
+        statements = statements.replace("RESULT", "'{v: a}")
         lines = [f"  {keyword} rt f(input rt d[]);", "    int a;", "    rt r;"]
         if declarations:
             lines.append(f"    {declarations}")
@@ -196,6 +233,7 @@ def function(context, behaviour):
         return lines
     # A match item calls a task or a void function (16.11).
     void = context == "match_item"
+    statements = statements.replace(" RESULT", "" if void else " a")
     lines = [f"  {keyword} {'void' if void else 'int'} f(int a);"]
     if declarations:
         lines.append(f"    {declarations}")
@@ -240,7 +278,8 @@ def what(context, behaviour):
 # yet evaluate a bin value whose function constructs an object, calls an
 # imported function or keeps a static local ("nonconstant integral
 # covergroup value"), so a run would stop as unsupported.
-LEFT_OUT = {"coverage": {"new_object", "pure_import", "static_local", "own_production"}}
+LEFT_OUT = {"coverage": {"new_object", "pure_import", "own_production"} |
+            {name for name, row in BEHAVIOURS.items() if row[0] == "static" and row[3] is None}}
 
 
 def files():

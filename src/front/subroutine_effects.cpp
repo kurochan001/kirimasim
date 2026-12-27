@@ -4,6 +4,7 @@
 #include "subroutine_effects.h"
 
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -110,8 +111,9 @@ public:
                 std::string("has the ") + kind + " argument " + named(formal->name));
         }
         subroutine_->getBody().visit(*this);
-        // A static local read before the body assigns it, and written, keeps
-        // its value from one call to the next (13.4.2).
+        // A static local that some path reads before it assigns any of it, and
+        // that is written, keeps its value from one call to the next (13.4.2).
+        // A loop is taken to run: only what is certain is an error.
         for (const auto& [variable, at] : readFirst_)
             if (written_.contains(variable))
                 add(Effect::State, at,
@@ -120,16 +122,6 @@ public:
     }
 
     // Statements.
-
-    void handle(const ast::ExpressionStatement& statement) {
-        statement.expr.visit(*this);
-        // A plain assignment at the top of the body assigns the whole variable
-        // at every call.
-        const auto* assignment = statement.expr.as_if<ast::AssignmentExpression>();
-        if (conditional_ == 0 && assignment != nullptr && !assignment->isCompound() &&
-            !assignment->isLValueArg())
-            if (const auto* variable = staticLocal(assignment->left())) assigned_.insert(variable);
-    }
 
     void handle(const ast::VariableDeclStatement& statement) {
         // A static local's initializer runs once, not at each call (6.21).
@@ -144,52 +136,74 @@ public:
             return;
         }
         add(Effect::Process, block.sourceRange.start(), "starts processes with fork");
-        ++conditional_;
         visitDefault(block);
-        --conditional_;
+    }
+
+    void handle(const ast::ConditionalStatement& statement) {
+        for (const auto& condition : statement.conditions) {
+            condition.expr->visit(*this);
+            if (condition.pattern) condition.pattern->visit(*this);
+        }
+        Branches branches(*this);
+        branches.take(&statement.ifTrue);
+        branches.take(statement.ifFalse);
+    }
+
+    void handle(const ast::CaseStatement& statement) {
+        statement.expr.visit(*this);
+        for (const auto& item : statement.items)
+            for (const auto* expression : item.expressions)
+                expression->visit(*this);
+        Branches branches(*this);
+        for (const auto& item : statement.items)
+            branches.take(item.stmt);
+        branches.take(statement.defaultCase);
+    }
+
+    void handle(const ast::PatternCaseStatement& statement) {
+        statement.expr.visit(*this);
+        Branches branches(*this);
+        for (const auto& item : statement.items) {
+            item.pattern->visit(*this);
+            if (item.filter) item.filter->visit(*this);
+            branches.take(item.stmt);
+        }
+        branches.take(statement.defaultCase);
+    }
+
+    void handle(const ast::RandCaseStatement& statement) {
+        for (const auto& item : statement.items)
+            item.expr->visit(*this);
+        Branches branches(*this);
+        for (const auto& item : statement.items)
+            branches.take(item.stmt);
     }
 
     void handle(const ast::ForLoopStatement& loop) {
-        // The initializers run once and before the rest.
-        for (const auto* init : loop.initializers) {
+        for (const auto* init : loop.initializers)
             init->visit(*this);
-            const auto* assignment = init->as_if<ast::AssignmentExpression>();
-            if (conditional_ == 0 && assignment != nullptr && !assignment->isCompound())
-                if (const auto* variable = staticLocal(assignment->left()))
-                    assigned_.insert(variable);
-        }
         for (const auto* variable : loop.loopVars)
             if (const auto* init = variable->getInitializer()) init->visit(*this);
-        ++conditional_;
         if (loop.stopExpr) loop.stopExpr->visit(*this);
+        loop.body.visit(*this);
         for (const auto* step : loop.steps)
             step->visit(*this);
-        loop.body.visit(*this);
-        --conditional_;
+    }
+
+    void handle(const ast::ReturnStatement& statement) {
+        visitDefault(statement);
+        assigned_.reset();
     }
 
     void handle(const ast::RandSequenceStatement& sequence) {
-        ++conditional_;
         visitDefault(sequence);
         for (const auto* code : randSequenceCode(sequence))
             code->visit(*this);
-        --conditional_;
     }
 
     void handle(const ast::EventTriggerStatement& trigger) {
         add(Effect::Process, trigger.sourceRange.start(), "triggers an event");
         visitDefault(trigger);
-    }
-
-    template <std::derived_from<ast::Statement> S> void handle(const S& statement) {
-        if constexpr (std::is_same_v<S, ast::StatementList> ||
-                      std::is_same_v<S, ast::ReturnStatement>) {
-            visitDefault(statement);
-        } else {
-            ++conditional_;
-            visitDefault(statement);
-            --conditional_;
-        }
     }
 
     // Expressions.
@@ -275,6 +289,33 @@ public:
 
 private:
     enum class Relation { SameObject, OtherObject, NewObject };
+    using Assigned = std::optional<std::set<const ast::VariableSymbol*>>;
+
+    /// The branches of one statement, of which one runs.
+    class Branches {
+    public:
+        explicit Branches(BodyScan& scan) : scan_(scan), before_(scan.assigned_) {}
+        Branches(const Branches&) = delete;
+        Branches& operator=(const Branches&) = delete;
+        ~Branches() { scan_.assigned_ = std::move(after_); }
+
+        /// A branch, which may have no statement.
+        void take(const ast::Statement* branch) {
+            scan_.assigned_ = before_;
+            if (branch != nullptr) branch->visit(scan_);
+            if (!after_)
+                after_ = std::move(scan_.assigned_);
+            else if (scan_.assigned_)
+                std::erase_if(*after_, [&](const auto* variable) {
+                    return !scan_.assigned_->contains(variable);
+                });
+        }
+
+    private:
+        BodyScan& scan_;
+        const Assigned before_;
+        Assigned after_;
+    };
 
     void add(Effect effect, slang::SourceLocation at, std::string what) {
         const auto name = subroutine_ != nullptr ? std::string(subroutine_->name) : std::string{};
@@ -297,13 +338,7 @@ private:
         return false;
     }
 
-    /// A local of static lifetime that the expression names as a whole.
-    const ast::VariableSymbol* staticLocal(const ast::Expression& expression) const {
-        const auto* named = expression.as_if<ast::NamedValueExpression>();
-        if (named == nullptr) return nullptr;
-        return staticLocal(named->symbol);
-    }
-
+    /// The symbol as a local of static lifetime, or nothing.
     const ast::VariableSymbol* staticLocal(const ast::Symbol& symbol) const {
         if (symbol.kind != ast::SymbolKind::Variable || subroutine_ == nullptr ||
             &symbol == subroutine_->returnValVar || !owns(symbol))
@@ -330,8 +365,9 @@ private:
 
     void read(const ast::Symbol& symbol, const ast::Expression& at) {
         if (owns(symbol)) {
-            if (const auto* variable = staticLocal(symbol);
-                variable && !assigned_.contains(variable) && readOnce_.insert(variable).second)
+            if (const auto* variable = staticLocal(symbol); variable && assigned_ &&
+                                                            !assigned_->contains(variable) &&
+                                                            readOnce_.insert(variable).second)
                 readFirst_.emplace_back(variable, at.sourceRange.start());
             return;
         }
@@ -353,7 +389,10 @@ private:
 
     void writeSymbol(const ast::Symbol& symbol, bool ownObject, slang::SourceLocation at) {
         if (owns(symbol)) {
-            if (const auto* variable = staticLocal(symbol)) written_.insert(variable);
+            if (const auto* variable = staticLocal(symbol)) {
+                written_.insert(variable);
+                if (assigned_) assigned_->insert(variable);
+            }
             if (const auto* formal = symbol.as_if<ast::FormalArgumentSymbol>();
                 formal && formal->direction == ast::ArgumentDirection::In)
                 add(Effect::ChangesInput, at, "writes its argument " + named(symbol.name));
@@ -472,10 +511,11 @@ private:
     SubroutineEffects& effects_;
     const ast::SubroutineSymbol* subroutine_;
     std::set<const ast::SubroutineSymbol*>& pending_;
-    int conditional_ = 0;
-    std::set<const ast::VariableSymbol*> assigned_;
-    /// The static locals read before an assignment at the top of the body,
-    /// in the order of the body.
+    /// The static locals that every path to this point has assigned, or
+    /// nothing where no path comes by.
+    Assigned assigned_{std::in_place};
+    /// The static locals that some path reads before it assigns them, in the
+    /// order of the body.
     std::vector<std::pair<const ast::VariableSymbol*, slang::SourceLocation>> readFirst_;
     std::set<const ast::VariableSymbol*> readOnce_;
     std::set<const ast::VariableSymbol*> written_;

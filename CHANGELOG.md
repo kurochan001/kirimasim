@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A static function that writes its variables in the branches of an `if` or `case`, in a loop, by elements or in a concatenation before it reads them is no longer refused as keeping a value between calls in constraints, assertions and covergroups (16.6, 18.5.11, 19.5, #436).
 - A `const'` cast in a concurrent assertion of a module, in `$sampled` or in `$past` gives the current value, not the sample (16.5.1, #435).
 - The memory file tasks through a `ref` argument ended kirimasim with a signal when an object or a container holds the memory, and loaded row 0 when the actual was a row that does not exist (7.4.5, 13.5.2; #434).
 - A shallow copy of an object (`new h`) has null for the handle of its embedded covergroup (8.12). It kept the handle of the original, so that the copy sampled the covergroup of the original (#432).
