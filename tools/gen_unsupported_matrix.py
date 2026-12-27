@@ -56,7 +56,7 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "event_expression_string",
             "semaphore_variable", "sequence_declaration",
             # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
-            "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p",
+            "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p", "fixed_rows_associative",
             "fixed_rows_to_other_kind", "fixed_rows_element_ref", "parameter_struct_index",
             # Step T (13.5.2, SIR_SPEC.md 5.8).
             "property_ref",

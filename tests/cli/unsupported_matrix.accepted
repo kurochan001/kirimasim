@@ -32,6 +32,7 @@ dpi_void_function
 event_expression_string
 event_named_iff
 event_var_index
+fixed_rows_associative
 fixed_rows_display_p
 fixed_rows_element_ref
 fixed_rows_ref
