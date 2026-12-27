@@ -242,11 +242,11 @@ void checkLoops(const Design& d, const ConstraintSet& set, ConstraintExprId from
             const auto found = std::ranges::find(scopes, variables);
             inner = static_cast<std::size_t>(found - scopes.begin());
             if (found == scopes.end()) scopes.push_back(std::move(variables));
-            // The count is of the loops around the reduction.
-            if (e.operands.size() == 2) todo.emplace_back(e.operands[1], scope);
         }
+        // The count of a reduction, and the key that a Select looks for, are of
+        // the loops around it.
         for (std::size_t k = 0; k < e.operands.size(); ++k)
-            if (e.kind != Kind::Reduce || k == 0) todo.emplace_back(e.operands[k], inner);
+            todo.emplace_back(e.operands[k], k < readForEach(e) ? inner : scope);
     }
 }
 }  // namespace
@@ -367,14 +367,19 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     bad(where, "a loop variable has type int or that of a key");
                 break;
             case Kind::Reduce: {
-                const bool counted = e.path.empty() && e.operands.size() == 2;
-                if ((!counted && (e.operands.size() != 1 || !loopedArray(d, e.path, named))) ||
+                const bool selects = e.op == CO::Select;
+                const bool counted = e.path.empty() && hasCount(e);
+                const auto n = e.operands.size() - (counted ? 1 : 0);
+                if ((!counted && !loopedArray(d, e.path, named)) || n != (selects ? 3U : 1U) ||
                     operand(0) == nullptr || operand(0)->type != e.type ||
-                    (counted && (operand(1) == nullptr || operand(1)->type != s2(32))) ||
+                    (counted && (operand(n) == nullptr || operand(n)->type != s2(32))) ||
                     (e.op != CO::Add && e.op != CO::Mul && e.op != CO::And && e.op != CO::Or &&
-                     e.op != CO::Xor && e.op != CO::Concat))
+                     e.op != CO::Xor && e.op != CO::Concat && !selects))
                     bad(where, "a reduction needs a path to an array or a count, an operand of its "
-                               "type, and add, mul, and, or, xor or concat");
+                               "type, and add, mul, and, or, xor, concat or select");
+                else if (selects && (operand(1) == nullptr || operand(2) == nullptr ||
+                                     operand(1)->type != operand(2)->type))
+                    bad(where, "a selection needs a key of the type of the one looked for");
                 break;
             }
             case Kind::Call: {
@@ -435,6 +440,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                             bad(where,
                                 "a comparison needs two operands of one width and gives u2<1>");
                         break;
+                    case CO::Select: bad(where, "only a reduction selects an element"); break;
                     case CO::CheckedState:
                         if (n != 2 || !a || !b || a->type != e.type || !condition(b->type))
                             bad(where, "checked state needs its typed value and a u2<1> validity");

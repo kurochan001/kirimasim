@@ -32,6 +32,15 @@ bool constraintKey(const TypeEntry& row);
 inline bool isElementList(const ConstraintExpr& row) {
     return row.kind == ConstraintExpr::Kind::Reduce && row.op == ConstraintOp::Concat;
 }
+/// How many operands of a reduction are read for each element, with its loop
+/// variable: its value, and by Select its key.
+inline std::size_t readForEach(const ConstraintExpr& row) {
+    return row.op == ConstraintOp::Select ? 2 : 1;
+}
+/// Whether a reduction has a count, its last operand, instead of a path.
+inline bool hasCount(const ConstraintExpr& row) {
+    return row.operands.size() == (row.op == ConstraintOp::Select ? 4 : 2);
+}
 /// The endpoints are numbered variable identities. Every active ordering must be acyclic (18.5.9).
 bool validConstraintOrdering(std::size_t variables,
                              std::span<const std::pair<std::uint32_t, std::uint32_t>> edges);

@@ -252,6 +252,19 @@ ValueSpan ConstraintBounds::operation(const ConstraintNode& n, std::uint32_t at)
             return r;
         }
         case CO::CheckedState: return span(0);
+        case CO::Select: {
+            // Those from the element of the lowest subject to that of the highest.
+            constexpr std::size_t most = 4096;
+            if (n.operands.size() == 1) return {0, 0};
+            const auto s = ends(span(0), width(0), 0);
+            const auto last = selectedElement(n, lows_, s.hi);
+            auto at = selectedElement(n, lows_, s.lo);
+            if (last - at >= most) return all(n.width);
+            auto r = span(2 + 2 * at);
+            while (++at <= last)
+                r = join(r, span(2 + 2 * at), n.width);
+            return r;
+        }
         case CO::ZeroExtend: return ends(span(0), width(0), 0);
         case CO::SignExtend: {
             const auto sign = signBit(width(0));

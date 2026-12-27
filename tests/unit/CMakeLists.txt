@@ -188,7 +188,7 @@ target_link_libraries(kirimasim_random_front_tests PRIVATE kirimasim_front GTest
 kirimasim_discover_tests(kirimasim_random_front_tests)
 
 add_executable(kirimasim_constraint_problem_tests constraint_problem_test.cpp
-               constraint_bounds_test.cpp)
+               constraint_bounds_test.cpp constraint_choice_test.cpp)
 target_include_directories(kirimasim_constraint_problem_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/vm)
 target_link_libraries(kirimasim_constraint_problem_tests PRIVATE kirimasim_vm GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_constraint_problem_tests)

@@ -102,6 +102,19 @@ void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
     }
 }
 
+std::size_t selectedElement(const ConstraintNode& n, std::span<const std::uint64_t> values,
+                            std::uint64_t subject) {
+    const auto key = [&](std::size_t k) { return values[n.operands[1 + 2 * k]]; };
+    std::size_t low = 0, high = (n.operands.size() - 1) / 2;
+    if (n.index == 1 && subject >= key(0) && subject - key(0) < high)
+        return static_cast<std::size_t>(subject - key(0));
+    while (high - low > 1) {
+        const auto middle = low + (high - low) / 2;
+        (subject < key(middle) ? high : low) = middle;
+    }
+    return low;
+}
+
 std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
                            std::span<const std::uint64_t> out) {
     const auto& n = p.nodes[i];
@@ -161,6 +174,9 @@ std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
                     const auto w = operandNode(k).width;
                     r = (w >= 64 ? 0 : r << w) | operand(k);
                 }
+                break;
+            case CO::Select:
+                if (n.operands.size() > 1) r = operand(2 + 2 * selectedElement(n, out, operand(0)));
                 break;
             case CO::CheckedState:  // The binder has checked validity before solving.
             case CO::ZeroExtend: r = operand(0); break;
@@ -1058,6 +1074,17 @@ private:
         }
         return any ? *any : s_.apply(sa::Operator::NotEqual, std::array{x, x});
     }
+    /// The element that a Select gives of those from `from` up to `to`
+    /// (selectedElement), found by halves.
+    sa::Term selected(const ConstraintNode& n, std::size_t from, std::size_t to) {
+        if (to - from == 1) return terms_[n.operands[2 + 2 * from]];
+        const auto middle = from + (to - from) / 2;
+        const auto below =
+            s_.apply(sa::Operator::UnsignedLess,
+                     std::array{terms_[n.operands[0]], terms_[n.operands[1 + 2 * middle]]});
+        return s_.apply(sa::Operator::IfThenElse,
+                        std::array{below, selected(n, from, middle), selected(n, middle, to)});
+    }
     sa::Term make(const ConstraintNode& n) {
         using O = sa::Operator;
         if (n.kind == Kind::Constant) return s_.constant(n.width, n.value);
@@ -1114,6 +1141,9 @@ private:
                                        : s_.extend(a(0), n.width - from, n.op == CO::SignExtend);
             }
             case CO::CheckedState: return a(0);
+            case CO::Select:
+                return n.operands.size() > 1 ? selected(n, 0, (n.operands.size() - 1) / 2)
+                                             : s_.constant(n.width, 0);
             case CO::Inside: return bit(range(n, 2), n.width);
             case CO::Dist: return bit(range(n, 3), n.width);
         }

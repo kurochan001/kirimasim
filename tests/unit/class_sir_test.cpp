@@ -1830,6 +1830,70 @@ TEST(ClassSir, ListsOfElementsAreItemsOfInsideOnly) {
            [](Lists& a) { a.d.constraintExprs[a.inner.index()].op = ConstraintOp::Sub; });
 }
 
+// The element with a key that a random variable can decide (SIR_SPEC.md 5.11,
+// "Selections"): a reduction by Select.
+TEST(ClassSir, SelectionsHaveAKeyForEachElementAndTheOneLookedFor) {
+    using Kind = ConstraintExpr::Kind;
+    struct Selections : RandomFixture {
+        ConstraintExprId count{0}, loop{0}, sought{0}, chosen{0}, condition{0};
+        ConstraintExprId make(Kind kind, Type type, ConstraintOp op = {},
+                              std::vector<ConstraintExprId> operands = {}) {
+            ConstraintExpr e;
+            e.kind = kind;
+            e.type = type;
+            e.op = op;
+            e.operands = std::move(operands);
+            if (kind == Kind::Constant) e.constant = value(type, 2);
+            return row(e);
+        }
+        ConstraintExpr& at(ConstraintExprId id) { return d.constraintExprs[id.index()]; }
+        Selections() {
+            count = make(Kind::Constant, s2(32));
+            loop = make(Kind::Loop, s2(32));
+            sought = make(Kind::Operation, s2(32), ConstraintOp::ZeroExtend, {ConstraintExprId{0}});
+            const ConstraintExprId subject{0}, bound{1};
+            chosen = make(Kind::Reduce, at(bound).type, ConstraintOp::Select,
+                          {bound, loop, sought, count});
+            condition = make(Kind::Operation, u2(1), ConstraintOp::Eq, {subject, chosen});
+            d.constraintSets[0].blocks[0].items = {{condition}};
+        }
+    };
+    {
+        Selections a;
+        ASSERT_EQ(errors(a.d), "");
+        const auto verified = verifyDesign(std::move(a.d));
+        if (!verified.verified) FAIL() << "the selection did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize the selection";
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot read back the selection";
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    const auto broken = [](const char* message, auto change) {
+        Selections a;
+        change(a);
+        const auto found = errors(a.d);
+        EXPECT_NE(found.find(message), std::string::npos) << message << "\n" << found;
+    };
+    const char* shape = "a reduction needs a path to an array or a count, an operand of its type, "
+                        "and add, mul, and, or, xor, concat or select";
+    broken(shape, [](Selections& a) { a.at(a.chosen).operands.pop_back(); });
+    broken(shape, [](Selections& a) { a.at(a.chosen).operands.push_back(a.count); });
+    broken(shape, [](Selections& a) { a.at(a.chosen).operands[3] = ConstraintExprId{1}; });
+    broken(shape, [](Selections& a) { a.at(a.chosen).operands[0] = a.loop; });
+    broken(shape, [](Selections& a) { a.at(a.chosen).op = ConstraintOp::Add; });
+    const char* keys = "a selection needs a key of the type of the one looked for";
+    broken(keys, [](Selections& a) { a.at(a.chosen).operands[1] = ConstraintExprId{1}; });
+    broken(keys, [](Selections& a) { a.at(a.chosen).operands[2] = ConstraintExprId{1}; });
+    // The key looked for is read once, outside the loop.
+    broken("a loop variable needs a loop of its type around its item",
+           [](Selections& a) { a.at(a.chosen).operands[2] = a.loop; });
+    broken("only a reduction selects an element", [](Selections& a) {
+        a.make(Kind::Operation, a.at(a.chosen).type, ConstraintOp::Select,
+               {a.sought, a.count, ConstraintExprId{1}});
+    });
+}
+
 // The inline set of a call that names its variables (18.11).
 TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
     // Field 0 is not rand; the class's block and the domain read it.

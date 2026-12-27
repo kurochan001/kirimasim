@@ -16,6 +16,7 @@
 - ビンが実行時の値を読めるようになりました。`g = new(cfg.lo, cfg.hi);` のような定数でない covergroup の引数と、`new` が値を決めるオブジェクトの定数です。`bins`、`ignore_bins`、`illegal_bins`、`default` のビンの、値、範囲、ワイルドカードのパターン、`bins b[] = q;` のような集合の式、`with` 節（オブジェクトのメソッドを呼ぶものも含む）、配列の大きさ、遷移の要素とその繰り返しの回数で使え、構築ごとに自分のビンを配置します。クロスのビンでも、`intersect` の並び、`with` 節、集合の式、`matches` の数で使えます（#433、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 - 関数、メソッド、インターフェースの関数が、アンパック構造体のキュー、動的配列、連想配列を返せます。これにより、クロスの集合の式に、`CrossQueueType` を返す関数を使えます（#442、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md)）。
 - アンパック構造体のキュー、動的配列、連想配列を、構造体のメンバや固定長配列の要素にできます。`struct {int k; item_t c[$];} p[2], q[$];` のように何段でも入れ子にでき、クラス、引数、戻り値、パターン、メールボックス、VPI でも使えます（#299、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 4.2）。
+- 制約の中で、`row == open_row[bank]` のように、ランダム変数を配列の添字に使えます。パックされた値の選択の位置にも使えます。添字と要素は一緒に選ばれ、添字は配列の中に収まります（#397、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 
 ### 変更
 

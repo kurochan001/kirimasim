@@ -34,6 +34,7 @@ struct ConstraintNode {
     std::uint64_t value = 0;              ///< Constant.
     std::uint32_t variable = 0;           ///< Variable.
     std::uint32_t index = 0;              ///< Extract: the lowest bit. Call: the caller's number.
+                                          ///< Select: 1 when the keys follow each other.
     std::vector<std::uint32_t> operands;  ///< Earlier nodes.
     std::vector<std::uint32_t> spread;    ///< Dist: 1 for :/, 0 for :=, 2 for default.
     /// Object-field bindings keep structurally equal constraints on different
@@ -103,6 +104,13 @@ void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
 /// The value of operation node `node` from its operands' values in `out`.
 std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t node,
                            std::span<const std::uint64_t> out);
+
+/// The element that a Select node gives, whose operands are the subject and
+/// then a key and a value for each element, in the unsigned order of the keys:
+/// the last one whose key is not above the subject, or else the first. That
+/// its key is the subject is a condition of its own (NodeMaker::select).
+std::size_t selectedElement(const ConstraintNode& n, std::span<const std::uint64_t> values,
+                            std::uint64_t subject);
 
 /// Adds a node and gives its number. `isKnown` and `known` have, for each
 /// node, whether it reads no variable and its value; `fold` makes such a node

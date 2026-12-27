@@ -1354,6 +1354,7 @@ enum class ConstraintOp : std::uint8_t {
     Inside,
     Dist,
     CheckedState,  ///< Captured state and its one-bit validity (18.5.12).
+    Select,        ///< Of a Reduce alone: the element whose key is the one looked for.
 };
 
 /// A row of the design's table of constraint expressions (SIR_SPEC.md 5.11).
@@ -1372,8 +1373,10 @@ struct ConstraintExpr {
         Loop,       ///< loop variable `index` of the item's loops, outermost first: int, or the
                     ///< key of an associative array
         Reduce,  ///< `op` over operands[0] for each element of `path`, as Loop `index` (18.5.7.2);
-                 ///< without a path, for each count from 0 below operands[1]. By Concat it
-                 ///< lists the elements, as both bounds of an item of an Inside (11.4.13)
+                 ///< without a path, for each count from 0 below its last operand. By Concat
+                 ///< it lists the elements, as both bounds of an item of an Inside (11.4.13).
+                 ///< By Select it is operands[0] of the element whose operands[1] is equal to
+                 ///< operands[2], a row outside the loop, and no value when there is none
         Call,    ///< the value that `subroutine` returns for `operands` (18.5.11)
     };
     Kind kind = Kind::Constant;

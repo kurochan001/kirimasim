@@ -1314,15 +1314,17 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
             constraintUnsupported(sl, "a value of this type in a constraint");
         return loopRow(variable);
     }
+    // With calls of functions, an expression whose random variables are all
+    // arguments of one is a value of these arguments as a whole (18.5.11).
+    const bool calls = callsDesign(e);
+    const bool ofArguments = calls && !readsRandom(e, scope, true);
+    if (!ofArguments)
+        if (const auto chosen = chosenRow(e, scope)) return *chosen;
     const auto name = constraintName(e, scope);
     if (name && name->handleMatch) {
         return matchedRow(*name, stateRow(e, scope),
                           [&](const ConstraintName& of) { return valueRow(of, scope); });
     }
-    // With calls of functions, an expression whose random variables are all
-    // arguments of one is a value of these arguments as a whole (18.5.11).
-    const bool calls = callsDesign(e);
-    const bool ofArguments = calls && !readsRandom(e, scope, true);
     if (name && name->indexed() && e.type->isIntegral() && !ofArguments)
         return valueRow(*name, scope);
     if (e.kind == ast::ExpressionKind::Call) {
@@ -1585,9 +1587,8 @@ Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
         if (e.kind == ast::ExpressionKind::ElementSelect) {
             const auto& es = e.as<ast::ElementSelectExpression>();
             const auto i = constInt(es.selector());
-            if (!i && !readsRandom(es.selector(), scope))
-                return movingSelectRow(e, es.value(), es.selector(), 0, scope);
-            if (!i || !range.containsPoint(static_cast<std::int32_t>(*i)))
+            if (!i) return movingSelectRow(e, es.value(), es.selector(), 0, scope);
+            if (!range.containsPoint(static_cast<std::int32_t>(*i)))
                 constraintUnsupported(sl, "a select at a position not fixed in a constraint");
             value = &es.value();
             lsb = offset(*i);
@@ -1600,7 +1601,7 @@ Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
                                : std::optional<std::int64_t>{0};
             const std::int64_t n = type.width / ew;
             const bool up = rs.getSelectionKind() == ast::RangeSelectionKind::IndexedUp;
-            if (!l && r && !readsRandom(rs.left(), scope))
+            if (!l && r)
                 return movingSelectRow(e, rs.value(), rs.left(),
                                        up == down ? 0 : (up ? n - 1 : 1 - n), scope);
             if (!l || !r)
@@ -1663,9 +1664,9 @@ bool Lowerer::integralOperation(const ast::Expression& e) {
     }
 }
 
-// A part of a packed value at a position that the state or a loop variable
-// gives (7.4, 11.5.1): `offset` elements from the index. One that is not whole
-// in the value reads x, which no constraint takes (18.3).
+// A part of a packed value at a position that is not constant (7.4, 11.5.1):
+// `offset` elements from the index. One that is not whole in the value reads x,
+// which no constraint takes (18.3).
 Row Lowerer::movingSelectRow(const ast::Expression& e, const ast::Expression& value,
                              const ast::Expression& index, std::int64_t offset,
                              ConstraintScope& scope) {
@@ -1679,16 +1680,22 @@ Row Lowerer::movingSelectRow(const ast::Expression& e, const ast::Expression& va
     const auto range = packed.getFixedRange();
     const std::int64_t width = packed.getBitWidth(), element = width / range.width();
     const auto whole = constraintRow(value, scope);
-    const auto at = operation(d, CO::Add, wide,
-                              {convertRow(d, constraintRow(index, scope), wide), constant(offset)});
+    const auto [position, isPosition] = positionRow(index, scope);
+    const auto at = operation(d, CO::Add, wide, {position, constant(offset)});
     const auto right = constant(range.right);
     const auto lsb = operation(d, CO::Mul, wide,
                                {operation(d, CO::Sub, wide,
                                           range.left >= range.right ? std::vector<Row>{at, right}
                                                                     : std::vector<Row>{right, at}),
                                 constant(element)});
-    const auto held = operation(d, CO::Inside, bit,
-                                {lsb, constant(0), constant(width - std::int64_t{type.width})});
+    // Of the index itself: the product goes round for one that is far outside.
+    const auto parts = std::int64_t{type.width} / element - 1;
+    const std::int64_t lowest = range.lower(), highest = range.upper();
+    const bool down = range.left >= range.right;
+    const auto first = lowest - offset + (down ? 0 : parts);
+    const auto last = highest - offset - (down ? parts : 0);
+    auto held = operation(d, CO::Inside, bit, {position, constant(first), constant(last)});
+    if (isPosition) held = operation(d, CO::BoolAnd, bit, {*isPosition, held});
     // The shift takes a position of the value's own width; one outside the
     // value has been found by then.
     const auto wt = rowType(d, whole);

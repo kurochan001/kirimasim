@@ -155,12 +155,28 @@ private:
             default: return make(CO::BoolNot, 1, false, {condition()});
         }
     }
+    /// The element that a row selects, of a list with any keys (selectedElement).
+    void selection(std::uint32_t width, bool isSigned) {
+        const auto keys = static_cast<std::uint32_t>(1 + below(4));
+        std::vector<std::uint32_t> list{operand(keys, below(2) != 0)};
+        std::uint64_t last = 0;
+        bool follow = true;
+        for (std::uint64_t key = 0; key < std::uint64_t{1} << keys; ++key) {
+            if (below(4) == 0) continue;
+            follow = follow && (list.size() == 1 || key == last + 1);
+            last = key;
+            const auto value = operand(width, isSigned);
+            list.insert(list.end(), {number(keys, key), value});
+        }
+        const auto run = follow && list.size() > 1 && below(4) != 0 ? 1U : 0U;
+        make(CO::Select, width, isSigned, std::move(list), run);
+    }
     void operation() {
         const auto width = static_cast<std::uint32_t>(1 + below(6));
         const bool isSigned = below(2) != 0;
         constexpr CO kOps[]{CO::Add, CO::Sub, CO::Mul, CO::Div, CO::Mod, CO::And,
                             CO::Or,  CO::Xor, CO::Shl, CO::Shr, CO::AShr};
-        const auto pick = below(std::size(kOps) + 3);
+        const auto pick = below(std::size(kOps) + 4);
         if (pick < std::size(kOps)) {
             const auto a = operand(width, isSigned), b = operand(width, isSigned);
             make(kOps[pick], width, isSigned, {a, b});
@@ -170,6 +186,8 @@ private:
         } else if (pick == std::size(kOps) + 1) {
             const auto c = condition(), a = operand(width, isSigned), b = operand(width, isSigned);
             make(CO::Conditional, width, isSigned, {c, a, b});
+        } else if (pick == std::size(kOps) + 2) {
+            selection(width, isSigned);
         } else {
             const auto a = operand(width, false), b = operand(2, false);
             make(CO::Concat, width + 2, false, {a, b});

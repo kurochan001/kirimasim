@@ -752,6 +752,18 @@ public:
         std::vector<std::pair<std::uint32_t, sir::ConstraintLoop>> loops;
     };
     ElementList elementList(const ast::Expression& array, ConstraintScope& scope);
+    /// The select on the way to a value whose index a random variable decides:
+    /// the outermost of them, or none.
+    const ast::ElementSelectExpression* randomSelect(const ast::Expression& e,
+                                                     ConstraintScope& scope);
+    const ast::Expression& withIndex(const ast::Expression& e,
+                                     const ast::ElementSelectExpression& select,
+                                     const ast::ValueSymbol& index);
+    std::optional<sir::ConstraintExprId> chosenRow(const ast::Expression& e,
+                                                   ConstraintScope& scope);
+    /// An index as an s2<64>, and whether it is one, if its type has others.
+    std::pair<sir::ConstraintExprId, std::optional<sir::ConstraintExprId>>
+    positionRow(const ast::Expression& index, ConstraintScope& scope);
     sir::ConstraintExprId elementListRow(const ElementList& list, sir::ConstraintExprId element);
     sir::ConstraintExprId dynamicSizeRow(const ast::ForeachConstraint& f, std::size_t dimension,
                                          ConstraintScope& scope, slang::SourceLocation sl);

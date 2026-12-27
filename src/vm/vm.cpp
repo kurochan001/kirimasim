@@ -7,6 +7,7 @@
 #include "ordinary_reference.h"
 
 #include "constraint_calls.h"
+#include "constraint_choice.h"
 #include "constraint_guard.h"
 #include "constraint_problem.h"
 #include "coverage_bins.h"
@@ -8523,6 +8524,9 @@ private:
     /// slice), and how many combinations the first phase counts exactly:
     /// one size, 0 to the bound and one more, and a little more.
     static constexpr std::uint64_t kMaxRandomSize = 65536;
+    static constexpr const char* kMissingKey =
+        "a constraint selects an element of an associative array by a key that it does not have "
+        "(18.5.7.1)";
     static constexpr std::uint64_t kExactSizeCombinations = std::uint64_t{1} << 17;
 
     /// A call of a function in a constraint (18.5.11): its row, the object
@@ -8606,6 +8610,68 @@ private:
             out.push_back(*operand);
         }
         return true;
+    }
+    /// The errors of a constraint that is being bound, which its binder has.
+    struct BindErrors {
+        std::string& error;
+        bool &invalidAccess, &unknownState;
+    };
+    /// The element that a Select chooses (RANDOMIZE_SPEC.md, "Random indexes"):
+    /// of a known key that one alone, and otherwise one of those that are
+    /// there, as the solver chooses the key. `steps` are the loop variables of
+    /// each step of its loop, and `bind` gives the node of a row.
+    template <class Bind>
+    std::optional<std::uint32_t>
+    bindSelection(const sir::ConstraintExpr& row, const std::vector<std::int64_t>& loops,
+                  const std::vector<std::vector<std::int64_t>>& steps, const Bind& bind,
+                  detail::NodeMaker& nodes, const std::vector<bool>& isKnown,
+                  const std::vector<std::uint64_t>& known, BindErrors errors) const {
+        const auto subject = bind(row.operands[2], loops);
+        if (!subject) return {};
+        const bool random = !isKnown[*subject];
+        if (random && !nodes.allows(steps.size())) {
+            errors.error = "random indexes that select from more than " +
+                           std::to_string(detail::kMostChoices) +
+                           " elements in the constraints [kirima-constraint-unsupported]";
+            return {};
+        }
+        std::vector<detail::NodeMaker::Element> elements;
+        for (const auto& step : steps) {
+            const auto key = bind(row.operands[1], step);
+            if (!key) return {};
+            if (!random) {
+                if (known[*key] == known[*subject]) return bind(row.operands[0], step);
+                continue;
+            }
+            const auto value = bind(row.operands[0], step);
+            if (value) {
+                elements.push_back({*key, *value});
+            } else if (errors.invalidAccess && !errors.unknownState) {
+                // Behind a null handle, or an index outside its own array.
+                errors.invalidAccess = false;
+                errors.error.clear();
+            } else {
+                return {};
+            }
+        }
+        if (random) {
+            detail::ConstraintNode like;
+            like.width = row.type.width;
+            like.isSigned = sir::isSigned(row.type);
+            return nodes.select(*subject, std::move(elements), like);
+        }
+        errors.invalidAccess = true;
+        errors.unknownState = false;
+        const auto keyed = [&](sir::ClassFieldId id) {
+            const auto& field = d_.classes[id.declaring.index()].fields[id.index];
+            return field.type.kind == sir::TypeKind::Assoc;
+        };
+        errors.error = !row.path.empty() && keyed(row.path.back())
+                           ? kMissingKey
+                           : "a constraint selects an element at index " +
+                                 std::to_string(static_cast<std::int64_t>(known[*subject])) +
+                                 ", outside its array (18.5.7.1)";
+        return {};
     }
     /// The elements of a reduction joined by its operator (18.5.7.2), or of no
     /// elements the operator's identity (VALUE_SEMANTICS.md 7.9).
@@ -9151,9 +9217,8 @@ private:
                             {a.object, a.field, static_cast<std::int64_t>(at), a.cycleField}, type,
                             a.identity);
                 }
-            const auto node = [&](detail::ConstraintNode n) {
-                return detail::appendConstraintNode(problem, std::move(n), isKnown, known, true);
-            };
+            detail::NodeMaker nodes(problem, isKnown, known, true);
+            const auto node = [&](detail::ConstraintNode n) { return nodes.make(std::move(n)); };
             const auto constantNode = [&](sir::Type type, std::uint64_t v) {
                 detail::ConstraintNode n;
                 n.width = type.width;
@@ -9176,8 +9241,7 @@ private:
                 invalidAccess = true;
                 unknownState = false;
                 if (key) {
-                    error = "a constraint selects an element of an associative array by a key "
-                            "that it does not have (18.5.7.1)";
+                    error = kMissingKey;
                     return;
                 }
                 error = "a constraint selects an element at index ";
@@ -9263,7 +9327,8 @@ private:
                 const auto value = [&](sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
                     const auto n = bind(bind, context, identity, id, loops);
                     if (!n || isKnown[*n]) return n;
-                    error = "a constraint selects an element at a random position";
+                    error = "a constraint selects an element at a random position "
+                            "[kirima-constraint-unsupported]";
                     return std::nullopt;
                 };
                 if (selector.type.kind == sir::TypeKind::String) {
@@ -9305,7 +9370,7 @@ private:
                 std::uint64_t n = 0;
                 if (row.path.empty()) {
                     std::int64_t count = 0;
-                    if (!index(row.operands[1], count)) return false;
+                    if (!index(row.operands.back(), count)) return false;
                     n = static_cast<std::uint64_t>(std::max<std::int64_t>(count, 0));
                 } else {
                     if (!walk(context, row, index, at)) return false;
@@ -9504,6 +9569,16 @@ private:
                         std::vector<std::vector<std::int64_t>> steps;
                         if (!stepsOf(self, row, context, identity, loops, steps))
                             return std::nullopt;
+                        if (row.op == sir::ConstraintOp::Select) {
+                            made = bindSelection(row, loops, steps,
+                                                 [&](sir::ConstraintExprId of, const auto& at) {
+                                                     return self(self, context, identity, of, at);
+                                                 },
+                                                 nodes, isKnown, known,
+                                                 {error, invalidAccess, unknownState});
+                            if (!made) return std::nullopt;
+                            break;
+                        }
                         std::vector<std::uint32_t> each;
                         for (const auto& inner : steps) {
                             const auto one = self(self, context, identity, row.operands[0], inner);
@@ -9603,9 +9678,30 @@ private:
                     if (row.kind == RK::Reduce) {
                         std::vector<std::vector<std::int64_t>> each;
                         if (!stepsOf(bind, row, context, identity, loops, each)) return false;
-                        for (const auto& inner : each)
-                            if (!self(self, context, identity, row.operands[0], inner, names))
+                        std::optional<std::uint64_t> wanted;  // Of a Select, a known key.
+                        if (row.op == sir::ConstraintOp::Select) {
+                            if (!self(self, context, identity, row.operands[2], loops, names))
                                 return false;
+                            const auto of = bind(bind, context, identity, row.operands[2], loops);
+                            if (!of) return false;
+                            if (isKnown[*of]) wanted = known[*of];
+                        }
+                        for (const auto& inner : each) {
+                            if (wanted) {
+                                const auto key =
+                                    bind(bind, context, identity, row.operands[1], inner);
+                                if (!key) return false;
+                                if (known[*key] != *wanted) continue;
+                            }
+                            if (self(self, context, identity, row.operands[0], inner, names))
+                                continue;
+                            // An element behind a null handle, which no key selects.
+                            if (row.op != sir::ConstraintOp::Select || wanted || !invalidAccess ||
+                                unknownState)
+                                return false;
+                            invalidAccess = false;
+                            error.clear();
+                        }
                         return true;
                     }
                     const auto n = bind(bind, context, identity, id, loops);
@@ -9723,7 +9819,7 @@ private:
                         if (item.soft)
                             softs.push_back(
                                 {problem.items.size(), context, identity, &item, indices});
-                        problem.items.push_back({*n, item.soft, 0});
+                        nodes.require(*n, item.soft);
                         places.resize(problem.items.size());
                         places.back() = {order, depth, item.priority, iteration};
                     }
@@ -9748,7 +9844,8 @@ private:
                         if (first && (count ? !isKnown[*count] : leftOut)) return true;
                         if (!count) return false;
                         if (!isKnown[*count]) {
-                            error = "a foreach constraint iterates a random number of times";
+                            error = "a foreach constraint iterates a random number of times "
+                                    "[kirima-constraint-unsupported]";
                             return false;
                         }
                         n = static_cast<std::uint64_t>(
@@ -10399,9 +10496,8 @@ private:
         bool invalidAccess = false, failedGuard = false, deferred = false, unknownState = false;
         std::vector<bool> isKnown;
         std::vector<std::uint64_t> known;
-        const auto node = [&](detail::ConstraintNode n) {
-            return detail::appendConstraintNode(problem, std::move(n), isKnown, known, false);
-        };
+        detail::NodeMaker nodes(problem, isKnown, known, false);
+        const auto node = [&](detail::ConstraintNode n) { return nodes.make(std::move(n)); };
         // How often a loop runs: the count is a value of the state.
         const auto countOf = [&](auto& bind, sir::ConstraintExprId count,
                                  const std::vector<std::int64_t>& loops, std::uint64_t& n) {
@@ -10418,7 +10514,7 @@ private:
                                  const std::vector<std::int64_t>& loops,
                                  std::vector<std::vector<std::int64_t>>& each) -> bool {
             std::uint64_t n = 0;
-            if (!countOf(bind, row.operands.at(1), loops, n)) return false;
+            if (!countOf(bind, row.operands.back(), loops, n)) return false;
             each.assign(n, loops);
             for (std::uint64_t k = 0; k < n; ++k) {
                 each[k].resize(row.index + std::size_t{1});
@@ -10495,6 +10591,16 @@ private:
                 case RK::Reduce: {
                     std::vector<std::vector<std::int64_t>> each;
                     if (!stepsOf(self, row, loops, each)) return std::nullopt;
+                    if (row.op == sir::ConstraintOp::Select) {
+                        const auto result = bindSelection(
+                            row, loops, each,
+                            [&](sir::ConstraintExprId of, const auto& at) {
+                                return self(self, of, at);
+                            },
+                            nodes, isKnown, known, {error, invalidAccess, unknownState});
+                        if (result && loops.empty()) bound.emplace(id.index(), *result);
+                        return result;
+                    }
                     std::vector<std::uint32_t> elements;
                     for (const auto& inner : each) {
                         const auto one = self(self, row.operands[0], inner);
@@ -10595,8 +10701,8 @@ private:
                         return true;
                     const auto n = bind(bind, item.expr, loops);
                     if (!n) return false;
-                    problem.items.push_back({*n, item.soft, 0});
-                    places.push_back(place);
+                    nodes.require(*n, item.soft);
+                    places.resize(problem.items.size(), place);
                     return true;
                 });
             }

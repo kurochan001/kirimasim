@@ -563,6 +563,107 @@ Row Lowerer::elementListRow(const ElementList& list, Row element) {
     return element;
 }
 
+// The outermost one is of an array that no other of them selects.
+const ast::ElementSelectExpression* Lowerer::randomSelect(const ast::Expression& e,
+                                                          ConstraintScope& scope) {
+    const ast::ElementSelectExpression* found = nullptr;
+    for (const auto* at = &e;;) {
+        if (const auto* select = at->as_if<ast::ElementSelectExpression>()) {
+            if (!select->value().type->isUnpackedArray()) return found;
+            if (readsRandom(select->selector(), scope)) found = select;
+            at = &select->value();
+        } else if (const auto* access = at->as_if<ast::MemberAccessExpression>()) {
+            at = &access->value();
+        } else {
+            return found;
+        }
+    }
+}
+
+// The value `e` with a variable as the index of the select on the way to it.
+const ast::Expression& Lowerer::withIndex(const ast::Expression& e,
+                                          const ast::ElementSelectExpression& select,
+                                          const ast::ValueSymbol& index) {
+    if (&e == &select) return elementOf(select.value(), index);
+    auto& compilation = root_->getCompilation();
+    const auto inner = [&](const ast::Expression& value) -> ast::Expression& {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): slang's node keeps it as given.
+        return const_cast<ast::Expression&>(withIndex(value, select, index));
+    };
+    if (const auto* access = e.as_if<ast::MemberAccessExpression>())
+        return *compilation.emplace<ast::MemberAccessExpression>(*e.type, inner(access->value()),
+                                                                 access->member, e.sourceRange);
+    const auto& outer = e.as<ast::ElementSelectExpression>();
+    return *compilation.emplace<ast::ElementSelectExpression>(*e.type, inner(outer.value()),
+                                                              outer.selector(), e.sourceRange);
+}
+
+std::pair<Row, std::optional<Row>> Lowerer::positionRow(const ast::Expression& index,
+                                                        ConstraintScope& scope) {
+    const auto wide = sir::s2(64), bit = sir::u2(1);
+    const auto row = constraintRow(index, scope);
+    const auto type = rowType(rows_, row);
+    const auto position = convertRow(rows_, row, wide);
+    constexpr std::uint64_t sign = std::uint64_t{1} << 63;
+    if (!sir::isSigned(type)) {
+        if (type.width < 64) return {position, {}};
+        return {position, operation(rows_, CO::Lt, bit, {row, constantRow(type, sign)})};
+    }
+    if (type.width <= 64) return {position, {}};
+    return {position, operation(rows_, CO::Inside, bit,
+                                {row, propagateRow(rows_, constantRow(wide, sign), type),
+                                 propagateRow(rows_, constantRow(wide, sign - 1), type)})};
+}
+
+// The element that a random index selects (RANDOMIZE_SPEC.md, "Random
+// indexes"): of those that a loop over the array goes through, the one with
+// that index. Nothing for a value without a random index on the way.
+std::optional<Row> Lowerer::chosenRow(const ast::Expression& e, ConstraintScope& scope) {
+    if (!e.type->isIntegral()) return {};
+    const auto* select = randomSelect(e, scope);
+    if (select == nullptr) return {};
+    const auto sl = e.sourceRange.start();
+    auto& compilation = root_->getCompilation();
+    const auto& array = select->value();
+    const auto& type = array.type->getCanonicalType();
+    const auto* key = type.getAssociativeIndexType();
+    if (type.isAssociativeArray() && (key == nullptr || !key->isIntegral()))
+        constraintUnsupported(sl, "a random index of this array in a constraint");
+    const auto& index = *compilation.emplace<ast::IteratorSymbol>(
+        std::string_view{}, sl, type, key != nullptr ? *key : compilation.getIntType());
+    const std::array dims{ast::ForeachLoopStatement::LoopDim{
+        type.hasFixedRange() ? std::optional{type.getFixedRange()} : std::nullopt, &index}};
+    const std::span<const ast::Constraint* const> none;
+    const auto& loops = *compilation.emplace<ast::ForeachConstraint>(
+        array, compilation.copyFrom(std::span<const ast::ForeachLoopStatement::LoopDim>{dims}),
+        *compilation.emplace<ast::ConstraintList>(none));
+    std::optional<Row> held;
+    Row wanted{sir::kNone};
+    if (key != nullptr)
+        wanted = indexRow({&select->selector(), {}}, typeOf(*key, sl), scope);
+    else
+        std::tie(wanted, held) = positionRow(select->selector(), scope);
+    enterForeach(loops, scope, sl);
+    const auto variable = scope.loops.back().variable;
+    const auto over = scope.loopPaths.back();
+    const auto each = loopRow(variable);
+    const auto own = key != nullptr ? each : convertRow(rows_, each, sir::s2(64));
+    const auto value = constraintRow(withIndex(e, *select, index), scope);
+    scope.loops.pop_back();
+    scope.loopPaths.pop_back();
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Reduce;
+    row.type = rowType(rows_, value);
+    row.op = CO::Select;
+    row.path = over.path;
+    row.index = variable.number;
+    row.operands = {value, own, wanted};
+    if (over.count != sir::kNone) row.operands.push_back(over.count);
+    const auto result = row.type;
+    const auto chosen = addRow(rows_, std::move(row));
+    return held ? operation(rows_, CO::CheckedState, result, {chosen, *held}) : chosen;
+}
+
 // The number of elements in a dimension of an array of the state whose size
 // only a run gives: of the array that the variables of the dimensions before
 // it select.
