@@ -22,6 +22,12 @@ bool randomArrayElement(Type t);
 /// Whether a constraint can name the elements of an associative array of this
 /// row: by one index, a string or an integral value of at most 64 bits.
 bool constraintKey(const TypeEntry& row);
+
+/// Whether a row lists the elements of an array: a reduction by Concat, which
+/// is an item of an Inside or of another list and no value.
+inline bool isElementList(const ConstraintExpr& row) {
+    return row.kind == ConstraintExpr::Kind::Reduce && row.op == ConstraintOp::Concat;
+}
 /// The endpoints are numbered variable identities. Every active ordering must be acyclic (18.5.9).
 bool validConstraintOrdering(std::size_t variables,
                              std::span<const std::pair<std::uint32_t, std::uint32_t>> edges);

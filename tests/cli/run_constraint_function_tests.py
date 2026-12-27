@@ -658,6 +658,40 @@ endmodule
   initial $display("%0d", o.randomize());
 endmodule
 ''', ':4: error: null class handle access'
+    # A variable of the caller that is an array or a structure is passed by its values.
+    yield exact('arrays and structures of the caller', '''module top;
+  typedef struct { int a; bit [3:0] b[2]; } pair;
+  typedef enum { A, B, C } kind;
+  class unit; int w = 3; endclass
+  class holder; rand bit [3:0] x; rand bit [1:0] i; rand bit [3:0] y; endclass
+  function automatic int total(int v[3]); return v[0] + 10 * v[1] - v[2]; endfunction
+  function automatic int both(pair p); return p.a + p.b[0] * 2 + p.b[1]; endfunction
+  function automatic int one(int v); return v + 1; endfunction
+  function automatic int grid2(byte g[2][1:0]); return g[0][1] * 8 + g[0][0] * 4 + g[1][1] * 2 + g[1][0]; endfunction
+  function automatic int text(string s[2]); return s[0].len() * 4 + s[1].len(); endfunction
+  function automatic int through(unit u[2]); return u[0].w + 2 * u[1].w; endfunction
+  function automatic void go(holder o, int arg[3], pair parg);
+    int f[3] = '{5, 1, 2}; pair p = '{4, '{3, 1}}; int table_[4] = '{9, 7, 4, 2}; byte g[2][1:0] = '{'{1, 0}, '{1, 1}};
+    string s[2] = '{"ab", "c"}; unit u[2]; real r[2] = '{1.5, 2.5}; int ok, n; pair ps[2] = '{'{1, '{1, 1}}, '{2, '{3, 4}}};
+    u[0] = new; u[1] = new; u[1].w = 5;
+    ok = o.randomize() with { x == total(f); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == both(p); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == one(f[1]) + one(p.b[0]); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == one(table_[i]); y == total(f) - one(f[0]); i inside {[1:2]}; }; $display("%0d %0d %0d", ok, o.x == table_[o.i] + 1, o.y);
+    ok = o.randomize() with { x == grid2(g); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == text(s); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == through(u); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == total(arg) - both(parg); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == int'(r[0] + r[1]); }; $display("%0d %0d", ok, o.x);
+    ok = o.randomize() with { x == both(ps[1]); }; $display("%0d %0d", ok, o.x);
+    ok = std::randomize(n) with { n == total(f) + both(p); }; $display("%0d %0d", ok, n);
+    foreach (f[k]) begin ok = o.randomize() with { x == one(f[k]); }; $display("%0d %0d", ok, o.x); end
+  endfunction
+  holder o = new;
+  initial begin go(o, '{1, 2, 3}, '{2, '{1, 1}}); go(o, '{1, 2, 3}, '{2, '{1, 1}}); end
+endmodule
+''', 2 * ['1 13', '1 11', '1 6', '1 1 7', '1 11', '1 9', '1 13', '1 13', '1 4', '1 12', '1 24',
+             '1 6', '1 2', '1 3'])
     illegal = '''module top;
   int count;
   class c;

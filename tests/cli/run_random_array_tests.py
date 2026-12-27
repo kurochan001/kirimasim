@@ -216,6 +216,16 @@ def form_unique(shape, rng, legal, prefix):
     return f'unique {{{prefix}{shape.whole}}};', lambda v: len(set(v.values())) == len(v), None
 
 
+def form_inside(shape, rng, legal, prefix):
+    """The values of the array as the list of an inside (11.4.13)."""
+    if shape.whole is None or shape.part != '{}' or (prefix == 'o.' and not shape.order):
+        return None
+    among, other = rng.sample(sorted(legal), 2)
+    text = f'{among} inside {{{prefix}{shape.whole}}}; !({other} inside {{{prefix}{shape.whole}, 9}});'
+    return text, lambda v: among in v.values() and other not in v.values(), \
+        lambda key: [x for x in legal if x != other]
+
+
 def form_slice(shape, rng, legal, prefix):
     if shape.whole != 'a' or shape.part != '{}' or not shape.order or not shape.keys or \
             shape.kind == 'e' or prefix == 'o.':

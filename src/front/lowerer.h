@@ -658,7 +658,7 @@ public:
         /// in `obj.randomize() with`, whose object is named through thisVar.
         bool implicitThis = true;
         std::vector<const ast::Symbol*> variables;  ///< Variables: std::randomize's.
-        enum class ArgumentKind : std::uint8_t { State, Handle };
+        enum class ArgumentKind : std::uint8_t { State, Handle, Aggregate };
         struct Argument {
             const ast::Expression* expr;
             std::vector<const ast::Expression*> checks;
@@ -668,6 +668,8 @@ public:
             std::optional<Val> value;  ///< One that is there already, without an expression.
         };
         std::vector<Argument> arguments;  ///< Inline, Variables: captured operands.
+        /// The operands of the caller's arrays and structures, one for each value.
+        std::vector<std::pair<const ast::Symbol*, std::vector<sir::ConstraintExprId>>> aggregates;
         std::uint32_t argumentCount = 0;
         /// Inline: the object bound once before pre_randomize (18.7).
         std::optional<Val> object;
@@ -720,6 +722,15 @@ public:
                                                                slang::SourceLocation sl);
     std::size_t enterForeach(const ast::ForeachConstraint& f, ConstraintScope& scope,
                              slang::SourceLocation sl);
+    const ast::Expression& elementOf(const ast::Expression& array, const ast::ValueSymbol& index);
+    /// The elements of an array in the list of an inside: the row of one, and
+    /// the loops over the dimensions with their numbers, outermost first.
+    struct ElementList {
+        sir::ConstraintExprId element;
+        std::vector<std::pair<std::uint32_t, sir::ConstraintLoop>> loops;
+    };
+    ElementList elementList(const ast::Expression& array, ConstraintScope& scope);
+    sir::ConstraintExprId elementListRow(const ElementList& list, sir::ConstraintExprId element);
     sir::ConstraintExprId dynamicSizeRow(const ast::ForeachConstraint& f, std::size_t dimension,
                                          ConstraintScope& scope, slang::SourceLocation sl);
     sir::ConstraintExprId precedesRow(std::span<const LoopVariable> before,
@@ -732,9 +743,9 @@ public:
                                       slang::SourceLocation sl);
     static bool readsKeys(const ast::CallExpression& call);
     static bool hasIterator(const ast::CallExpression& call);
-    sir::ConstraintExprId matchedRow(
-        const ConstraintName& name, sir::ConstraintExprId otherwise,
-        slang::function_ref<sir::ConstraintExprId(const ConstraintName&)> made);
+    sir::ConstraintExprId
+    matchedRow(const ConstraintName& name, sir::ConstraintExprId otherwise,
+               slang::function_ref<sir::ConstraintExprId(const ConstraintName&)> made);
     std::optional<sir::ConstraintExprId> sizeRow(const ast::CallExpression& call,
                                                  ConstraintScope& scope);
     static bool snapshotOf(const ast::Expression& e, std::uint32_t loop,
@@ -810,6 +821,9 @@ public:
         std::vector<const ast::Expression*> checks;
     };
     ConstraintFunction constraintInputs(const ast::Expression& e, ConstraintScope& scope);
+    bool localAggregate(const ast::Expression& e, ConstraintScope& scope,
+                        ConstraintFunction& function);
+    static bool readsAggregate(const ast::Expression& e, const ast::Expression* input);
     sir::ConstraintExprId functionCall(const ConstraintFunction& function, sir::Type result,
                                        const ConstraintScope& scope, slang::SourceLocation sl,
                                        slang::function_ref<Val()> gives);
@@ -2879,6 +2893,12 @@ public:
     /// The single values of the leaves of type t at s, in order (3.14).
     void storageValues(const Storage& s, const ast::Type& t, std::vector<Val>& out,
                        slang::SourceLocation sl);
+    /// Stores single values, in that order, from the first one of `values`,
+    /// which it takes away.
+    void storeValues(const Storage& s, const ast::Type& t, std::span<const Val>& values,
+                     slang::SourceLocation sl);
+    /// The types of the single values of a type, in that order.
+    void singleTypes(const ast::Type& t, std::vector<sir::Type>& out, slang::SourceLocation sl);
     /// The default values (7.2.2) of the members of an unpacked structure
     /// at dst, where the type has them.
     void memberDefaults(const Storage& dst, const ast::Type& t, Stores& out,

@@ -922,6 +922,13 @@ void Lowerer::captureArguments(const ConstraintScope& scope, const std::optional
             captured[argument.index] = argument.value->op;
             continue;
         }
+        if (argument.kind == ConstraintScope::ArgumentKind::Aggregate) {
+            std::vector<Val> values;
+            aggregateValues(*argument.expr, *argument.expr->type, values, sl);
+            for (std::size_t k = 0; k < values.size(); ++k)
+                captured.at(argument.index + k) = copyValue(values[k], values[k].type, sl).op;
+            continue;
+        }
         const auto [value, valid] = captureCheckedState(*argument.expr, argument.checks, sl);
         captured[argument.index] = copyValue(value, typeOf(*argument.expr->type, sl), sl).op;
         if (argument.validIndex != sir::kNone) captured[argument.validIndex] = valid.op;
@@ -1329,10 +1336,11 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     if (e.kind == ast::ExpressionKind::Call) {
         if (const auto size = sizeRow(e.as<ast::CallExpression>(), scope)) return *size;
     }
-    // What reads the element of a reduction or a loop variable has another
-    // value for each: its operations are rows, unless an operand has no row.
-    const bool iterated = !loops.empty() || readsIteration(e, scope);
     const bool random = readsRandom(e, scope);
+    // What reads the element of a reduction or a loop variable has another
+    // value for each. A row for each operation gives the same values as a
+    // function that runs for each element, and costs less.
+    const bool iterated = !loops.empty() || readsIteration(e, scope);
     const bool state = !random && (!iterated || !integralOperation(e));
     if (calls ? ofArguments : state) {
         // Preserve a conditional choice inside, for example, a comparison
@@ -1751,11 +1759,13 @@ std::pair<Row, Row> Lowerer::rangeRows(const ast::ValueRangeExpression& range, R
 }
 
 Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
-    // x inside {v, [lo:hi], ...} (11.4.13, 18.5.4): the subject and every
-    // bound at their common type, a value v as the range [v:v].
+    // x inside {v, [lo:hi], a, ...} (11.4.13, 18.5.4): the subject and every
+    // bound at their common type, a value v as the range [v:v], and so each
+    // element of an array a.
     const auto& inside = e.as<ast::InsideExpression>();
     const auto sl = e.sourceRange.start();
     std::vector<Row> rows{constraintRow(inside.left(), scope)};
+    std::vector<std::pair<std::size_t, ElementList>> lists;
     for (const auto* item : inside.rangeList()) {
         if (item->kind == ast::ExpressionKind::ValueRange) {
             const auto [low, high] =
@@ -1763,10 +1773,13 @@ Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
             rows.push_back(low);
             rows.push_back(high);
         } else {
-            if (!item->type->isIntegral())
+            if (item->type->isUnpackedArray())
+                lists.emplace_back(rows.size(), elementList(*item, scope));
+            else if (!item->type->isIntegral())
                 constraintUnsupported(item->sourceRange.start(),
-                                      "set membership in an array in a constraint");
-            const auto v = constraintRow(*item, scope);
+                                      "set membership in this value in a constraint");
+            const auto v = item->type->isUnpackedArray() ? lists.back().second.element
+                                                         : constraintRow(*item, scope);
             rows.push_back(v);
             rows.push_back(v);
         }
@@ -1775,6 +1788,8 @@ Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
     const auto common = commonType(design_, rows);
     for (auto& r : rows)
         r = propagateRow(design_, r, common);
+    for (const auto& [at, list] : lists)
+        rows[at] = rows[at + 1] = elementListRow(list, rows[at]);
     return operation(design_, CO::Inside, sir::u2(1), std::move(rows));
 }
 

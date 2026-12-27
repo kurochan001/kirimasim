@@ -83,9 +83,6 @@ std::optional<Row> Lowerer::constraintInput(const ast::Expression& e, Constraint
         !findFrameVar(named->symbol))
         return {};
     // A variable of the calling body, taken with the other values of the state.
-    if (isAggregate(*e.type))
-        constraintUnsupported(sl,
-                              "a local array or structure that a function in a constraint reads");
     sir::ConstraintExpr row;
     row.kind = RowKind::Argument;
     row.type = typeOf(*e.type, sl);
@@ -93,6 +90,52 @@ std::optional<Row> Lowerer::constraintInput(const ast::Expression& e, Constraint
     scope.arguments.push_back(
         {&e, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, {}});
     return addRow(design_, std::move(row));
+}
+
+// A fixed-size array or a structure of the calling body is an input for each of
+// its values, as an argument of a call is (SIR_SPEC.md 8).
+bool Lowerer::localAggregate(const ast::Expression& e, ConstraintScope& scope,
+                             ConstraintFunction& function) {
+    const auto* named = e.as_if<ast::NamedValueExpression>();
+    if (scope.kind == ConstraintScope::Kind::Class || named == nullptr || !isAggregate(*e.type) ||
+        !(findFrameVar(named->symbol) || b_.structFrames.contains(&named->symbol)))
+        return false;
+    if (std::ranges::any_of(function.inputs,
+                            [&](const auto* input) { return readsAggregate(e, input); }))
+        return true;
+    auto local = std::ranges::find(scope.aggregates, &named->symbol,
+                                   &decltype(scope.aggregates)::value_type::first);
+    if (local == scope.aggregates.end()) {
+        const auto sl = e.sourceRange.start();
+        std::vector<sir::Type> types;
+        singleTypes(*e.type, types, sl);
+        scope.arguments.push_back({&e,
+                                   {},
+                                   ConstraintScope::ArgumentKind::Aggregate,
+                                   scope.argumentCount,
+                                   sir::kNone,
+                                   {}});
+        std::vector<Row> rows;
+        for (const auto type : types) {
+            sir::ConstraintExpr row;
+            row.kind = RowKind::Argument;
+            row.type = type;
+            row.index = scope.argumentCount++;
+            rows.push_back(addRow(design_, std::move(row)));
+        }
+        local = scope.aggregates.insert(local, {&named->symbol, std::move(rows)});
+    }
+    function.inputs.insert(function.inputs.end(), local->second.size(), &e);
+    function.operands.insert(function.operands.end(), local->second.begin(), local->second.end());
+    return true;
+}
+
+// Whether an expression is the local array or structure that an input is.
+bool Lowerer::readsAggregate(const ast::Expression& e, const ast::Expression* input) {
+    const auto* named = e.as_if<ast::NamedValueExpression>();
+    const auto* of = input != nullptr ? input->as_if<ast::NamedValueExpression>() : nullptr;
+    return named != nullptr && of != nullptr && &named->symbol == &of->symbol &&
+           isAggregate(*e.type);
 }
 
 // The object that `this` is in the expression: of the block in a class, and
@@ -137,6 +180,7 @@ Lowerer::ConstraintFunction Lowerer::constraintInputs(const ast::Expression& e,
     auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
         using T = std::remove_cvref_t<decltype(node)>;
         if constexpr (std::is_base_of_v<ast::Expression, T>) {
+            if (localAggregate(node, scope, function)) return;
             if (const auto row = constraintInput(node, scope)) {
                 function.inputs.push_back(&node);
                 function.operands.push_back(*row);
@@ -262,7 +306,8 @@ Row Lowerer::validityRow(const ConstraintFunction& function, const ConstraintSco
         bool found = false;
         auto finder = ast::makeVisitor([&](auto& self, const auto& node) {
             using T = std::remove_cvref_t<decltype(node)>;
-            if constexpr (std::is_base_of_v<ast::Expression, T>) found = found || &node == input;
+            if constexpr (std::is_base_of_v<ast::Expression, T>)
+                found = found || &node == input || readsAggregate(node, input);
             if (!found) self.visitDefault(node);
         });
         for (const auto* access : checks)
@@ -346,7 +391,33 @@ sir::SubroutineId Lowerer::constraintFunction(const ConstraintFunction& function
         substitutions_.swap(substituted);
         heldValues_.swap(held);
     };
+    // The arrays and structures among the inputs, from their values.
+    const auto assemble = [&] {
+        for (std::size_t k = 0; k < function.inputs.size();) {
+            const auto* input = function.inputs[k];
+            std::vector<Val> values;
+            for (; k < function.inputs.size() && function.inputs[k] == input && input != nullptr &&
+                   isAggregate(*input->type);
+                 ++k) {
+                const sir::FrameVarId var{
+                    static_cast<std::uint32_t>(k + (function.method ? 1 : 0))};
+                values.push_back(emit(Op::Fload, frameVar(var).type, {Operand::frame(var)}, sl));
+            }
+            if (values.empty()) {
+                ++k;
+                continue;
+            }
+            const auto storage = tempStorage(*input->type, sl);
+            std::span<const Val> rest{values};
+            storeValues(storage, *input->type, rest, sl);
+            std::vector<sir::ArrayDim> dims;
+            auto& frames =
+                recordOf(arrayElement(*input->type, dims)) ? b_.structFrames : b_.frameVars;
+            frames[&input->as<ast::NamedValueExpression>().symbol] = storage.var;
+        }
+    };
     try {
+        assemble();
         const auto value = body();
         terminate(Op::Ret, {value.op}, sl);
         finishLexical();

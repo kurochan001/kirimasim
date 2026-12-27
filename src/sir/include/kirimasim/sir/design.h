@@ -1365,7 +1365,8 @@ struct ConstraintExpr {
         Loop,       ///< loop variable `index` of the item's loops, outermost first: int, or the
                     ///< key of an associative array
         Reduce,  ///< `op` over operands[0] for each element of `path`, as Loop `index` (18.5.7.2);
-                 ///< without a path, for each count from 0 below operands[1]
+                 ///< without a path, for each count from 0 below operands[1]. By Concat it
+                 ///< lists the elements, as both bounds of an item of an Inside (11.4.13)
         Call,    ///< the value that `subroutine` returns for `operands` (18.5.11)
     };
     Kind kind = Kind::Constant;

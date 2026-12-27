@@ -857,6 +857,44 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
     out.push_back(loadStorage(s, sl));
 }
 
+void Lowerer::storeValues(const Storage& s, const ast::Type& t, std::span<const Val>& values,
+                          slang::SourceLocation sl) {
+    const ast::Type& ct = t.getCanonicalType();
+    if (const auto st = recordOf(ct)) {
+        std::uint32_t off = 0;
+        for (const auto& f : st->parts()) {
+            storeValues(leafAt(s, off), f.getType(), values, sl);
+            off += leafCount(f.getType());
+        }
+        return;
+    }
+    if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
+        for (std::int64_t k = 0; k < std::int64_t{at.range.width()}; ++k)
+            storeValues(nthAt(s, k, sl), at.elementType, values, sl);
+        return;
+    }
+    storePlace(storagePlace(s), values.front(), false, sl);
+    values = values.subspan(1);
+}
+
+void Lowerer::singleTypes(const ast::Type& t, std::vector<sir::Type>& out,
+                          slang::SourceLocation sl) {
+    const ast::Type& ct = t.getCanonicalType();
+    if (const auto st = recordOf(ct)) {
+        for (const auto& f : st->parts())
+            singleTypes(f.getType(), out, sl);
+        return;
+    }
+    if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
+        for (std::uint64_t k = 0; k < at.range.width(); ++k)
+            singleTypes(at.elementType, out, sl);
+        return;
+    }
+    out.push_back(typeOf(ct, sl));
+}
+
 Val Lowerer::loadStorage(const Storage& st, slang::SourceLocation sl) {
     if (st.selects.empty()) return loadPlace(storagePlace(st), sl);
     // A read of a member container's element goes through values, and so

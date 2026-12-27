@@ -274,6 +274,14 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                      !(indexed && o.type.kind == TypeKind::String))
                 bad(where, "only a call has operands that are not integral");
         }
+        for (std::size_t k = 0; k < e.operands.size(); ++k) {
+            if (e.operands[k].index() >= i || !isElementList(rows[e.operands[k].index()])) continue;
+            const bool item = e.kind == Kind::Operation && e.op == CO::Inside && k != 0 &&
+                              e.operands.size() % 2 == 1 &&
+                              e.operands[k] == e.operands[k % 2 == 1 ? k + 1 : k - 1];
+            if (!item && !(isElementList(e) && k == 0))
+                bad(where, "the elements of an array are both bounds of an item of inside");
+        }
         if (e.kind != Kind::Operation && e.kind != Kind::Element && e.kind != Kind::Reduce &&
             e.kind != Kind::Call && e.selects.empty() && !e.operands.empty())
             bad(where, "only an operation, an element, a reduction and a call have operands");
@@ -351,9 +359,9 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     operand(0) == nullptr || operand(0)->type != e.type ||
                     (counted && (operand(1) == nullptr || operand(1)->type != s2(32))) ||
                     (e.op != CO::Add && e.op != CO::Mul && e.op != CO::And && e.op != CO::Or &&
-                     e.op != CO::Xor))
+                     e.op != CO::Xor && e.op != CO::Concat))
                     bad(where, "a reduction needs a path to an array or a count, an operand of its "
-                               "type, and add, mul, and, or or xor");
+                               "type, and add, mul, and, or, xor or concat");
                 break;
             }
             case Kind::Call: {
@@ -490,8 +498,10 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
     for (std::size_t i = 0; i < sets.size(); ++i) {
         const auto& s = sets[i];
         const std::string where = "constraint set " + std::to_string(i);
+        // No list of elements, which has no value.
         const auto row = [&](ConstraintExprId id) {
-            return id.index() < rows.size() ? &rows[id.index()] : nullptr;
+            return id.index() < rows.size() && !isElementList(rows[id.index()]) ? &rows[id.index()]
+                                                                                : nullptr;
         };
         for (const auto& block : s.blocks)
             for (const auto& item : block.items) {

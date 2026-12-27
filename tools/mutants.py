@@ -5705,17 +5705,14 @@ MUTANTS = [
      "each[k].back() = element[0];",
      "each[k].back() = static_cast<std::int64_t>(k);"),
     ('constraint forms: the reduction of no elements is 0 for each operator', 'src/vm/vm.cpp',
-     'row.op == CO::Mul   ? 1',
-     'row.op == CO::Mul   ? 0'),
+     'row.op == CO::Mul ? 1',
+     'row.op == CO::Mul ? 0'),
     ('constraint forms: and of no elements is 0', 'src/vm/vm.cpp',
      'row.op == CO::And ? ~std::uint64_t{0}',
      'row.op == CO::And ? std::uint64_t{0}'),
     ("constraint forms: an inner reduction takes the place of the outer element", "src/front/lower_constraint_names.cpp",
      "next = std::max(next, scope.iterations.back().variable.number + 1);",
      "next = std::max(next, scope.iterations.back().variable.number);"),
-    ("constraint forms: a with clause that reads no random variable is one value", "src/front/lower_random.cpp",
-     "const bool state = !random && (!iterated || !integralOperation(e));",
-     "const bool state = !random;"),
     ('constraint forms: a static block has a mode for each object', 'src/front/lower_random.cpp',
      'if (blocks[b]->flags.has(ast::ConstraintBlockFlags::Static)) {',
      'if (false) {'),
@@ -5826,9 +5823,6 @@ MUTANTS = [
     ("constraint functions: what is read outside the calls is an argument", "src/front/lower_random.cpp",
      "const bool ofArguments = calls && !readsRandom(e, scope, true);",
      "const bool ofArguments = calls;"),
-    ("constraint functions: an element of a reduction read outside the call is an argument", "src/front/lower_constraint_names.cpp",
-     "(outsideCalls && name->iterated);",
-     "false;"),
     ('constraint functions: the right side of a logical operator is checked', 'src/front/lower_constraint_call.cpp',
      '                    checks = held;\n                return;\n            } else {',
      '                    static_cast<void>(held);\n                return;\n            } else {'),
@@ -11234,9 +11228,9 @@ MUTANTS = [
      "over.count = d == 0 && rank && container\n",
      "over.count = false && rank && container\n"),
     ("random arrays: a loop stands before the ones around it", "src/front/lower_constraint_names.cpp",
-     "const auto number = static_cast<std::uint32_t>(scope.loopPaths.size());\n"
+     "const auto number = nextLoop(scope);\n"
      "        ConstraintScope::Loop",
-     "const auto number = 0U * static_cast<std::uint32_t>(scope.loopPaths.size());\n"
+     "const auto number = 0U * nextLoop(scope);\n"
      "        ConstraintScope::Loop"),
     ("random arrays: the mode of a member is that of the first one", "src/front/lower_random.cpp",
      "        member += leafOffset(*record, symbol->as<ast::FieldSymbol>());\n",
@@ -11337,6 +11331,83 @@ MUTANTS = [
      "? field.type.kind == TypeKind::Assoc &&\n"
      "                                         own.keyParts == row->keyParts",
      "? true"),
+    # Arrays in inside, and loops in std::randomize (11.4.13, 18.12).
+    ("array membership: an array in inside is its first element", "src/vm/vm.cpp",
+     "            for (const auto& inner : each) {\n"
+     "                if (sir::isElementList(element)) {",
+     "            for (const auto& inner : each) {\n"
+     "                if (&inner != &each.front()) break;\n"
+     "                if (sir::isElementList(element)) {"),
+    ("array membership: what follows an array in inside is left out", "src/vm/vm.cpp",
+     "                if (!listed(listed, of, loops)) return false;\n"
+     "                ++k;",
+     "                if (!listed(listed, of, loops)) return false;\n"
+     "                k = row.operands.size();"),
+    ("array membership: an array in inside is the range of its elements", "src/vm/vm.cpp",
+     "out.insert(out.end(), 2, *item);",
+     "out.push_back(*item);"),
+    ("array membership: front: the elements of an array keep their type", "src/front/lower_random.cpp",
+     "elementListRow(list, rows[at]);",
+     "elementListRow(list, list.element);"),
+    ("array membership: front: the inner dimension is outside the outer one", "src/front/lower_constraint_names.cpp",
+     "for (auto loop = list.loops.rbegin(); loop != list.loops.rend(); ++loop) {",
+     "for (auto loop = list.loops.begin(); loop != list.loops.end(); ++loop) {"),
+    ("array membership: front: a loop starts at the number of the one around it", "src/front/lower_constraint_names.cpp",
+     "if (!scope.loops.empty()) next = std::max(next, scope.loops.back().variable.number + 1);\n",
+     ""),
+    ("array membership: front: the loops of a list stay open", "src/front/lower_constraint_names.cpp",
+     "    scope.loopPaths.resize(outerPaths);\n"
+     "    return made;",
+     "    return made;"),
+    ("array membership: front: an array of the caller is read once for two functions", "src/front/lower_constraint_call.cpp",
+     "            row.index = scope.argumentCount++;\n"
+     "            rows.push_back",
+     "            row.index = scope.argumentCount;\n"
+     "            rows.push_back"),
+    ("array membership: front: the values of an array of the caller are those of its first element", "src/front/lower_random.cpp",
+     "copyValue(values[k], values[k].type, sl).op;",
+     "copyValue(values[0], values[0].type, sl).op;"),
+    ("array membership: front: an array of the caller is stored from its right end", "src/front/lower_struct.cpp",
+     "        for (std::int64_t k = 0; k < std::int64_t{at.range.width()}; ++k)\n"
+     "            storeValues(nthAt(s, k, sl)",
+     "        for (std::int64_t k = std::int64_t{at.range.width()}; k-- > 0;)\n"
+     "            storeValues(nthAt(s, k, sl)"),
+    ("array membership: front: the members of a structure of the caller are stored in the first", "src/front/lower_struct.cpp",
+     "            storeValues(leafAt(s, off), f.getType(), values, sl);\n"
+     "            off += leafCount(f.getType());",
+     "            storeValues(leafAt(s, off), f.getType(), values, sl);\n"
+     "            off += 0U * leafCount(f.getType());"),
+    ("array membership: sir: a list of elements is a value", "src/sir/constraints.cpp",
+     "            if (!item && !(isElementList(e) && k == 0))",
+     "            if (false && !item && !(isElementList(e) && k == 0))"),
+    ("array membership: sir: a list of elements is an item of a set of constraints", "src/sir/constraints.cpp",
+     "id.index() < rows.size() && !isElementList(rows[id.index()]) ?",
+     "id.index() < rows.size() ?"),
+    ("array membership: sir: a list may be one bound of an item", "src/sir/constraints.cpp",
+     "e.operands[k] == e.operands[k % 2 == 1 ? k + 1 : k - 1];",
+     "true;"),
+    ("array membership: std::randomize: a loop starts at the second step", "src/vm/vm.cpp",
+     "                for (std::uint64_t k = 0; k < n; ++k) {\n"
+     "                    loops.push_back(static_cast<std::int64_t>(k));\n"
+     "                    if (!self(self)) return false;",
+     "                for (std::uint64_t k = 1; k < n; ++k) {\n"
+     "                    loops.push_back(static_cast<std::int64_t>(k));\n"
+     "                    if (!self(self)) return false;"),
+    ("array membership: std::randomize: every iteration of a soft item has the same rank", "src/vm/vm.cpp",
+     "const Place place{item.priority, iteration};",
+     "const Place place{item.priority, 0U * iteration};"),
+    ("array membership: std::randomize: disable soft takes the soft items after it", "src/vm/vm.cpp",
+     "return place < by.first && names(names, own, by.second);",
+     "return names(names, own, by.second);"),
+    ("array membership: std::randomize: a reduction has one step less", "src/vm/vm.cpp",
+     "            if (!countOf(bind, row.operands.at(1), loops, n)) return false;\n",
+     "            if (!countOf(bind, row.operands.at(1), loops, n)) return false;\n"
+     "            if (n > 1) --n;\n"),
+    ("array membership: the soft item of the last iteration has the lowest rank", "src/vm/vm.cpp",
+     "        std::ranges::sort(ranked);\n"
+     "        for (std::size_t i = 0; i < places.size(); ++i)",
+     "        std::ranges::sort(ranked, std::greater{});\n"
+     "        for (std::size_t i = 0; i < places.size(); ++i)"),
     # The sign of operands in constraints (#401).
     ("front: an operand of a constraint is extended by its own sign", "src/front/constraint_rows.h",
      "sir::isSigned(to), from.width)), to);",

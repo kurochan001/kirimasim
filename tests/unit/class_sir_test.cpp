@@ -1757,6 +1757,78 @@ TEST(ClassSir, PlacesInRandomArraysNeedTheirIndicesAndLoops) {
     });
 }
 
+// The elements of an array in the list of an inside (11.4.13; SIR_SPEC.md 5.11):
+// a reduction by Concat, which is no value.
+TEST(ClassSir, ListsOfElementsAreItemsOfInsideOnly) {
+    using Kind = ConstraintExpr::Kind;
+    struct Lists : RandomFixture {
+        ConstraintExprId count{0}, inner{0}, outer{0}, member{0};
+        ConstraintExprId reduction(ConstraintOp op, std::uint32_t index, ConstraintExprId of) {
+            ConstraintExpr e;
+            e.kind = Kind::Reduce;
+            e.type = d.constraintExprs[of.index()].type;
+            e.op = op;
+            e.index = index;
+            e.operands = {of, count};
+            return row(e);
+        }
+        ConstraintExprId operation(ConstraintOp op, std::vector<ConstraintExprId> operands) {
+            ConstraintExpr e;
+            e.kind = Kind::Operation;
+            e.type = u2(1);
+            e.op = op;
+            e.operands = std::move(operands);
+            return row(e);
+        }
+        Lists() {
+            ConstraintExpr two;
+            two.kind = Kind::Constant;
+            two.type = s2(32);
+            two.constant = value(s2(32), 2);
+            count = row(two);
+            inner = reduction(ConstraintOp::Concat, 1, ConstraintExprId{1});
+            outer = reduction(ConstraintOp::Concat, 0, inner);
+            const ConstraintExprId subject{0}, bound{1};
+            member = operation(ConstraintOp::Inside, {subject, bound, bound, outer, outer});
+            d.constraintSets[0].blocks[0].items = {{member}};
+        }
+    };
+    {
+        Lists a;
+        ASSERT_EQ(errors(a.d), "");
+        const auto verified = verifyDesign(std::move(a.d));
+        if (!verified.verified) FAIL() << "the lists did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize the lists";
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot read back the lists";
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    const auto broken = [](const char* message, auto change) {
+        Lists a;
+        change(a);
+        const auto found = errors(a.d);
+        EXPECT_NE(found.find(message), std::string::npos) << message << "\n" << found;
+    };
+    const char* only = "the elements of an array are both bounds of an item of inside";
+    broken(only, [](Lists& a) { a.d.constraintExprs[a.member.index()].operands[3] = a.count; });
+    broken(only, [](Lists& a) {
+        a.d.constraintExprs[a.member.index()].operands = {ConstraintExprId{0}, ConstraintExprId{1},
+                                                          a.outer, a.outer, ConstraintExprId{1}};
+    });
+    broken(only, [](Lists& a) {
+        a.d.constraintExprs[a.member.index()].operands = {a.outer, a.outer, a.outer};
+    });
+    broken(only, [](Lists& a) { a.operation(ConstraintOp::Eq, {ConstraintExprId{0}, a.outer}); });
+    broken(only, [](Lists& a) { a.reduction(ConstraintOp::Add, 0, a.outer); });
+    broken("an item needs a condition row", [](Lists& a) {
+        a.d.constraintSets[0].blocks[0].items.push_back(
+            {a.reduction(ConstraintOp::Concat, 0, a.member)});
+    });
+    broken("a reduction needs a path to an array or a count",
+           [](Lists& a) { a.d.constraintExprs[a.inner.index()].op = ConstraintOp::Sub; });
+}
+
 // The inline set of a call that names its variables (18.11).
 TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
     // Field 0 is not rand; the class's block and the domain read it.

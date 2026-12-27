@@ -254,6 +254,7 @@ std::uint32_t Lowerer::nextLoop(const ConstraintScope& scope) {
     auto next = static_cast<std::uint32_t>(scope.loopPaths.size());
     if (!scope.iterations.empty())
         next = std::max(next, scope.iterations.back().variable.number + 1);
+    if (!scope.loops.empty()) next = std::max(next, scope.loops.back().variable.number + 1);
     return next;
 }
 
@@ -347,10 +348,9 @@ bool Lowerer::readsRandom(const ast::Expression& e, ConstraintScope& scope, bool
             if (const auto name = constraintName(node, scope)) {
                 // A handle is of the state; what its object holds is chosen.
                 // An array of them can also be asked for its size.
-                found = (!node.type->isClass() && (name->random || name->handleMatch) &&
-                         (sir::isIntegral(name->type) || isAggregate(*node.type) ||
-                          node.type->isUnpackedArray())) ||
-                        (outsideCalls && name->iterated);
+                found = !node.type->isClass() && (name->random || name->handleMatch) &&
+                        (sir::isIntegral(name->type) || isAggregate(*node.type) ||
+                         node.type->isUnpackedArray());
                 for (const auto& of : name->indices)
                     for (const auto& index : of)
                         if (!found && index.selector != nullptr) index.selector->visit(self);
@@ -470,7 +470,7 @@ std::size_t Lowerer::enterForeach(const ast::ForeachConstraint& f, ConstraintSco
     for (std::size_t d = 0; d < f.loopDims.size(); ++d) {
         const auto& dim = f.loopDims[d];
         if (dim.loopVar == nullptr) continue;
-        const auto number = static_cast<std::uint32_t>(scope.loopPaths.size());
+        const auto number = nextLoop(scope);
         ConstraintScope::Loop loop{dim.loopVar, {number, sir::s2(32), {}}, nullptr};
         sir::ConstraintLoop over;
         if (whole) {
@@ -501,25 +501,78 @@ std::size_t Lowerer::enterForeach(const ast::ForeachConstraint& f, ConstraintSco
     return entered;
 }
 
+// The element of an array that a loop variable selects.
+const ast::Expression& Lowerer::elementOf(const ast::Expression& array,
+                                          const ast::ValueSymbol& index) {
+    auto& compilation = root_->getCompilation();
+    const auto& at = *compilation.emplace<ast::NamedValueExpression>(index, array.sourceRange);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): slang's node keeps it as given.
+    auto& value = const_cast<ast::Expression&>(array);
+    return *compilation.emplace<ast::ElementSelectExpression>(*array.type->getArrayElementType(),
+                                                              value, at, array.sourceRange);
+}
+
+// The elements of an array in the list of an inside (11.4.13), down to the
+// values of a nested one: a foreach over all its dimensions.
+Lowerer::ElementList Lowerer::elementList(const ast::Expression& array, ConstraintScope& scope) {
+    const auto sl = array.sourceRange.start();
+    auto& compilation = root_->getCompilation();
+    std::vector<ast::ForeachLoopStatement::LoopDim> dims;
+    const auto* element = &array;
+    while (element->type->isUnpackedArray()) {
+        const auto& type = element->type->getCanonicalType();
+        const auto* key = type.getAssociativeIndexType();
+        if (type.isAssociativeArray() && key == nullptr)
+            constraintUnsupported(sl, "set membership in this array in a constraint");
+        const auto& index = *compilation.emplace<ast::IteratorSymbol>(
+            std::string_view{}, sl, type, key != nullptr ? *key : compilation.getIntType());
+        dims.push_back(
+            {type.hasFixedRange() ? std::optional{type.getFixedRange()} : std::nullopt, &index});
+        element = &elementOf(*element, index);
+    }
+    const std::span<const ast::Constraint* const> none;
+    const auto& loops = *compilation.emplace<ast::ForeachConstraint>(
+        array, compilation.copyFrom(std::span<const ast::ForeachLoopStatement::LoopDim>{dims}),
+        *compilation.emplace<ast::ConstraintList>(none));
+    const auto outerLoops = scope.loops.size(), outerPaths = scope.loopPaths.size();
+    enterForeach(loops, scope, sl);
+    ElementList made{constraintRow(*element, scope), {}};
+    for (auto k = outerLoops; k < scope.loops.size(); ++k)
+        made.loops.emplace_back(scope.loops[k].variable.number,
+                                scope.loopPaths[outerPaths + k - outerLoops]);
+    scope.loops.resize(outerLoops);
+    scope.loopPaths.resize(outerPaths);
+    return made;
+}
+
+// The row of a list, whose elements have been given their type.
+Row Lowerer::elementListRow(const ElementList& list, Row element) {
+    for (auto loop = list.loops.rbegin(); loop != list.loops.rend(); ++loop) {
+        sir::ConstraintExpr row;
+        row.kind = RowKind::Reduce;
+        row.type = rowType(design_, element);
+        row.op = CO::Concat;
+        row.path = loop->second.path;
+        row.index = loop->first;
+        row.operands = {element};
+        if (loop->second.count != sir::kNone) row.operands.push_back(loop->second.count);
+        element = addRow(design_, std::move(row));
+    }
+    return element;
+}
+
 // The number of elements in a dimension of an array of the state whose size
 // only a run gives: of the array that the variables of the dimensions before
 // it select.
 Row Lowerer::dynamicSizeRow(const ast::ForeachConstraint& f, std::size_t dimension,
                             ConstraintScope& scope, slang::SourceLocation sl) {
-    auto& compilation = root_->getCompilation();
     const auto* array = &f.arrayRef;
     for (std::size_t d = 0; d <= dimension; ++d) {
         if (array->type->isAssociativeArray() ||
             (d < dimension &&
              (f.loopDims[d].loopVar == nullptr || !array->type->isUnpackedArray())))
-            constraintUnsupported(sl, "a foreach constraint over this array");
-        if (d == dimension) break;
-        const auto& index = *compilation.emplace<ast::NamedValueExpression>(*f.loopDims[d].loopVar,
-                                                                            array->sourceRange);
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): slang's node keeps it as given.
-        auto& value = const_cast<ast::Expression&>(*array);
-        array = compilation.emplace<ast::ElementSelectExpression>(
-            *array->type->getArrayElementType(), value, index, array->sourceRange);
+            constraintUnsupported(sl, "a loop over this array in a constraint");
+        if (d < dimension) array = &elementOf(*array, *f.loopDims[d].loopVar);
     }
     return constraintFunctionRow(*array, sir::s2(32), scope, [&] {
         const auto value = lowerExpr(*array);
