@@ -272,6 +272,17 @@ def constant_case(outer):
     return lines, out
 
 
+def captured_case():
+    """Constants that the branches of a fork share with the block around it."""
+    record = "'{n: 1, m: '{A: 4}, q: '{5, 6}}"
+    lines = ["module top;", *TYPES.splitlines(), "  function automatic void routine();",
+             "    const automatic table_t t = '{A: 8};", f"    const automatic rec_t r = {record};",
+             "    fork", f"      begin #1; {shown('t')} fork #1 {shown('t')} join end",
+             f"      begin #3; {shown('r.m')} {shown('t')} end", "    join_none", "  endfunction",
+             "  initial routine();", "endmodule"]
+    return lines, ["8 0 of 1", "8 0 of 1", "4 0 of 1", "8 0 of 1"]
+
+
 def files():
     suite = {}
     for inner, outer, place in itertools.product(INNERS, OUTERS, PLACES):
@@ -300,7 +311,8 @@ def files():
         suite[f"{name}.sv"] = "\n".join(text) + "\n"
         suite[f"{name}.expected"] = "\n".join(out) + "\n"
     cases = {"const_ref_{}_within": (within_case, "of arrays that const ref arguments hold"),
-             "constant_{}": (constant_case, "of constants")}
+             "constant_{}": (constant_case, "of constants"),
+             "captured_{}": (lambda outer: captured_case(), "of constants that fork branches use")}
     for (form, (case, what)), outer in itertools.product(cases.items(), ("int", "string")):
         name = PREFIX + form.format(outer)
         lines, out = case(outer)

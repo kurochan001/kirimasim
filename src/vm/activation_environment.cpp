@@ -43,7 +43,8 @@ Result<kernel::ActivationField> fieldOf(const sir::FrameVar& row) {
                 field.objectView = kernel::ObjectClassId{row.type.object.index()};
                 break;
             case sir::TypeKind::DynArray:
-            case sir::TypeKind::Queue: field.kind = kernel::ActivationKind::Container; break;
+            case sir::TypeKind::Queue:
+            case sir::TypeKind::Assoc: field.kind = kernel::ActivationKind::Container; break;
             default: return {{}, Error::InvalidLayout};
         }
     }

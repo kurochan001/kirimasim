@@ -469,13 +469,17 @@ TEST(ActivationSir, TypedFieldsPreserveWideAndFixedArrayShapesWithoutInventingRo
             types.push_back(type);
     types.push_back(dynarrayType(TypeId{0}));
     types.push_back(queueType(TypeId{0}));
+    types.push_back(assocType(TypeId{0}));
     for (const auto type : types)
         for (const auto& dims : {std::vector<ArrayDim>{}, {{-2, 2}}, {{4, 3}, {-1, 1}}}) {
             Program p;
             if (isContainer(type)) {
                 TypeEntry descriptor;
                 descriptor.kind = type.kind == TypeKind::DynArray ? TypeEntryKind::DynArray
-                                                                  : TypeEntryKind::Queue;
+                                  : type.kind == TypeKind::Queue  ? TypeEntryKind::Queue
+                                                                  : TypeEntryKind::Assoc;
+                // A key that no format prints needs no pattern layout.
+                if (type.kind == TypeKind::Assoc) descriptor.keyParts = {{TypeKind::Chandle, 0}};
                 descriptor.name = "values";
                 descriptor.value = u4(9);
                 p.d.types.push_back(std::move(descriptor));
