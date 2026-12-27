@@ -1779,11 +1779,17 @@ public:
             std::uint32_t form = 0;  ///< One bin, one for each value, or `size` bins.
             RunBound size;
             std::vector<RunValue> values;
+            /// A `with` clause that the construction asks about each value,
+            /// and its `item`, if it names it.
+            const ast::Expression* with = nullptr;
+            const ast::Symbol* iterator = nullptr;
             std::vector<std::vector<RunStep>> alternatives;  ///< Of transitions.
         };
         /// All bins of a point some of which read values of the run; `bins`,
         /// `illegal`, `sets`, `transitions` and `defaults` are then empty.
         std::vector<RunBin> run;
+        /// Of `run`: type_option.distribute_first (19.7.1).
+        bool distributesFirst = false;
         std::vector<std::vector<CoverageRange>> sets;
         std::vector<Transition> transitions;
         std::vector<Default> defaults;
@@ -1868,6 +1874,9 @@ public:
     /// Whether a value of a covergroup is not constant because of the
     /// arguments or the constants of an object that it reads.
     bool readsRunValue(const ast::CovergroupType& group, const ast::Expression& e) const;
+    /// Whether an expression of a covergroup names an argument or a property,
+    /// or calls a method of an object, whose value it reads.
+    bool namesRunValue(const ast::CovergroupType& group, const ast::Expression& e) const;
     /// The type of an argument that each instance keeps for the expressions
     /// that read it when it samples: a number. Nothing for others, which only
     /// a construction reads.
@@ -1891,6 +1900,11 @@ public:
                                            const ast::Expression& set, const CoveragePoint& point);
     /// The elements of a set expression as a queue, for the construction.
     Val coverageSetElements(const ast::Expression& set);
+    /// Which members of a list of values a `with` clause keeps (19.5.1.1): a
+    /// queue with one bit for each. `values` is the list as operands of the
+    /// record.
+    Val keptCoverageMembers(const CoveragePoint::RunBin& bin, sir::Type type,
+                            std::span<const sir::Operand> values);
     /// A size of an array of bins or a repetition of a transition.
     CoveragePoint::RunBound runCoverageCount(const ast::CovergroupType& group,
                                              const ast::Expression& e);
@@ -3002,6 +3016,9 @@ public:
         sir::FrameVarId storage;
         Val receiver;
     };
+    /// Runs `body` for each position from 0 up to `count`, a u2(64) value.
+    void eachPosition(const Val& count, slang::function_ref<void(const Val&)> body,
+                      slang::SourceLocation sl);
     std::vector<ElementBuffer> elementBuffers(const std::vector<sir::Type>& queues,
                                               slang::SourceLocation sl);
     /// The types of queues that gather elements for containers.

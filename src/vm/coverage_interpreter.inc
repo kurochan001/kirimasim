@@ -108,12 +108,9 @@ bool coverageElements(Frame& f, const sir::Instr& in, const Operand& op, Coverag
     return true;
 }
 
-/// Gives a point the bins that its declarations make of the values of the
-/// operands (19.3, 19.5), or ends the run with the error of a declaration.
-bool coverageBins(const sir::Process& process,
-                  const sir::CoverageItemGroups::Declared& declared,
-                  const CoverageArrays& arrays, kernel::CoverageItem& item) {
-    const auto read = [&](const Operand& op) {
+/// What reads the operands of a declaration.
+auto coverageOperandReader() {
+    return [this](const Operand& op) {
         const auto type = typeOf(op);
         std::vector<std::uint64_t> a, b;
         for (const auto& word : chunks(op)) {
@@ -124,8 +121,15 @@ bool coverageBins(const sir::Process& process,
             sir::BinValue::of(type.width, sir::isSigned(type), std::move(a), std::move(b)),
             sir::isFourState(type)};
     };
+}
+
+/// Gives a point the bins that its declarations make of the values of the
+/// operands (19.3, 19.5), or ends the run with the error of a declaration.
+bool coverageBins(const sir::Process& process,
+                  const sir::CoverageItemGroups::Declared& declared,
+                  const CoverageArrays& arrays, kernel::CoverageItem& item) {
     auto point = detail::readDeclaredPoint(
-        declared, read, [&](const Operand& op) { return arrays.at(&op); });
+        declared, coverageOperandReader(), [&](const Operand& op) { return arrays.at(&op); });
     const auto error = detail::layOutCoverageBins(declared, point, item);
     for (const auto& [source, text] : point.warnings) {
         if (context_.requested() || !coverageWarned_.insert(source).second) continue;
@@ -134,6 +138,48 @@ bool coverageBins(const sir::Process& process,
     }
     if (error) coverageError(process, error->source, error->text);
     return !error;
+}
+
+/// Gives the values of a declaration that a point holds, which a `with`
+/// clause is asked about (19.5.1.1). The construction warns of the others.
+bool coverageMembers(Frame& f, const sir::Process& process, const sir::Instr& in) {
+    const auto members =
+        sir::parseCoverageMembers(in.operands, [this](const Operand& o) { return constantU32(o); });
+    if (!members) {
+        fail(process, "invalid coverage definition");
+        return false;
+    }
+    if (!prepareHeap(f, in)) return false;
+    CoverageArrays arrays;
+    for (const auto& v : members->values)
+        if (v.ofElements() && !coverageElements(f, in, *v.low, arrays)) return false;
+    const auto read = coverageOperandReader();
+    std::vector<sir::BinRange<sir::BinValue>> ranges;
+    detail::addDeclaredValues(
+        members->values, read(*members->type), read,
+        [&](const Operand& op) { return arrays.at(&op); }, [](const detail::CoverageNotice&) {},
+        ranges);
+    const auto values = sir::binMembers<sir::BinValue>(ranges);
+    if (!values) {
+        designErrorIn(process, in, "a with clause over more than 65536 values");
+        return false;
+    }
+    std::vector<W4> words;
+    words.reserve(values->size());
+    for (const auto& v : *values)
+        words.push_back({v.a.front(), v.b.front()});
+    const auto made = heap_.fromValues(heapPlan().containers()[in.type.detail.index()], words);
+    if (!heapStatus(f, in, made.status)) return false;
+    temp(in.result) = {made.value.bits, 0};
+    return true;
+}
+
+/// The value of an operand that has to be an unsigned 32-bit constant.
+std::optional<std::uint32_t> constantU32(const Operand& o) {
+    if (o.kind != Operand::Kind::Const) return {};
+    const auto v = value(o);
+    if (v.b || v.a > UINT32_MAX) return {};
+    return static_cast<std::uint32_t>(v.a);
 }
 
 /// A run-time error at a place of a covergroup's declaration.
@@ -182,6 +228,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         if (in.result != sir::kNone) temp(in.result) = {static_cast<std::uint32_t>(result), 0};
         return true;
     }
+    if (task == SysTask::CoverageMembers) return coverageMembers(f, process, in);
     if (task == SysTask::CoverageDatabase) {
         coverage.setDatabase(std::string(strings_.get(arg(1))));
         return true;
@@ -243,12 +290,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         auto type = constructor.types.find(read);
         if (type == constructor.types.end()) {
             std::vector<kernel::CoverageItem> items;
-            const auto u32 = [&](const Operand& o) -> std::optional<std::uint32_t> {
-                if (o.kind != Operand::Kind::Const) return {};
-                const auto v = value(o);
-                if (v.b || v.a > UINT32_MAX) return {};
-                return static_cast<std::uint32_t>(v.a);
-            };
+            const auto u32 = [&](const Operand& o) { return constantU32(o); };
             const auto s64 = [&](const Operand& o) -> std::optional<std::int64_t> {
                 if (o.kind != Operand::Kind::Const || value(o).b) return {};
                 return static_cast<std::int64_t>(value(o).a);

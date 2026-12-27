@@ -434,33 +434,45 @@ void Lowerer::sourceValues(const SourceItem& item, std::int64_t k, const ast::Ty
     }
 }
 
-void Lowerer::appendAssociative(Type buffer, const Val& receiver, const ast::Type& type,
-                                const Val& source, slang::SourceLocation sl) {
+void Lowerer::eachPosition(const Val& count, slang::function_ref<void(const Val&)> body,
+                           slang::SourceLocation sl) {
     const auto size = sir::u2(64);
-    ArrayWalk walk;
-    walk.type = &type.getCanonicalType();
-    walk.container = source;
-    walk.count = emit(Op::ContainerSize, size, {source.op}, sl);
     const auto position = newFrameVar(size);
     emitVoid(Op::Fstore, {Operand::frame(position), constant(size, 0).op}, sl);
-    const auto head = newBlock(), body = newBlock(), done = newBlock();
+    const auto head = newBlock(), inside = newBlock(), done = newBlock();
     jump(head, sl);
     setBlock(head);
     const auto at = emit(Op::Fload, size, {Operand::frame(position)}, sl);
-    const auto more = emit(Op::Lt, sir::u2(1), {at.op, walk.count.op}, sl);
-    terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
-    setBlock(body);
-    // The elements of the array, or those of one member of its structures.
-    auto entry = walk.select(*this, at, sl);
-    entry.insert(entry.begin(), source.op);
-    const auto element =
-        emit(Op::ContainerRead, design_.typeEntry(source.type.detail).value, std::move(entry), sl);
-    const auto value = coerce(element, design_.typeEntry(buffer.detail).value, sl);
-    emitVoid(Op::QueuePushBack, {Operand::typeRow(buffer.detail), receiver.op, value.op}, sl);
+    const auto more = emit(Op::Lt, sir::u2(1), {at.op, count.op}, sl);
+    terminate(Op::BrIf, {more.op, Operand::block(inside), Operand::block(done)}, sl);
+    setBlock(inside);
+    body(at);
     const auto next = emit(Op::Add, size, {at.op, constant(size, 1).op}, sl);
     emitVoid(Op::Fstore, {Operand::frame(position), next.op}, sl);
     jump(head, sl);
     setBlock(done);
+}
+
+void Lowerer::appendAssociative(Type buffer, const Val& receiver, const ast::Type& type,
+                                const Val& source, slang::SourceLocation sl) {
+    ArrayWalk walk;
+    walk.type = &type.getCanonicalType();
+    walk.container = source;
+    walk.count = emit(Op::ContainerSize, sir::u2(64), {source.op}, sl);
+    eachPosition(
+        walk.count,
+        [&](const Val& at) {
+            // The elements of the array, or those of one member of its structures.
+            auto entry = walk.select(*this, at, sl);
+            entry.insert(entry.begin(), source.op);
+            const auto element =
+                emit(Op::ContainerRead, design_.typeEntry(source.type.detail).value,
+                     std::move(entry), sl);
+            const auto value = coerce(element, design_.typeEntry(buffer.detail).value, sl);
+            emitVoid(Op::QueuePushBack, {Operand::typeRow(buffer.detail), receiver.op, value.op},
+                     sl);
+        },
+        sl);
 }
 
 // --- The targets -------------------------------------------------------------

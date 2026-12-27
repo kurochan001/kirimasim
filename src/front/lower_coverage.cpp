@@ -1031,6 +1031,14 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         ranges.push_back({sir::binTypeLimit<SVInt>(width, pointSigned, false),
                                           sir::binTypeLimit<SVInt>(width, pointSigned, true)});
                     }
+                    // It is lowered when it, or the list, reads values of the
+                    // run, or when values of an array of such a size are
+                    // shared out before it.
+                    bool constant =
+                        std::ranges::none_of(run.values,
+                                             [](const auto& value) { return value.kind; }) &&
+                        !(layout.distributeFirst && declaration.form == Declared::Form::Shared &&
+                          readsRunValue(group, *size));
                     auto& selection = declaration.with.emplace();
                     const ast::Symbol* iterator = nullptr;
                     auto finder =
@@ -1046,14 +1054,25 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     if (!coverageBinding_) context.pushEmptyFrame();
                     auto* local =
                         iterator ? context.createLocal(&iterator->as<ast::ValueSymbol>()) : nullptr;
-                    for (const auto& value : membersOf(bin, ranges)) {
+                    const auto members = constant ? membersOf(bin, ranges) : std::vector<SVInt>{};
+                    for (const auto& value : members) {
                         if (local) *local = slang::ConstantValue(value);
                         const auto keep = with->eval(context);
-                        if (!keep)
-                            unsupported(with->sourceRange.start(),
-                                        "a with clause that is not a constant function of item");
+                        constant = !keep.bad();
+                        if (!constant) break;
                         selection.values.push_back(value);
                         selection.kept.push_back(keep.isTrue());
+                    }
+                    if (!constant) {
+                        const auto at = with->sourceRange.start();
+                        if (!members.empty() && !namesRunValue(group, *with))
+                            unsupported(at,
+                                        "a with clause that is not a constant function of item");
+                        checkRunPoint(item, at);
+                        declaration.with.reset();
+                        run.with = with;
+                        run.iterator = iterator;
+                        readsRun = true;
                     }
                 }
                 if (array)

@@ -43,8 +43,7 @@ std::optional<CoverageNotice> layOutCoverageBins(const Record::Declared& declare
                                     "states to check, or that reads wildcard values of a "
                                     "coverpoint wider than 16 bits"};
     }
-    // A with clause that shares values out first is laid out by the front end.
-    auto laid = sir::layOutBins<BinValue>(point.type, point.values, false);
+    auto laid = sir::layOutBins<BinValue>(point.type, point.values, declared.distributesFirst);
     const auto tooMany = [](const Bin& bin) {
         return CoverageNotice{bin.source, "an array of more than 65536 coverage bins"};
     };

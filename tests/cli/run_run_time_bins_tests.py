@@ -106,6 +106,32 @@ SAME = {
     'parts_of_sets': ('', 'coverpoint x { bins s[] = q[1:2]; bins e[] = {q[0], f[1], [f[0]:q[$]]}; bins n[q.size()] ='
                       ' {[0:d.size()]}; } coverpoint y { bins t[] = (q[0] => f[0], f[1]); }',
                       [(0, 0, (1, 5, 6), (2, 4), (7, 3)), (0, 0, (3, 2, 1, 9), (7, 0), (1,))]),
+    # `with` clauses (19.5.1.1, 19.5.1.2) over values of the run, or that read them.
+    'with': ('', 'coverpoint x { bins v[] = {[a:b], a} with (item != 3); bins w = {[0:9]} with (item > a && item < b);'
+             ' bins n[2] = {[a:b]} with (item % 2 == 1); ignore_bins i = {[0:15]} with (item == b);'
+             ' bins none[] = {[a:b]} with (0); bins all[] = {[a:b]} with (1); bins d = default; }',
+             [(1, 6), (3, 9), (6, 1)]),
+    'with_of_the_point': ('', 'p: coverpoint s { bins v[] = p with (item < a - 5); bins w[a] = p with (item % 2 == 0);'
+                          ' illegal_bins i = p with (item > b + 3); }', [(1, 6), (4, 9)]),
+    'with_wildcards': ('', "coverpoint x { wildcard bins v[] = {4'b1?0?, 4'b0?1?} with (item > a);"
+                       " wildcard bins w[2] = {4'b0???} with (item < b); }", [(2, 5), (9, 0)]),
+    'with_of_enum': ('', 'coverpoint e { bins v[] = {[a:b]} with (item != GREEN); bins w[] = {[0:2]} with (item >= a); }',
+                     [(0, 2), (1, 1), (2, 2)]),
+    # x is false, as it is of a constant clause.
+    'with_unknown': ("localparam logic [1:0] U = 2'b1x;", 'coverpoint x { bins v = {[0:a]} with (item[0] ? U[0] : 1);'
+                     ' bins w[] = {[0:a]} with (item < 2 || U[0]); }', [(3, 0), (6, 0)]),
+    'with_sets': ('', 'coverpoint x { bins v[] = {q[0], q[1], [0:d.size()]} with (item != f[0]);'
+                  ' bins w = {[0:15]} with (item inside {q}); bins n[f[1]] = {[0:7]} with (item > q[$]); }',
+                  [(0, 0, (1, 5, 6), (2, 4), (7, 3)), (0, 0, (3, 2, 1, 9), (7, 2), (1,))]),
+    'with_function': ('function automatic bit near(int v, int to); for (int i = 0; i < 2; ++i) if (v == to + i) return 1;'
+                      ' return 0; endfunction', 'coverpoint x { bins v[] = {[0:15]} with (near(item, a) || near(item, b));'
+                      ' bins w = {[a:b]} with (near(item, 4)); }', [(1, 6), (4, 4)]),
+    'with_shared_first': ('', 'type_option.distribute_first = 1; coverpoint x { bins v[a] = {[0:11]} with (item > 5);'
+                          ' bins w[3] = {[a:b]} with (item != 4); bins c[3] = {[0:11]} with (item > 7);'
+                          ' bins n[2] = {[0:7]} with (item < a); bins o[] = {[0:7]} with (item > a); }',
+                          [(3, 9), (4, 8), (1, 1)]),
+    'with_crosses': ('', 'p: coverpoint x { bins v[] = {[a:b]} with (item != 4); } q: coverpoint y {'
+                     ' bins lo = {[0:7]} with (item < a); bins hi = {[a:7]}; } cross p, q;', [(3, 7), (2, 3)]),
     'overlap_not_asked': ('', 'coverpoint x { bins v = {[a:b]}; bins w = {[a:b]}; }', [(1, 3)]),
 }
 
@@ -340,6 +366,47 @@ RUNS = {
     c = new(f, p); x = 3; c.sample(); k.sample();
     $display("%0d %0d", c.get_inst_coverage(), k.get_inst_coverage());
   end""", 0, "100 100\n", []),
+    # A clause that calls a method of the object, which reads its constants.
+    'with_method': ("""
+  class limits;
+    const int top;
+    covergroup cg;
+      coverpoint x { bins v[] = {[0:15]} with (below(item));
+        bins w = {[0:15]} with (item > top || item == $bits(top)); }
+    endgroup
+    function new(int n); top = n; cg = new; endfunction
+    function bit below(int v); return v < top; endfunction
+  endclass
+  limits a, b;
+  initial begin
+    a = new(3); b = new(1); x = 0; a.cg.sample(); b.cg.sample(); x = 5; a.cg.sample();
+    $display("%0.2f %0.2f", a.cg.get_inst_coverage(), b.cg.get_inst_coverage());
+  end""", 0, "50.00 50.00\n", []),
+    # The clause is asked about the values that take part; the construction
+    # warns of the others.
+    'with_warnings_once': ("""
+  covergroup cg(int p, logic [3:0] u);
+    coverpoint x { bins v[] = {@p, 2, @[14:p], 2, @u} with (item % 2 == 0); }
+  endgroup
+  cg c[2];
+  logic [3:0] some = 4'b1x00;
+  initial begin
+    foreach (c[i]) c[i] = new(20 + i, some);
+    x = 2; c[0].sample();
+    $display("%0.2f", c[0].get_inst_coverage());
+  end""", 0, "50.00\n", [
+        "warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)",
+        "warning: only the values of a coverage bin range that the coverpoint type holds take part "
+        "(19.5.7)",
+        "warning: a coverage bin value with x or z bits that its expression computes, without writing "
+        "them, takes no part (19.5.7)"]),
+    'with_many': ("""
+  int k = 65535, z;
+  covergroup cg(int p); coverpoint z { bins v[] = {[0:p]} with (item % 65535 == 0); } endgroup
+  cg c;
+  initial begin
+    c = new(k); z = 65535; c.sample(); $display("%0d", c.get_inst_coverage()); c = new(k + 1); $display("not reached");
+  end""", 2, "50\n", ["error: a with clause over more than 65536 values"]),
     'warnings_once': ("""
   covergroup cg(int p, logic [3:0] u);
     coverpoint x { bins v = {@p, 1}; bins r[] = {@[0:p]}; bins z = {@u, 2}; bins q = {@[u:3], 3}; }
@@ -547,7 +614,6 @@ def check_run(exe, work, name, case):
 # what is unsupported.
 NEEDS = "a covergroup argument that its bins or options read without a constant actual"
 REJECTED = [
-    ("bit [3:0]", "bins v = {[0:p]} with (@item < 3);", "a with clause over values of the run"),
     ("real", "bins v = {@p};", "a bin of a real coverpoint that reads values of the run"),
     ("bit [3:0]", "bins v = {@[p +/- 1]};", "a tolerance range that reads values of the run"),
     ("bit [3:0]", "ignore_bins v = {p} iff (@en);", "an ignore bin with iff"),
@@ -572,12 +638,6 @@ def check_rejected(exe, work):
     result = run(exe, work, source.name, code=2)
     assert (f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: bins of a cross over a coverpoint "
             "whose bins read values of the run") in result.stderr, result.stderr
-    for body in ("coverpoint x { bins v[] = {0} with (item == p); }",):
-        source = work / "rejected.sv"
-        source.write_text("module top; bit [3:0] x; int k;\n  covergroup cg(int p); " + body +
-                          " endgroup\n  cg c; initial c = new(k);\nendmodule\n")
-        result = run(exe, work, source.name, code=2)
-        assert "error: unsupported: " in result.stderr, (body, result.stderr)
 
 
 SAVED = """module top; bit [3:0] x; int k = 2;
@@ -588,12 +648,12 @@ endmodule
 GROUP = "invalid coverage bin group"
 # A text of the constructor's record, the constants after it by their places
 # with what stands there instead, (value, type) or a number, and the message.
-# After `declared bins`: 0 the type, 1 whether overlaps are reported, 2 and 3
-# the counts of named constants and of declarations; of v: 4 to 6 its place,
-# 7 its guard, 8 its form, 9 the count of its values, 10 to 12 the place of
-# the range, 13 its lower bound, 14 and 15 the value 3.
+# After `declared bins`: 0 the type, 1 the options, 2 and 3 the counts of
+# named constants and of declarations; of v: 4 to 6 its place, 7 its guard, 8
+# its form, 9 the count of its values, 10 to 12 the place of the range, 13 its
+# lower bound, 14 and 15 the value 3, 16 whether it has a with clause.
 SAVED_REJECTED = [
-    ("declared bins", {1: 2}, GROUP), ("declared bins", {2: 1}, GROUP),
+    ("declared bins", {1: 4}, GROUP), ("declared bins", {2: 1}, GROUP),
     ("declared bins", {3: 0}, GROUP), ("declared bins", {3: 900}, GROUP),
     ("declared bins", {5: 0}, GROUP), ("declared bins", {6: 0}, GROUP),
     ("declared bins", {8: 3}, GROUP), ("declared bins", {9: 5}, GROUP),
@@ -602,6 +662,7 @@ SAVED_REJECTED = [
     ("declared bins", {0: (0, "U2", 8)}, "coverage bin groups need one point type"),
     ("declared bins", {0: ("0,0", "U2", 65)}, "declared coverage bins need a point type of 1 to 64 bits"),
     ("declared bins", {13: (0, "Real", 64)}, "a value of declared coverage bins must be integral"),
+    ("declared bins", {16: 1}, GROUP), ("declared bins", {16: 2}, GROUP),
     ("x", {3: 1}, "declared coverage bins must be all the bins of the item"),
 ]
 
@@ -632,6 +693,24 @@ SAVED_ARRAYS = """module top; bit [3:0] x; int k[$] = '{1, 2}; string s[$] = '{"
   cg c; initial begin t = s; m = n; g = f; c = new(k); x = 1; c.sample(); end
 endmodule
 """
+SAVED_WITH = """module top; bit [3:0] x; int k = 2; bit f[$][2] = '{'{1, 0}}, g[$][2]; int n[$] = '{1}, m[$];
+  covergroup cg(int p); coverpoint x { bins v[] = {[0:p]} with (item != 1); } endgroup
+  cg c; initial begin g = f; m = n; c = new(k); x = 2; c.sample(); end
+endmodule
+"""
+# As in SAVED, with a clause at 14. After `$coverage.members`: 0 the type, 1
+# the count of the values, 2 to 4 the place of the range and 5 its lower bound.
+SAVED_WITH_REJECTED = [
+    ("declared bins", {14: 0}, "coverage definition needs a group name and whole item records"),
+    ("declared bins", {14: 2}, GROUP),
+    ("declared bins", {13: (1, "U2", 32)}, "the with clause of a coverage bin has other values than the bin"),
+    ("$coverage.members", {0: (0, "U2", 8)}, "coverage members are a queue of the type of the point"),
+    ("$coverage.members", {0: ("0,0", "U2", 65)}, "declared coverage bins need a point type of 1 to 64 bits"),
+    ("$coverage.members", {1: 0}, "coverage members need a point type and whole values"),
+    ("$coverage.members", {1: 2}, "coverage members need a point type and whole values"),
+    ("$coverage.members", {2: 9}, "source file out of range"),
+    ("$coverage.members", {5: (0, "Real", 64)}, "a value of declared coverage bins must be integral"),
+]
 # A design, its rejected places, and texts of its record with others in their
 # place and whether the verifier accepts them.
 SAVED_DESIGNS = [
@@ -645,6 +724,7 @@ SAVED_DESIGNS = [
     (SAVED_ARRAYS, [("declared bins", {10: 9}, "source file out of range")], [
         ("elements", "pattern elements", True), ("elements", "value", "a value of declared coverage bins must be integral"),
         ("elements", "element", False)]),
+    (SAVED_WITH, SAVED_WITH_REJECTED, [("bins", "transitions", False)]),
 ]
 
 
@@ -701,6 +781,19 @@ def check_saved(exe, work, design, places_rejected, texts):
         for temp in other.values():
             rejected(dump[:found.start(1)] + temp + dump[found.end(1):],
                      "the elements of declared coverage bins must be integral")
+
+
+    # The kept values are an array of single bits.
+    for found in re.finditer(r'text\{text="range";\}(?:,const\{id=\d+;\}){4},temp\{id=\d+;\},const\{id=\d+;\},'
+                             r'temp\{id=(\d+);\}', dump[group:] if design == SAVED_WITH else ""):
+        first, last = (group + n for n in found.span(1))
+        types = {m[3]: (m[1], m[2]) for m in re.finditer(
+            r"type=type\{kind=(\w+);width=\d+;detail=(\w+);[^}]*\};result=(\d+);", dump[:group])}
+        other = {of: temp for temp, of in types.items() if of != types[found[1]]}
+        assert [kind for kind, _ in other].count("Queue") == 3, other
+        for temp in other.values():
+            rejected(dump[:first] + temp + dump[last:],
+                     "the with clause of declared coverage bins needs an array of bits")
 
 
 def main():

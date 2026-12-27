@@ -14185,6 +14185,7 @@ private:
             }
             case SysTask::AssertControl: return assertControl(in);
             case SysTask::CoverageNew:
+            case SysTask::CoverageMembers:
             case SysTask::CoverageOwner:
             case SysTask::CoverageActive:
             case SysTask::CoverageEnable:

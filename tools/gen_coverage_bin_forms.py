@@ -130,7 +130,9 @@ class Values:
     array: object = None  # None, "open" or N
     role: str = "bins"  # bins, ignore_bins, illegal_bins
     wildcard: bool = False
-    with_: tuple = None  # (sv text, python predicate of the value)
+    # Of a with clause: its text with a place for a value, the value, its type
+    # when it is passed, and a python predicate of a member.
+    with_: tuple = None
     over_point: bool = False  # `cp with (...)`
     set_: list = None  # values of a localparam array
     iff: bool = False
@@ -172,6 +174,9 @@ class Written:
     def set_(self, name, _):
         return name  # of a parameter
 
+    def clause(self, with_):
+        return with_[0].format(with_[1])
+
 
 class Passed(Written):
     """The same values in names, which each construction reads: values and
@@ -207,6 +212,9 @@ class Passed(Written):
         dimension = ("[$]", "[]", f"[{len(values)}]")[len(self.names) % 3]
         return self.name(f"int {{}}{dimension}", "'{" + ", ".join(map(str, values)) + "}")
 
+    def clause(self, with_):
+        return with_[0].format(self.name(with_[2], with_[1]))
+
 
 def declared(type_name, name):
     return type_name.format(name) if "{}" in type_name else f"{type_name} {name}"
@@ -215,10 +223,10 @@ def declared(type_name, name):
 def bins_sv(kind, bins, cell, written=None):
     written = written or Written(kind)
     lines = []
-    for b in bins:
+    for n, b in enumerate(bins):
         prefix = "wildcard " if getattr(b, "wildcard", False) else ""
         array = "" if not b.array else "[]" if b.array in ("open", True) else \
-            f"[{b.array if getattr(b, 'with_', None) else written.size(b.array)}]"
+            f"[{written.size(b.array)}]"
         guard = f" iff (en_{cell})" if b.iff else ""
         if isinstance(b, Default):
             rhs = "default sequence" if b.sequence else "default"
@@ -237,13 +245,14 @@ def bins_sv(kind, bins, cell, written=None):
         elif b.set_ is not None:
             rhs = written.set_(f"SET_{cell}_{b.name}", b.set_)
         elif b.over_point:
-            rhs = f"cp with ({b.with_[0]})"
+            rhs = f"cp with ({written.clause(b.with_)})"
         else:
-            # A with clause takes constant values.
-            values = Written(kind) if b.with_ else written
+            # Beside a with clause, both, the values or the clause are passed.
+            constant = Written(kind)
+            values = constant if b.with_ and n % 3 == 2 else written
             rhs = "{" + ", ".join(values.entry(e) for e in b.entries) + "}"
             if b.with_:
-                rhs += f" with ({b.with_[0]})"
+                rhs += f" with ({(constant if n % 3 == 1 else written).clause(b.with_)})"
         lines.append(f"{prefix}{b.role} {b.name}{array} = {rhs}{guard};")
     return lines
 
@@ -272,7 +281,7 @@ def layout(kind, bins):
                 entries = [("r", kind.value(0), kind.value(15))]
             members = [m for e in entries for m in entry_members(kind, e)]
         if b.with_:
-            members = [m for m in members if b.with_[1](m)]
+            members = [m for m in members if b.with_[3](m)]
             entries = [("v", m) for m in members]
         guard = b.iff
         if b.role != "bins":
@@ -499,9 +508,9 @@ def count(kind, bins, samples):
 
 def forms(kind):
     v = kind.value
-    mod3 = ("item % 3 == 0", lambda x: math.fmod(x, 3) == 0)
-    above = (f"item > {kind.literal(v(4))}", lambda x: x > v(4))
-    odd = ("item[0] == 1'b1", lambda x: (x & 1) == 1)
+    mod3 = ("item % {} == 0", "3", "int", lambda x: math.fmod(x, 3) == 0)
+    above = ("item > {}", kind.literal(v(4)), "int", lambda x: x > v(4))
+    odd = ("item[0] == {}", "1'b1", "bit", lambda x: (x & 1) == 1)
     f = {
         "values": [Values("a", [("v", v(1)), ("r", v(3), v(5))]), Values("b", [("r", v(6), v(9))]),
                    Values("c", [("v", v(2)), ("r", v(10), v(11))], array="open"),

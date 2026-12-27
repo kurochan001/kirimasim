@@ -150,6 +150,10 @@ struct CoverageItemGroups {
         const Operand* size = nullptr;  ///< Only of Shared.
         std::array<std::uint32_t, 3> source{};
         std::vector<DeclaredValue> values;
+        /// Of values with a `with` clause: a queue or dynamic array with one
+        /// bit for each member of `values`, which tells whether the clause
+        /// keeps it (19.5.1.1).
+        const Operand* kept = nullptr;
         std::vector<std::vector<DeclaredStep>> alternatives;  ///< Of transitions.
         bool isDefault() const { return kind >= Kind::Default; }
         bool isTransition() const { return kind >= Kind::Transitions && !isDefault(); }
@@ -159,6 +163,9 @@ struct CoverageItemGroups {
     struct Declared {
         const Operand* type = nullptr;  ///< A constant of the point's type.
         bool warnsOverlaps = false;     ///< option.detect_overlap (19.7).
+        /// type_option.distribute_first: an array of a fixed size shares its
+        /// values out before a `with` clause takes some away (19.7.1).
+        bool distributesFirst = false;
         /// The constants of the point's enumeration, for the names.
         std::vector<std::pair<const Operand*, std::string>> constants;
         std::vector<DeclaredBin> bins;
@@ -292,57 +299,51 @@ std::optional<std::size_t> parseCoverageNames(std::span<const Operand> ops, std:
     return at;
 }
 
-/// Reads the declarations that a construction lays out, at ops[at]: the
-/// point's type, whether overlaps are warned of, the constants of its
-/// enumeration, and the declarations. `guard` reads the index of a guard at
-/// the position that it moves on. Returns the index after them.
-template <typename U32, typename Guard>
-std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::size_t& at,
-                                             const U32& u32, const Guard& guard,
-                                             CoverageItemGroups::Declared& out) {
-    using Bin = CoverageItemGroups::DeclaredBin;
+/// Reads the parts of the declarations of bins, each at ops[at], which moves
+/// on; false or nothing for what is no such part.
+template <typename U32> struct CoverageDeclarationReader {
     using Value = CoverageItemGroups::DeclaredValue;
-    using Step = CoverageItemGroups::DeclaredStep;
-    static constexpr std::array<std::string_view, 10> kinds{"bins",
-                                                            "ignore_bins",
-                                                            "illegal_bins",
-                                                            "transitions",
-                                                            "ignored transitions",
-                                                            "illegal transitions",
-                                                            "default",
-                                                            "illegal default",
-                                                            "default sequence",
-                                                            "illegal default sequence"};
-    const auto number = [&]() -> std::optional<std::uint32_t> {
+    std::span<const Operand> ops;
+    std::size_t& at;
+    const U32& u32;
+
+    std::optional<std::uint32_t> number() {
         if (at >= ops.size()) return {};
         return u32(ops[at++]);
-    };
-    const auto text = [&](std::string& into) {
+    }
+    bool text(std::string& into) {
         if (at >= ops.size() || ops[at].kind != Operand::Kind::Text || ops[at].text.empty())
             return false;
         into = ops[at++].text;
         return true;
-    };
-    const auto place = [&](std::array<std::uint32_t, 3>& into) {
+    }
+    bool place(std::array<std::uint32_t, 3>& into) {
         for (auto& n : into) {
             const auto read = number();
             if (!read) return false;
             n = *read;
         }
         return into[1] != 0 && into[2] != 0;
-    };
-    // An operand with a value: a constant or a temporary.
-    const auto operand = [&](const Operand*& into) {
+    }
+    /// An operand with a value: a constant or a temporary.
+    bool operand(const Operand*& into) {
         if (at >= ops.size() ||
             (ops[at].kind != Operand::Kind::Const && ops[at].kind != Operand::Kind::Temp))
             return false;
         into = &ops[at++];
         return true;
-    };
-    const auto valuesOf = [&](std::vector<Value>& into) {
-        const auto values = number();
-        if (!values || *values > (ops.size() - at) / 2) return false;
-        for (std::uint32_t v = 0; v < *values; ++v) {
+    }
+    /// The type of the point, as a constant of it.
+    bool type(const Operand*& into) {
+        if (at >= ops.size() || ops[at].kind != Operand::Kind::Const) return false;
+        into = &ops[at++];
+        return true;
+    }
+    /// A number of values and the values.
+    bool values(std::vector<Value>& into) {
+        const auto count = number();
+        if (!count || *count > (ops.size() - at) / 2) return false;
+        for (std::uint32_t v = 0; v < *count; ++v) {
             auto& value = into.emplace_back();
             if (at >= ops.size()) return false;
             const auto word = ops[at].kind == Operand::Kind::Text ? std::string_view(ops[at].text)
@@ -366,61 +367,107 @@ std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::
                 return false;
         }
         return true;
-    };
+    }
+};
+
+/// The operands of `$coverage.members`, whose result is a queue of the values
+/// that a point holds of those of a declaration, in order and with repeats:
+/// a constant of the point's type and the values.
+struct CoverageMembers {
+    const Operand* type = nullptr;
+    std::vector<CoverageItemGroups::DeclaredValue> values;
+};
+template <typename U32>
+std::optional<CoverageMembers> parseCoverageMembers(std::span<const Operand> ops, const U32& u32) {
+    std::size_t at = 1;
+    CoverageDeclarationReader<U32> reader{ops, at, u32};
+    CoverageMembers out;
+    if (!reader.type(out.type) || !reader.values(out.values) || at != ops.size()) return {};
+    return out;
+}
+
+/// Reads the declarations that a construction lays out, at ops[at]: the
+/// point's type, the options of the point and of its covergroup, the constants
+/// of its enumeration, and the declarations. `guard` reads the index of a guard at
+/// the position that it moves on. Returns the index after them.
+template <typename U32, typename Guard>
+std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::size_t& at,
+                                             const U32& u32, const Guard& guard,
+                                             CoverageItemGroups::Declared& out) {
+    using Bin = CoverageItemGroups::DeclaredBin;
+    using Step = CoverageItemGroups::DeclaredStep;
+    static constexpr std::array<std::string_view, 10> kinds{"bins",
+                                                            "ignore_bins",
+                                                            "illegal_bins",
+                                                            "transitions",
+                                                            "ignored transitions",
+                                                            "illegal transitions",
+                                                            "default",
+                                                            "illegal default",
+                                                            "default sequence",
+                                                            "illegal default sequence"};
+    CoverageDeclarationReader<U32> reader{ops, at, u32};
     // Only bins without a repetition of open length may be an array, or be
     // ignored or illegal (19.5.2, 19.5.5, 19.5.6).
     const auto alternativesOf = [&](Bin& bin) {
-        const auto count = number();
+        const auto count = reader.number();
         if (!count || *count == 0 || *count > ops.size() - at) return false;
         const bool bounded = bin.kind != Bin::Kind::Transitions || bin.form != Bin::Form::One;
         for (std::uint32_t a = 0; a < *count; ++a) {
-            const auto steps = number();
+            const auto steps = reader.number();
             if (!steps || *steps == 0 || *steps > ops.size() - at) return false;
             auto& alternative = bin.alternatives.emplace_back();
             for (std::uint32_t s = 0; s < *steps; ++s) {
                 Step& step = alternative.emplace_back();
-                const auto kind = number();
+                const auto kind = reader.number();
                 if (!kind || *kind > (bounded ? 0U : 2U)) return false;
                 step.kind = *kind;
-                if (!operand(step.min) || !operand(step.max) || !valuesOf(step.values))
+                if (!reader.operand(step.min) || !reader.operand(step.max) ||
+                    !reader.values(step.values))
                     return false;
             }
         }
         return true;
     };
-    if (at >= ops.size() || ops[at].kind != Operand::Kind::Const) return {};
-    out.type = &ops[at++];
-    const auto warns = number(), constants = number();
-    if (!warns || *warns > 1 || !constants || *constants > (ops.size() - at) / 2) return {};
-    out.warnsOverlaps = *warns != 0;
+    if (!reader.type(out.type)) return {};
+    const auto options = reader.number(), constants = reader.number();
+    if (!options || *options > 3 || !constants || *constants > (ops.size() - at) / 2) return {};
+    out.warnsOverlaps = (*options & 1) != 0;
+    out.distributesFirst = (*options & 2) != 0;
     for (std::uint32_t k = 0; k < *constants; ++k) {
         auto& [value, name] = out.constants.emplace_back();
         if (at >= ops.size() || ops[at].kind != Operand::Kind::Const) return {};
         value = &ops[at++];
-        if (!text(name)) return {};
+        if (!reader.text(name)) return {};
     }
-    const auto count = number();
+    const auto count = reader.number();
     if (!count || *count == 0 || *count > ops.size() - at) return {};
     for (std::uint32_t b = 0; b < *count; ++b) {
         auto& bin = out.bins.emplace_back();
         std::string kind;
-        if (!text(kind)) return {};
+        if (!reader.text(kind)) return {};
         const auto known = std::ranges::find(kinds, kind);
-        if (known == kinds.end() || !text(bin.name)) return {};
+        if (known == kinds.end() || !reader.text(bin.name)) return {};
         bin.kind = static_cast<Bin::Kind>(known - kinds.begin());
-        if (!place(bin.source) || !guard(bin.guard)) return {};
+        if (!reader.place(bin.source) || !guard(bin.guard)) return {};
         // Only counted bins may be an array (19.5.1), and one of transitions has
         // no size (19.5.2).
-        const auto form = number();
+        const auto form = reader.number();
         const std::uint32_t forms = bin.kind == Bin::Kind::Bins || bin.kind == Bin::Kind::Default
                                         ? 2
                                     : bin.kind == Bin::Kind::Transitions ? 1
                                                                          : 0;
         if (!form || *form > forms) return {};
         bin.form = static_cast<Bin::Form>(*form);
-        if (bin.form == Bin::Form::Shared && !operand(bin.size)) return {};
+        if (bin.form == Bin::Form::Shared && !reader.operand(bin.size)) return {};
         if (bin.isDefault()) continue;
-        if (bin.isTransition() ? !alternativesOf(bin) : !valuesOf(bin.values)) return {};
+        if (bin.isTransition()) {
+            if (!alternativesOf(bin)) return {};
+            continue;
+        }
+        if (!reader.values(bin.values)) return {};
+        const auto selects = reader.number();
+        if (!selects || *selects > 1 || (*selects && !reader.operand(bin.kept))) return {};
     }
     return at;
 }

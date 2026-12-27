@@ -46,8 +46,8 @@ struct DeclaredPoint {
 /// Reads the declarations of a record. `read` gives the BinOperand of an
 /// operand, and `elements` the values of the elements of an array.
 template <class Read, class Elements>
-DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared,
-                                const Read& read);
+DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared, const Read& read,
+                                const Elements& elements);
 
 /// Gives `item` the bins that the declarations make, as the record of a
 /// covergroup with constant bins would (SIR_SPEC, "Bins the kernel matches"):
@@ -55,6 +55,68 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
 /// Returns the error of a declaration.
 std::optional<CoverageNotice> layOutCoverageBins(const sir::CoverageItemGroups::Declared& declared,
                                                  DeclaredPoint& point, kernel::CoverageItem& item);
+
+/// Adds the values of a list that a point of a type holds, in their order:
+/// `type` is a constant of it, and `warned` takes the notices of values that
+/// take no part (19.5.7).
+template <class Read, class Elements, class Warned>
+void addDeclaredValues(const std::vector<sir::CoverageItemGroups::DeclaredValue>& values,
+                       const BinOperand& type, const Read& read, const Elements& elements,
+                       const Warned& warned, std::vector<sir::BinRange<sir::BinValue>>& to) {
+    using N = sir::BinInteger<sir::BinValue>;
+    const auto width = type.value.width;
+    const bool isSigned = type.value.isSigned;
+    using Value = sir::CoverageItemGroups::DeclaredValue::Kind;
+    for (const auto& value : values) {
+        const auto warn = [&](std::string_view text) { warned({value.source, std::string(text)}); };
+        if (value.kind == Value::Held) {
+            using Held = sir::CoverageRangeOperands::Kind;
+            auto low = N::withSign(read(*value.held.low).value, isSigned);
+            auto high = value.held.high ? read(*value.held.high).value : low;
+            to.push_back({std::move(low), std::move(high), value.held.kind == Held::Wildcard,
+                          value.held.kind == Held::Exact});
+            continue;
+        }
+        const auto addPattern = [&](sir::BinValue bits) {
+            bool outside = false;
+            for (auto& pattern :
+                 sir::wildcardBinPatterns(std::move(bits), width, isSigned, false, outside)) {
+                const bool wildcard = N::hasUnknown(pattern);
+                to.push_back({pattern, pattern, wildcard});
+            }
+            if (outside) warn(sir::kBinPatternNotHeld);
+        };
+        const auto addValue = [&](const sir::BinValue& written) {
+            if (N::hasUnknown(written))  // Bits that the source does not write (19.5.7).
+                warn(sir::kBinValueUnknown);
+            else if (auto held = sir::resolveBinValue(written, width, isSigned, type.fourState))
+                to.push_back({*held, *held});
+            else
+                warn(sir::kBinValueNotHeld);
+        };
+        if (value.ofElements()) {
+            for (auto& element : elements(*value.low)) {
+                if (value.kind == Value::PatternElements)
+                    addPattern(std::move(element));
+                else
+                    addValue(element);
+            }
+            continue;
+        }
+        auto low = read(*value.low).value;
+        if (value.kind == Value::Pattern) {
+            addPattern(std::move(low));
+        } else if (value.kind == Value::Range) {
+            bool narrowed = false;
+            if (auto held =
+                    sir::resolveBinRange(low, read(*value.high).value, width, isSigned, narrowed))
+                to.push_back(std::move(*held));
+            if (narrowed) warn(sir::kBinRangeNotHeld);
+        } else {
+            addValue(low);
+        }
+    }
+}
 
 template <class Read, class Elements>
 DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared, const Read& read,
@@ -81,62 +143,11 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
                                                [](std::uint64_t word) { return word != 0; });
         return large ? UINT64_MAX : N::word(value);
     };
-    // Adds the values of a list that the point holds, in their order.
     const auto addValues = [&](const std::vector<Record::DeclaredValue>& values,
                                std::vector<sir::BinRange<sir::BinValue>>& to) {
-        using Value = Record::DeclaredValue::Kind;
-        for (const auto& value : values) {
-            const auto warn = [&](std::string_view text) {
-                out.warnings.push_back({value.source, std::string(text)});
-            };
-            if (value.kind == Value::Held) {
-                using Held = sir::CoverageRangeOperands::Kind;
-                auto low = N::withSign(read(*value.held.low).value, isSigned);
-                auto high = value.held.high ? read(*value.held.high).value : low;
-                to.push_back({std::move(low), std::move(high), value.held.kind == Held::Wildcard,
-                              value.held.kind == Held::Exact});
-                continue;
-            }
-            const auto addPattern = [&](sir::BinValue bits) {
-                bool outside = false;
-                for (auto& pattern :
-                     sir::wildcardBinPatterns(std::move(bits), width, isSigned, false, outside)) {
-                    const bool wildcard = N::hasUnknown(pattern);
-                    to.push_back({pattern, pattern, wildcard});
-                }
-                if (outside) warn(sir::kBinPatternNotHeld);
-            };
-            const auto addValue = [&](const sir::BinValue& written) {
-                if (N::hasUnknown(written))  // Bits that the source does not write (19.5.7).
-                    warn(sir::kBinValueUnknown);
-                else if (auto held =
-                             sir::resolveBinValue(written, width, isSigned, shape.fourState))
-                    to.push_back({*held, *held});
-                else
-                    warn(sir::kBinValueNotHeld);
-            };
-            if (value.ofElements()) {
-                for (auto& element : elements(*value.low)) {
-                    if (value.kind == Value::PatternElements)
-                        addPattern(std::move(element));
-                    else
-                        addValue(element);
-                }
-                continue;
-            }
-            auto low = read(*value.low).value;
-            if (value.kind == Value::Pattern) {
-                addPattern(std::move(low));
-            } else if (value.kind == Value::Range) {
-                bool narrowed = false;
-                if (auto held = sir::resolveBinRange(low, read(*value.high).value, width, isSigned,
-                                                     narrowed))
-                    to.push_back(std::move(*held));
-                if (narrowed) warn(sir::kBinRangeNotHeld);
-            } else {
-                addValue(low);
-            }
-        }
+        addDeclaredValues(
+            values, shape, read, elements,
+            [&](CoverageNotice notice) { out.warnings.push_back(std::move(notice)); }, to);
     };
     const auto failed = [&](const Record::DeclaredBin& bin, std::string_view text) {
         out.error = {bin.source, std::string(text)};
@@ -166,6 +177,17 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
             to.form = static_cast<sir::DeclaredBins<sir::BinValue>::Form>(bin.form);
             to.size = size;
             addValues(bin.values, to.ranges);
+            if (!bin.kept) continue;
+            // `$coverage.members` gave the clause the same values.
+            auto members = sir::binMembers<sir::BinValue>(to.ranges);
+            const auto kept = elements(*bin.kept);
+            if (!members || members->size() != kept.size())
+                return failed(bin, "the with clause of a coverage bin has other values than the "
+                                   "bin");
+            auto& selection = to.with.emplace();
+            selection.values = std::move(*members);
+            for (const auto& bit : kept)
+                selection.kept.push_back(N::bit(bit, 0) == sir::BinBit::One);
             continue;
         }
         out.transitionBins.push_back(k);

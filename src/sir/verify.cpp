@@ -2664,6 +2664,13 @@ private:
             if (bin.size && !isIntegral(typeOf(*bin.size)))
                 return "the size of declared coverage bins must be integral";
             if (const auto* error = declaredValuesError(bin.values, typeOf, subject)) return error;
+            if (bin.kept) {
+                const auto kept = typeOf(*bin.kept);
+                if ((kept.kind != TypeKind::DynArray && kept.kind != TypeKind::Queue) ||
+                    d_.types[kept.detail.index()].value != u2(1) ||
+                    d_.types[kept.detail.index()].fixedRow)
+                    return "the with clause of declared coverage bins needs an array of bits";
+            }
             for (const auto& alternative : bin.alternatives)
                 for (const auto& step : alternative) {
                     if (!isIntegral(typeOf(*step.min)) || !isIntegral(typeOf(*step.max)))
@@ -5001,6 +5008,18 @@ private:
                     const auto val = [&](std::size_t i, Type t) {
                         return i < ops.size() && rawValue(i) && ty(i) == t;
                     };
+                    const auto operandU32 = [&](const Operand& o) -> std::optional<std::uint32_t> {
+                        if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
+                            d_.constants[o.id].type != u2(32))
+                            return {};
+                        const auto& c = d_.constants[o.id];
+                        if (c.aWords.size() != 1 || c.aWords[0] > UINT32_MAX) return {};
+                        return static_cast<std::uint32_t>(c.aWords[0]);
+                    };
+                    const auto typeOfOperand = [&](const Operand& o) {
+                        const auto at = static_cast<std::size_t>(&o - ops.data());
+                        return rawValue(at) ? ty(at) : voidType();
+                    };
                     if (name == "$coverage.new") {
                         const CoverageConstructorLayout layout(ops);
                         const auto nameIndex = layout.name;
@@ -5016,15 +5035,6 @@ private:
                             if (!u32(nameIndex + 4))
                                 bad("coverage declaration needs a constant group type weight");
                         }
-                        const auto operandU32 =
-                            [&](const Operand& o) -> std::optional<std::uint32_t> {
-                            if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
-                                d_.constants[o.id].type != u2(32))
-                                return {};
-                            const auto& c = d_.constants[o.id];
-                            if (c.aWords.size() != 1 || c.aWords[0] > UINT32_MAX) return {};
-                            return static_cast<std::uint32_t>(c.aWords[0]);
-                        };
                         const auto operandS64 =
                             [&](const Operand& o) -> std::optional<std::int64_t> {
                             if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
@@ -5054,10 +5064,6 @@ private:
                                 item.bins = static_cast<std::uint32_t>(std::min<std::uint64_t>(
                                     *bins + std::uint64_t{record.groups.counted()}, UINT32_MAX));
                         }
-                        const auto typeOfOperand = [&](const Operand& o) {
-                            const auto at = static_cast<std::size_t>(&o - ops.data());
-                            return rawValue(at) ? ty(at) : voidType();
-                        };
                         std::uint64_t totalBins = 0;
                         for (const auto& record : *records) {
                             const auto i = record.at;
@@ -5110,6 +5116,20 @@ private:
                             if (totalBins > UINT32_MAX || counted > UINT32_MAX)
                                 bad("coverage definition exceeds bin limit");
                         }
+                    } else if (name == "$coverage.members") {
+                        const auto members = parseCoverageMembers(ops, operandU32);
+                        Type subject = members ? typeOfOperand(*members->type) : voidType();
+                        if (!members)
+                            bad("coverage members need a point type and whole values");
+                        else if (!isIntegral(subject) || subject.width == 0 || subject.width > 64)
+                            bad("declared coverage bins need a point type of 1 to 64 bits");
+                        else if (const auto* error =
+                                     declaredValuesError(members->values, typeOfOperand, subject))
+                            bad(error);
+                        else if (in.type.kind == TypeKind::Queue &&
+                                 (d_.types[in.type.detail.index()].value != subject ||
+                                  d_.types[in.type.detail.index()].fixedRow))
+                            bad("coverage members are a queue of the type of the point");
                     } else if (name == "$coverage.self") {
                         // Only a sampling process reads the instance it samples.
                         // Its guards and watches read it in its frame.

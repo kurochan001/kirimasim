@@ -28,15 +28,29 @@ using slang::SVInt;
 bool Lowerer::readsRunValue(const ast::CovergroupType& group, const ast::Expression& e) const {
     ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
     bindCoverageArguments(context);
-    if (e.eval(context)) return false;
     // Any other value that is not constant has its own diagnostics.
-    bool reads = false;
-    e.visit(ast::makeVisitor([&](auto& v, const ast::NamedValueExpression& n) {
-        reads = reads || n.symbol.kind == ast::SymbolKind::FormalArgument ||
-                n.symbol.kind == ast::SymbolKind::ClassProperty;
-        v.visitDefault(n);
-    }));
-    return reads;
+    return !e.eval(context) && namesRunValue(group, e);
+}
+
+bool Lowerer::namesRunValue(const ast::CovergroupType& group, const ast::Expression& e) const {
+    bool names = false;
+    e.visit(ast::makeVisitor(
+        [&](auto& v, const ast::NamedValueExpression& n) {
+            names = names || n.symbol.kind == ast::SymbolKind::FormalArgument ||
+                    n.symbol.kind == ast::SymbolKind::ClassProperty;
+            v.visitDefault(n);
+        },
+        [&](auto& v, const ast::CallExpression& call) {
+            const auto* const* method = std::get_if<const ast::SubroutineSymbol*>(&call.subroutine);
+            names = names || (method && (*method)->thisVar);
+            // As $bits, which does not read the value that it names.
+            if (!method) {
+                ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
+                if (call.eval(context)) return;
+            }
+            v.visitDefault(call);
+        }));
+    return names;
 }
 
 bool Lowerer::laysOutAtConstruction(const ast::CovergroupType& group) {
@@ -59,6 +73,7 @@ bool Lowerer::laysOutAtConstruction(const ast::CovergroupType& group) {
         for (const auto& bin : point->membersOfType<ast::CoverageBinSymbol>()) {
             look(bin.getNumberOfBinsExpr());
             look(bin.getSetCoverageExpr());
+            if (const auto* with = bin.getWithExpr()) reads = reads || namesRunValue(group, *with);
             for (const auto* e : bin.getValues())
                 look(e);
             for (const auto& set : bin.getTransList())
@@ -104,8 +119,6 @@ Lowerer::runCoverageValue(const ast::CovergroupType& group, const ast::CoverageB
         return std::nullopt;
     const auto at = entry.sourceRange.start();
     checkRunPoint(point, at);
-    if (const auto* with = bin.getWithExpr())
-        unsupported(with->sourceRange.start(), "a with clause over values of the run");
     if (range && range->rangeKind != ast::ValueRangeKind::Simple)
         unsupported(at, "a tolerance range that reads values of the run");
     const auto bound = [&](const ast::Expression& e, bool highest) -> CoveragePoint::RunBound {
@@ -147,6 +160,33 @@ Val Lowerer::coverageSetElements(const ast::Expression& set) {
     return joinedElements(set, element, {queueOf(typeOf(element, sl), sl)}, sl).front();
 }
 
+Val Lowerer::keptCoverageMembers(const CoveragePoint::RunBin& bin, sir::Type type,
+                                 std::span<const sir::Operand> values) {
+    std::vector<sir::Operand> args{sir::Operand::str("$coverage.members"), constant(type, 0).op};
+    args.insert(args.end(), values.begin(), values.end());
+    const auto members = emit(sir::Op::Syscall, queueOf(type, bin.at), std::move(args), bin.at);
+    const auto sl = bin.with->sourceRange.start();
+    const auto bit = sir::u2(1), size = sir::u2(64);
+    const auto kept = elementBuffers({queueOf(bit, sl)}, sl).front();
+    const auto count = emit(sir::Op::ContainerSize, size, {members.op}, sl);
+    eachPosition(
+        count,
+        [&](const Val& at) {
+            if (bin.iterator)
+                iterators_.insert_or_assign(
+                    bin.iterator, emit(sir::Op::ContainerRead, type, {members.op, at.op}, sl));
+            const auto value = lowerExpr(*bin.with);
+            const auto truth = emit(sir::Op::Truth, sir::isFourState(value.type) ? sir::u4(1) : bit,
+                                    {value.op}, sl);
+            const auto keeps = emit(sir::Op::Ceq, bit, {truth.op, constant(truth.type, 1).op}, sl);
+            emitVoid(sir::Op::QueuePushBack,
+                     {sir::Operand::typeRow(kept.type.detail), kept.receiver.op, keeps.op}, sl);
+        },
+        sl);
+    if (bin.iterator) iterators_.erase(bin.iterator);
+    return bufferValue(kept, sl);
+}
+
 Lowerer::CoveragePoint::RunBound Lowerer::runCoverageCount(const ast::CovergroupType& group,
                                                            const ast::Expression& e) {
     if (readsRunValue(group, e)) return {std::nullopt, &e.unwrapImplicitConversions()};
@@ -162,6 +202,7 @@ Lowerer::declaredRunBins(const ast::CovergroupType& group, CoveragePoint& item,
                          bool distributeFirst) {
     using Declared = sir::DeclaredBins<SVInt>;
     using RunBin = CoveragePoint::RunBin;
+    item.distributesFirst = distributeFirst;
     const auto place = [&](RunBin& bin, const ast::CoverageBinSymbol& symbol) {
         bin.name = symbol.name;
         bin.at = symbol.location;
@@ -185,8 +226,6 @@ Lowerer::declaredRunBins(const ast::CovergroupType& group, CoveragePoint& item,
         if (d.with && d.form == Declared::Form::Shared && distributeFirst) {
             // The values are shared out before the clause takes some away:
             // each bin has a declaration of its own.
-            if (bin.size.expression)
-                unsupported(bin.at, "a size read from the run with type_option.distribute_first");
             const auto laid = sir::layOutBins<SVInt>(
                 coverageBinType(item.symbol->as<ast::CoverpointSymbol>().getType()),
                 std::span(&d, 1), true);
@@ -271,7 +310,7 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
     };
     text("declared bins");
     args.push_back(constant(type, 0).op);
-    u32(item.detectOverlap ? 1 : 0);
+    u32((item.detectOverlap ? 1U : 0U) | (item.distributesFirst ? 2U : 0U));
     const auto rules = coverageBinType(item.symbol->as<ast::CoverpointSymbol>().getType());
     u32(static_cast<std::uint32_t>(rules.constants.size()));
     for (const auto& [value, name] : rules.constants) {
@@ -311,7 +350,15 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
         if (bin.form == 2) bound(bin.size, bin.at);
         if (kind.find("default") != std::string_view::npos) continue;
         if (bin.alternatives.empty()) {
+            const auto first = args.size();
             valuesOf(bin.values);
+            // The clause takes the same operands, which are evaluated once.
+            const std::vector<sir::Operand> list(args.begin() + static_cast<std::ptrdiff_t>(first),
+                                                 args.end());
+            u32(bin.with ? 1 : 0);
+            if (!bin.with) continue;
+            checkActuals(*bin.with);
+            args.push_back(keptCoverageMembers(bin, type, list).op);
             continue;
         }
         u32(static_cast<std::uint32_t>(bin.alternatives.size()));

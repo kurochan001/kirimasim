@@ -29,6 +29,7 @@ enum class Role {
     Foreign,
     DpiScalar,
     Class,
+    Queue,
     Integral,
     Number,
     Descriptor,
@@ -103,6 +104,7 @@ bool matches(Type t, Role role) {
         case Role::Number: return printable(t) && t != Type{TypeKind::String};
         case Role::Descriptor: return t == u4(32);
         case Role::Class: return isClass(t);
+        case Role::Queue: return t.kind == TypeKind::Queue;
         case Role::DpiScalar:
             return t == voidType() || printable(t) || t == Type{TypeKind::Chandle};
         case Role::Foreign: return t == voidType() || isIntegral(t) || t == Type{TypeKind::Real};
