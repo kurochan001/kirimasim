@@ -123,6 +123,23 @@ def resolve_range(point, lo, hi):
     return kept, len(kept) != high - low + 1
 
 
+def resolve_pattern(point, b):
+    """The members that a value of a wildcard bin gives, whose x and z bits
+    stand for either (19.5.4), and whether it has values that the point does
+    not hold."""
+    free = [i for i, c in enumerate(b.bits) if c in "xz"]
+    members, warned = [], False
+    for n in range(1 << len(free)):
+        bits = list(b.bits)
+        for k, i in enumerate(free):
+            bits[i] = str(n >> (len(free) - 1 - k) & 1)
+        member, outside = resolve_value(point, Literal("", "".join(bits), b.signed))
+        warned = warned or outside
+        if member is not None:
+            members.append(member)
+    return members, warned
+
+
 SINGLES = [
     lit("5", 5), lit("-1", -1), lit("16", 16), lit("-9", -9), lit("-8", -8),
     lit("8'd200", 200, 8, False), lit("2'b11", 3, 2, False), lit("4'sb1000", 8, 4, True),
@@ -138,6 +155,12 @@ RANGES = [
     (lit("4'b1x00", bits="1x00", signed=False), lit("4'b1111", 15, 4, False)),
     (lit("5", 5), lit("2", 2)), (lit("4'b1000", 8, 4, False), lit("4'b1111", 15, 4, False)),
     (DOLLAR, lit("3", 3)), (lit("-3", -3), DOLLAR), (DOLLAR, lit("-3", -3)),
+]
+# Values of wildcard bins, in a list and as an array.
+PATTERNS = [
+    ("logic [5:0]", [lit(f"6'b{b}", bits=b, signed=False) for b in ("01x011", "00001x", "0x0100", "001xx1")]),
+    ("logic signed [5:0]", [lit(f"6'sb{b}", bits=b, signed=True) for b in ("11111x", "000001", "0010xx")]),
+    ("logic [2:0]", [lit("3'b1x0", bits="1x0", signed=False)]),
 ]
 # Set expressions: an array type and its elements.
 SETS = [
@@ -206,6 +229,17 @@ def cells():
             # The values of a set expression share its position, which warns once.
             out.append(Cell(f"set{i}_{point.key}", point, "set", "bins b[] = SET;", members,
                             min(warnings, 1),
+                            f"localparam {element} SET_{{name}}[{len(values)}] = '{{{texts}}};"))
+        for i, (element, values) in enumerate(PATTERNS):
+            resolved = [resolve_pattern(point, b) for b in values]
+            members = [m for found, _ in resolved for m in found]
+            texts = ", ".join(b.text for b in values)
+            # Both warn at the bin, once.
+            warnings = int(any(warned for _, warned in resolved))
+            out.append(Cell(f"wildcard_list{i}_{point.key}", point, "value",
+                            f"wildcard bins b[] = {{{texts}}};", members, warnings))
+            out.append(Cell(f"wildcard_set{i}_{point.key}", point, "set", "wildcard bins b[] = SET;",
+                            members, warnings,
                             f"localparam {element} SET_{{name}}[{len(values)}] = '{{{texts}}};"))
     return out
 

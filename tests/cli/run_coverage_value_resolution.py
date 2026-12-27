@@ -61,7 +61,8 @@ def check(exe, work):
             continue
         warned = {name: 0 for name in expected}
         for line in result.stderr.splitlines():
-            m = re.match(r"resolution\.sv:(\d+):\d+: warning: .*\(19\.5\.7\)", line)
+            m = re.match(r"resolution\.sv:(\d+):\d+: warning: "
+                         r"(.*\(19\.5\.7\)|wildcard bin values outside the coverpoint type)", line)
             if m:
                 warned[where[int(m.group(1))]] += 1
         wrong = [(name, warned[name], e["warnings"]) for name, e in expected.items()

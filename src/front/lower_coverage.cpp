@@ -989,11 +989,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             unsupported(set->sourceRange.start(),
                                         "nonconstant or nonintegral coverage bin set");
                         if (bin.isWildcard) {
-                            auto raw = e.convertToInt(width, pointSigned, true).integer();
                             bool outside = false;
                             for (auto& pattern : sir::wildcardBinPatterns(
-                                     std::move(raw), width, pointSigned, false, outside))
+                                     e.integer(), width, pointSigned, false, outside))
                                 ranges.push_back({pattern, pattern, pattern.hasUnknown()});
+                            if (outside) warning(bin.location, sir::kBinPatternNotHeld);
                         } else {
                             valueOf(e.integer(), set->sourceRange.start(), written, ranges);
                         }
