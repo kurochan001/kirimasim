@@ -166,10 +166,11 @@ template <class I> void setsOfRangesAreThoseOfTheirValues() {
         EXPECT_EQ(S::values(mergeBinRanges<I>(x), isSigned), a);
         std::vector<Bin> bins{{x}};
         excludeBinValues<I>(bins, y);
-        if (without.empty() && !y.empty())
+        if (without.empty() && !y.empty()) {
             EXPECT_TRUE(bins.empty());
-        else if (!bins.empty())
+        } else if (!bins.empty()) {
             EXPECT_EQ(S::values(bins[0].ranges, isSigned), without);
+        }
         const auto distinct = distinctBinValues<I>(x, 16);
         ASSERT_TRUE(distinct);
         std::vector<std::string> given, expected;
@@ -206,9 +207,10 @@ template <class I> void aPointTakesTheValuesThatItsTypeHolds() {
                 // An unsigned value is compared with the bits of the cast.
                 bool holds = pointSigned ? (own ? n >= -8 && n <= 7 : n <= 15) : n >= 0 && n <= 15;
                 EXPECT_EQ(got.has_value(), holds) << pointSigned << own << n;
-                if (got)
+                if (got) {
                     EXPECT_EQ(N::text(*got),
                               std::to_string(pointSigned && !own && n > 7 ? n - 16 : n));
+                }
                 for (int m = n; m < (own ? 32 : 64); m += 5) {
                     bool narrowed = false;
                     const auto range =

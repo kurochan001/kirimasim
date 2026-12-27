@@ -90,11 +90,12 @@ struct Conditions {
             if (!isKnown[inner.node]) subject = inner;
         }
         const auto width = problem.nodes[subject.node].width;
-        std::vector<NodeMaker::Element> elements;
         std::vector<std::pair<std::uint64_t, Expression>> list;
         const auto dense = below(2) != 0;
         for (std::uint64_t key = 0; key < (std::uint64_t{1} << width); ++key)
             if (dense ? key != 0 : below(2) != 0) list.emplace_back(key, value(depth - 1));
+        std::vector<NodeMaker::Element> elements;
+        elements.reserve(list.size());
         for (const auto& [key, element] : list)
             elements.push_back({constant(width, key), element.node});
         if (below(2) != 0) std::ranges::reverse(elements);
@@ -208,6 +209,7 @@ TEST(ConstraintChoice, KeysOfASignedIndexKeepTheirOrder) {
     of.problem.variables[0].isSigned = true;
     const auto index = of.nodes.make(n);
     std::vector<NodeMaker::Element> elements;
+    elements.reserve(6);
     // -3 to 2, as an array [-3:2] has them.
     for (std::uint64_t k = 0; k < 6; ++k)
         elements.push_back({of.constant(3, (k + 5) & 7), of.constant(8, 10 + k)});
@@ -216,12 +218,15 @@ TEST(ConstraintChoice, KeysOfASignedIndexKeepTheirOrder) {
     const auto chosen = of.nodes.select(index, elements, like);
     const auto valid = of.nodes.validity(chosen);
     ASSERT_TRUE(valid);
+    const auto holds = valid.value_or(0);
     std::vector<std::uint64_t> rows;
     for (std::uint64_t v = 0; v < 8; ++v) {
         evaluate(of.problem, Values{v, 0, 0}, rows);
         const auto k = (v + 3) & 7;
-        EXPECT_EQ(rows[*valid], k < 6 ? 1U : 0U) << v;
-        if (k < 6) EXPECT_EQ(rows[chosen], 10 + k) << v;
+        EXPECT_EQ(rows[holds], k < 6 ? 1U : 0U) << v;
+        if (k < 6) {
+            EXPECT_EQ(rows[chosen], 10 + k) << v;
+        }
     }
 }
 

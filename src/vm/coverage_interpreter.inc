@@ -260,13 +260,17 @@ std::vector<detail::BinOperand> coverageTypes(const std::vector<const Operand*>&
 bool coverageCrossBins(const sir::Process& process,
                        const sir::CoverageItemGroups::DeclaredCross& declared,
                        const CoverageArrays& arrays, CoverageItemsMade& made, std::size_t cross) {
+    auto& item = made.items[cross];
+    if (!item.cross) {
+        fail(process, "invalid coverage definition");
+        return false;
+    }
     const auto types = coverageTypes(declared.types);
     std::vector<std::vector<detail::CrossStep>> read;
     read.reserve(declared.bins.size());
     for (const auto& bin : declared.bins)
         read.push_back(detail::readCrossSelect(bin.select, types, coverageOperandReader(),
                                                [&](const Operand& op) { return arrays.at(&op); }));
-    auto& item = made.items[cross];
     const auto error = detail::layOutCrossBins(
         declared, coverageAxes(made, item.cross->points, types), read, item);
     if (error) coverageError(process, error->source, error->text);

@@ -550,6 +550,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         std::vector<Place> places;
         storagePlaces(dst, t, places, sl);
         std::vector<sir::Type> rows;
+        rows.reserve(places.size());
         for (const auto& place : places)
             rows.push_back(place.type);
         const auto values = memberContainers(rhs, *held, rows, sl);
