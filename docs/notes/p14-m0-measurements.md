@@ -59,6 +59,23 @@ The time follows the number of edges more closely than the number of nodes. The 
 
 **Chosen: 500 nodes and 1,200 edges.** No graph within both took longer than 1 s. A cone beyond the limit is shown with fewer levels.
 
+### On WSL2
+
+On 2026-12-27 every fifth graph was laid out on a second host too: 438 graphs, which stand for 578 signals and modules. This changes no decision, because the targets were judged on macOS. The [raw numbers and the conditions](https://github.com/kurochan001/kirimasim-vscode/blob/04a0e5d71acc832de9a2fa504e6045f1fa803f90/prototype/p14-m0/README.md#result-on-wsl2-2026-12-27) are with the prototype. Times are in milliseconds.
+
+| Inputs | Signals or modules | Most nodes | Brandes–Köpf: median | 95 % | Maximum | Network simplex: 95 % | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ibex modules, assignment level | 3 | 131 | 63.6 | 148 | 148 | 1,256 | 0 |
+| Ibex modules, operator level | 4 | 143 | 70.1 | 151 | 151 | 888 | 0 |
+| Ibex cones of 10 levels, assignment level | 38 | 683 | 1,339 | 2,532 | 3,318 | 52,686 | 20 |
+| Ibex cones of 10 levels, operator level | 39 | 1,377 | 349 | 1,806 | 2,750 | 15,187 | 3 |
+| All graphs | 578 | 1,538 | 3.8 | 891 | 3,318 | 4,978 | 23 |
+
+- **About 1.8 times as long as on the Apple M5 Max.** This is the median over the graphs of at least 5 ms that can be identified on both hosts. The runtimes differ as well: Node.js 25.2.1 on an AMD Ryzen 9 7950X here, Chrome there.
+- **The modules that M1 shows stay fast.** Each of the 7 Ibex modules in the sample took at most 0.15 s.
+- **Large cones can take longer than 1 s here, even within the chosen limit.** Of the 420 graphs with at most 500 nodes and 1,200 edges, 12 did, and the slowest took 1.7 s. All 12 are cones of 10 levels at assignment level, which belong to M2.
+- **Only network simplex failed.** 22 graphs reached the limit of 60 s, and one exceeded the call stack.
+
 ## Source lines
 
 | Nodes | Assignment level | Operator level |
@@ -123,5 +140,4 @@ Three pages ran at a time. A group of runs was discarded and repeated when the l
 
 ## Not confirmed
 
-- The layout times on WSL2. The proposal asks for them, and they will be added here. They do not decide the targets.
 - Interfaces, functions and memories as containers. The inputs have no interface port. M1 covers these.
