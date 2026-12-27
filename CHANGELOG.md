@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queues, dynamic arrays and associative arrays of an unpacked structure may be members of structures and elements of fixed-size arrays, at any depth, as in `struct {int k; item_t c[$];} p[2], q[$];`, also in classes, arguments, results, patterns and mailboxes, and through VPI (#299; [SIR_SPEC](docs/spec/SIR_SPEC.md) 4.2).
 - A random variable may be the index of an array in a constraint, as in `row == open_row[bank]`, or the position of a select in a packed value: the solver chooses the index and the element together, and the index stays inside the array (#397; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - `$load_coverage_db` adds the covergroup counts of a coverage file, which an earlier run of the same design has written, to those of the run ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
+- A message of a mailbox may be a fixed-size array or a structure with such arrays as members, as in `mailbox #(struct {int n; byte data[4];})` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 7.8).
 
 ### Changed
 

@@ -108,10 +108,7 @@ std::vector<sir::ClassField> Lowerer::messageFields(const ast::Type& element,
     structLeaves(element, "", leaves);
     std::vector<sir::ClassField> fields;
     for (const Leaf& leaf : leaves) {
-        auto dims = leaf.dims;
-        arrayElement(*leaf.type, dims);
-        if (!dims.empty() || !leaf.outside.empty())
-            unsupported(sl, "mailbox of messages with fixed-size arrays");
+        if (!leaf.outside.empty()) unsupported(sl, "mailbox of messages with arrays of containers");
         std::vector<ContainerLevel> levels{{ContainerLevel::Kind::Queue, nullptr, 0}};
         levels.insert(levels.end(), leaf.levels.begin(), leaf.levels.end());
         const auto queue = wrapLevels(levels, leaf, sl);

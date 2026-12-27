@@ -1414,6 +1414,9 @@ set_tests_properties(tools/gen_process_suspend_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_named_statement_disable_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_named_statement_disable_matrix.py --check)
 set_tests_properties(tools/gen_named_statement_disable_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_mailbox_array_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_mailbox_array_matrix.py --check)
+set_tests_properties(tools/gen_mailbox_array_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_sync_objects_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sync_objects_matrix.py --check)
 set_tests_properties(tools/gen_sync_objects_matrix PROPERTIES LABELS Tools)

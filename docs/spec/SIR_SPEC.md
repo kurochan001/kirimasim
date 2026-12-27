@@ -1053,7 +1053,7 @@ A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks
 
 ### 7.8 Semaphores and mailboxes (approved 2026-12-02)
 
-As the [semaphore and mailbox proposal](../notes/p5-semaphore-mailbox-proposal.md) gives it (15.3, 15.4; SCHEDULER_SPEC 10.7), `std::semaphore` and each `std::mailbox #(T)` are built-in class descriptors constructed through their `new`; a mailbox has one field, a queue of `T` holding its messages, which `front` changes with the queue instructions. These instructions, added to format 1 by the rule of section 1, give the rest:
+As the [semaphore and mailbox proposal](../notes/p5-semaphore-mailbox-proposal.md) gives it (15.3, 15.4; SCHEDULER_SPEC 10.7), `std::semaphore` and each `std::mailbox #(T)` are built-in class descriptors constructed through their `new`; a mailbox has one field, a queue of `T` holding its messages, which `front` changes with the queue instructions. When `T` is an unpacked structure, it has a field for each queue that a queue of `T` has (section 4.2). A fixed-size array, as `T` or as a member of it, is one row of its queue (approved 2026-12-28); one that no row holds, such as an array of strings, of structures or of containers, stays unsupported. These instructions, added to format 1 by the rule of section 1, give the rest:
 
 | Instruction | Operands and result |
 | --- | --- |

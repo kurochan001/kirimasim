@@ -18,6 +18,7 @@
 - アンパック構造体のキュー、動的配列、連想配列を、構造体のメンバや固定長配列の要素にできます。`struct {int k; item_t c[$];} p[2], q[$];` のように何段でも入れ子にでき、クラス、引数、戻り値、パターン、メールボックス、VPI でも使えます（#299、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 4.2）。
 - 制約の中で、`row == open_row[bank]` のように、ランダム変数を配列の添字に使えます。パックされた値の選択の位置にも使えます。添字と要素は一緒に選ばれ、添字は配列の中に収まります（#397、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 - `$load_coverage_db` が使えるようになりました。同じ設計の前の実行が書いたカバレッジのファイルの covergroup のヒット数を、実行のヒット数に足します（[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
+- メールボックスのメッセージに、固定長の配列と、固定長の配列をメンバーに持つ構造体を使えます。例：`mailbox #(struct {int n; byte data[4];})`（#412、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 7.8）。
 
 ### 変更
 

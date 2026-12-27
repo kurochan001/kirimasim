@@ -640,17 +640,20 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         unsupported(sl, "semaphore method '" + std::string(name) + "'");
     }
     // A mailbox: its messages are its fields, a queue of T or, when T is an
-    // unpacked structure, one queue for each member (SIR_SPEC.md 4.2).
+    // unpacked structure, one queue for each member, as in a queue of T
+    // (SIR_SPEC.md 4.2). A member that is a fixed-size array has one row.
     struct Part {
         sir::ClassFieldId field;
         Type queue, element;
+        std::optional<sir::FixedRow> row;
     };
     std::vector<Part> parts;
     const auto addParts = [&](std::uint32_t first, std::size_t count) {
         const auto& fields = design_.classes[cls.index()].fields;
-        for (auto k = first; k < first + count; ++k)
-            parts.push_back(
-                {{cls, k}, fields[k].type, design_.typeEntry(fields[k].type.detail).value});
+        for (auto k = first; k < first + count; ++k) {
+            const auto& entry = design_.typeEntry(fields[k].type.detail);
+            parts.push_back({{cls, k}, fields[k].type, entry.value, entry.fixedRow});
+        }
     };
     // One without a type parameter takes a message of any type, with the
     // number of its type; a variable takes one of an equivalent type, and
@@ -663,7 +666,8 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
     // classOf has reported the type of the messages.
     if (parts.empty()) unsupported(sl, "mailbox of this type of message");
     const Part counted = parts.front();
-    const bool structure = recordOf(messageType).has_value();
+    const auto record = recordOf(messageType);
+    const bool aggregate = isAggregate(messageType);
     // null has no fields: its number says all of it.
     constexpr auto nullKind = ~std::uint64_t{0};
     auto kind = nullKind;
@@ -711,33 +715,47 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         unsupported(sl, "mailbox method '" + std::string(name) + "'");
     const bool waits = name == "put" || name == "get" || name == "peek";
     // What goes in, evaluated once; or the places a message goes to.
-    std::vector<sir::FrameVarId> message, targets;
+    std::vector<sir::FrameVarId> message;
+    // The places of each part: one, of its value, or one for each element of
+    // its row. A row that is itself an element of a container is one place.
+    std::vector<std::vector<sir::FrameVarId>> targets(parts.size());
     if (put) {
         std::vector<Val> values;
-        if (structure)
+        if (record) {
             aggregateValues(*args[0], messageType, values, sl);
-        else if (!parts.empty())
-            values.push_back(lowerExpr(*args[0]));
+            packMemberRows(*record, values, sl);
+        } else if (!parts.empty())
+            values.push_back(elementValue(*args[0], messageType, parts[0].element, sl));
         if (values.size() != parts.size())
             throw std::logic_error("mailbox message of another shape");
         for (std::size_t k = 0; k < parts.size(); ++k)
             message.push_back(keep(copyValue(values[k], parts[k].element, sl)));
     } else {
         const ast::Expression& target = *outputPlace(args[0]);
-        std::vector<Val> refs;
-        if (structure) {
+        const auto refer = [&](std::size_t k, const Val& ref, Type type) {
+            targets[k].push_back(newFrameVar(ref.type));
+            emitVoid(Op::Fstore, {Operand::frame(targets[k].back()), ref.op}, sl);
+            frameVar(targets[k].back()).target = type;
+        };
+        if (!aggregate || isRow(target)) {
+            const auto ref = refOf(target, false, sl);
+            if (!parts.empty()) refer(0, ref, parts[0].element);
+        } else {
             const auto st = storageOf(target, sl);
             if (!st) unsupported(sl, "a ref argument of this actual");
-            std::vector<Place> places;
-            storagePlaces(*st, messageType, places, sl);
-            for (const Place& place : places)
-                refs.push_back(referencePlace(place, false, sl));
-        } else
-            refs.push_back(refOf(target, false, sl));
-        for (std::size_t k = 0; k < parts.size(); ++k) {
-            targets.push_back(newFrameVar(refs.at(k).type));
-            frameVar(targets[k]).target = parts[k].element;
-            emitVoid(Op::Fstore, {Operand::frame(targets[k]), refs[k].op}, sl);
+            for (std::uint32_t k = 0; k < parts.size(); ++k) {
+                const auto each = [&](const auto& self, const Storage& at) -> void {
+                    if (isArrayLeaf(at)) {
+                        for (std::int64_t i = 0; i < lengthAt(at); ++i)
+                            self(self, nthAt(at, i, sl));
+                        return;
+                    }
+                    const bool whole = !parts[k].row || !at.selects.empty();
+                    refer(k, referencePlace(storagePlace(at), false, sl),
+                          whole ? parts[k].element : parts[k].row->leaf);
+                };
+                each(each, leafAt(*st, k));
+            }
         }
     }
     const auto held = keep(handle);
@@ -784,11 +802,20 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
             emitVoid(Op::QueuePushBack, {Operand::typeRow(part.queue.detail), to.op, value.op}, sl);
         };
         const auto give = [&](std::size_t k, const Val& value) {
-            Place to;
-            to.kind = Place::Kind::Ref;
-            to.frame = targets[k];
-            to.type = parts[k].element;
-            storePlace(to, copyValue(value, to.type, sl), false, sl);
+            std::vector<Val> values;
+            if (parts[k].row && frameVar(targets[k].front()).target != parts[k].element)
+                unpackRow(value, *parts[k].row, values, sl);
+            else
+                values.push_back(value);
+            if (values.size() != targets[k].size())
+                throw std::logic_error("mailbox message of another shape");
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                Place to;
+                to.kind = Place::Kind::Ref;
+                to.frame = targets[k][i];
+                to.type = frameVar(to.frame).target;
+                storePlace(to, copyValue(values[i], to.type, sl), false, sl);
+            }
         };
         const auto number = [&](std::uint64_t k) { return constant(sir::s2(32), k); };
         if (put) {
