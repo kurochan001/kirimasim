@@ -414,6 +414,44 @@ endmodule
   end
 endmodule
 ''', ['0 1'])
+    yield exact('what another result refused is still in the permutation', '''module top;
+  class c;
+    rand bit y; randc bit [9:0] r; int limit = 4;
+    function int below(bit v); return limit; endfunction
+    constraint k { r < below(y); }
+  endclass
+  c o = new; int bad, again; bit seen[1024];
+  initial begin
+    repeat (8) if (!o.randomize() || o.r >= 4) bad++;
+    o.limit = 1024;
+    repeat (1000) begin
+      if (!o.randomize()) bad++;
+      if (seen[o.r] || o.r < 4) again++;
+      seen[o.r] = 1;
+    end
+    $display("%0d %0d", bad, again);
+  end
+endmodule
+''', ['0 0'])
+    yield exact('so it is where only the solver judges the values', '''module top;
+  class c;
+    rand bit y; randc bit [8:0] r; rand bit [31:0] z; bit odd;
+    function bit parity(bit v); return odd; endfunction
+    constraint k { r[0] == parity(y); z == r * 32'd77777 + 32'd5; }
+  endclass
+  c o = new; int bad, again; bit seen[512];
+  initial begin
+    repeat (40) if (!o.randomize() || o.r[0]) bad++;
+    o.odd = 1;
+    repeat (256) begin
+      if (!o.randomize() || !o.r[0] || o.z != o.r * 32'd77777 + 32'd5) bad++;
+      if (seen[o.r]) again++;
+      seen[o.r] = 1;
+    end
+    $display("%0d %0d", bad, again);
+  end
+endmodule
+''', ['0 0'])
     yield exact('a permutation starts anew when no value is left', '''module top;
   class c;
     rand bit [2:0] y; randc bit [2:0] r;
