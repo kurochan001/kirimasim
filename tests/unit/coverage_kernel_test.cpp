@@ -333,7 +333,9 @@ TEST(CoverageKernel, AWrittenMergeNeedsNamesToo) {
             coverage.setTypeOption(0, UINT32_MAX, k::CoverageTypeOption::MergeInstances, 1));
         const auto score = coverage.typeScore(0, 0);
         EXPECT_EQ(score.has_value(), withNames);
-        if (withNames) EXPECT_EQ(scoreOf(score).total, 2U);
+        if (withNames) {
+            EXPECT_EQ(scoreOf(score).total, 2U);
+        }
     }
 }
 
