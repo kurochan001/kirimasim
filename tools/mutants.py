@@ -7084,6 +7084,23 @@ MUTANTS = [
      "src/front/lower_random.cpp",
      "    for (sir::ClassId c = owner; c != sir::kNone; c = design_.classes[c.index()].base)",
      "    for (sir::ClassId c = owner; c != sir::kNone; c = sir::ClassId{sir::kNone})"),
+    # Wide coverpoints by the sets of their values
+    # (tools/gen_coverage_bin_forms.py, tests/cli/run_coverage_bin_forms.py).
+    ('coverage: the sets of a wide point take one place', 'src/front/lower_coverage.cpp',
+     '++set;\n            appendCoverageRanges(args, {{pattern',
+     'appendCoverageRanges(args, {{pattern'),
+    ('coverage: a set of a wide point needs the others to fail', 'src/front/lower_coverage.cpp',
+     'pattern.setAllX();\n            pattern.set(set',
+     'pattern.set(set'),
+    ('coverage: the sets of a wide point stand in the other order', 'src/front/lower_coverage.cpp',
+     'bits.insert(bits.begin(), matchOf(ranges).op);',
+     'bits.push_back(matchOf(ranges).op);'),
+    ("coverage: a value with unknown bits is known to a wide point's default bin", 'src/front/lower_coverage.cpp',
+     'if (!point.fourState) return sets;',
+     'return sets;'),
+    ('coverage: the default bins of a wide point have no sets', 'src/front/lower_coverage.cpp',
+     'for (const auto& d : defaults)\n        out.insert(out.end(), d.sets.begin(), d.sets.end());',
+     ''),
     # Constraint sets (tests/unit/random_front_test.cpp,
     # tools/gen_constraint_unsupported_matrix.py).
     ("front: a block's items are dropped",

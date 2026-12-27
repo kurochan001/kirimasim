@@ -3,6 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """The matrix of the bin forms of P5.5 slice 1 (ASSERTION_COVERAGE_SPEC, "Bin
 forms of P5.5"): bin form x point type x way of sampling x point guard.
+A second set of cells has points of 70 bits, of which the kernel gets the
+sets that a value is in (SIR_SPEC.md, "Bins the kernel matches"): the top four
+bits are the value of the model, and the others are the same in every sample
+and in every bin, so that the order and the counts are those of the model.
 
 Each cell is a covergroup with one coverpoint. The model below is written
 from IEEE 1800-2023 19.5 and shares no code with kirimasim: it lays out the
@@ -22,6 +26,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 WIDTH = 4
+# The bits below the model's four of a wide point.
+LOW = 66
+LOW_BITS = format(0x2_0000_0000_0000_0005, f"0{LOW}b")
+WIDE_TYPES = {
+    "wide_u2": ("bit [69:0]", False, False),
+    "wide_s4": ("logic signed [69:0]", True, True),
+}
 TYPES = {
     "u2": ("bit [3:0]", False, False),
     "s4": ("logic signed [3:0]", True, True),
@@ -35,6 +46,7 @@ TYPES = {
 class Kind:
     signed: bool
     four: bool
+    wide: bool = False
 
     def value(self, k):
         """The k-th smallest value of the type, k in 0..15."""
@@ -48,7 +60,12 @@ class Kind:
         return n - 16 if self.signed and n >= 8 else n
 
     def literal(self, v):
+        if self.wide:
+            return f"70'{'s' if self.signed else ''}b{self.bits(v)}{LOW_BITS}"
         return f"{v}" if v >= 0 else f"-{-v}"
+
+    def pattern(self, bits):
+        return f"70'b{bits}{LOW_BITS}" if self.wide else f"4'b{bits}"
 
     def domain(self):
         return [self.value(k) for k in range(16)]
@@ -90,7 +107,7 @@ def entry_sv(kind, entry):
         return kind.literal(entry[1])
     if entry[0] == "r":
         return f"[{kind.literal(entry[1])}:{kind.literal(entry[2])}]"
-    return f"4'b{entry[1]}"
+    return kind.pattern(entry[1])
 
 
 def value_key(v):
@@ -541,11 +558,25 @@ def stimulus(kind, form, seed):
     return out
 
 
-def cells(only_errors=False):
+def wide_enough(b):
+    """Whether a wide point can have the bin: an array needs single values, and
+    a transition known ones."""
+    if isinstance(b, Values):
+        return not (b.with_ or b.over_point or b.set_) and (
+            b.array is None or all(e[0] == "v" for e in b.entries))
+    if isinstance(b, Default):
+        return b.array is None
+    entries = [e for alternative in b.alternatives for step, _ in alternative for e in step]
+    return all(e[0] != "x" and (not b.array or e[0] == "v") for e in entries)
+
+
+def cells(only_errors=False, wide=False):
     result = []
-    for type_key, (type_name, signed, four) in TYPES.items():
-        kind = Kind(signed, four)
+    for type_key, (type_name, signed, four) in (WIDE_TYPES if wide else TYPES).items():
+        kind = Kind(signed, four, wide)
         for form, bins in forms(kind).items():
+            if wide and not all(map(wide_enough, bins)):
+                continue
             for clocked in (False, True):
                 guarded = (len(result) % 3) == 1
                 name = f"{form}_{type_key}_{'clk' if clocked else 'call'}" + ("_iff" if guarded else "")
@@ -564,9 +595,9 @@ def cells(only_errors=False):
     return result
 
 
-def error_cells():
+def error_cells(wide=False):
     """Runs that stop at an illegal bin: a value, a transition, a default."""
-    kind = Kind(False, True)
+    kind = Kind(False, True, wide)
     v = kind.value
     cases = [
         ("illegal_value", [Values("a", [("r", v(0), v(9))]), Values("bad", [("v", v(12))], role="illegal_bins")],
@@ -595,8 +626,9 @@ def error_cells():
     for clocked in (False, True):
         for name, bins, values in cases:
             samples = [(kind.bits(kind.value(x)), True, True) for x in values]
-            out.append(Cell(f"{name}_{'clk' if clocked else 'call'}", kind, "logic [3:0]", name, bins,
-                            clocked, False, samples))
+            out.append(Cell(f"{name}{'_wide' if wide else ''}_{'clk' if clocked else 'call'}", kind,
+                            "logic [69:0]" if wide else "logic [3:0]", name, bins, clocked, False,
+                            samples))
     return out
 
 
@@ -642,7 +674,7 @@ def design(selected):
                 lines.append(f"    h_{c.name}.{'cp.' if c.stop_point else ''}{bits}();")
                 continue
             step = f"clk_{c.name} = 1; #1 clk_{c.name} = 0;" if c.clocked else f"h_{c.name}.sample();"
-            lines.append(f"    v_{c.name} = 4'b{bits}; pg_{c.name} = {int(point)}; "
+            lines.append(f"    v_{c.name} = {c.kind.pattern(bits)}; pg_{c.name} = {int(point)}; "
                          f"en_{c.name} = {int(binguard)}; {step}")
         lines.append(f"    r = h_{c.name}.cp.get_inst_coverage(covered, total);")
         lines.append(f'    $display("{c.name} %0d/%0d", covered, total);')
@@ -665,13 +697,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", type=Path, help="write the design and expected counts here")
     args = parser.parse_args()
-    selected = cells()
+    selected = cells() + cells(wide=True)
     if args.write:
         args.write.mkdir(parents=True, exist_ok=True)
         (args.write / "bin_forms.sv").write_text(design(selected))
         (args.write / "bin_forms.json").write_text(json.dumps(expectations(selected), indent=1))
     else:
-        print(f"{len(selected)} cells, {len(error_cells())} error cells")
+        errors = error_cells() + error_cells(wide=True)
+        print(f"{len(selected)} cells, {len(errors)} error cells")
 
 
 if __name__ == "__main__":

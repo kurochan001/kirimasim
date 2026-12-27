@@ -198,6 +198,41 @@ sir::Type Lowerer::coverageType(const CoveragePoint& point, slang::SourceLocatio
     return point.real ? sir::s2(64) : typeOf(*point.expression->type, sl);
 }
 
+std::vector<std::span<const CoverageRange>> Lowerer::CoveragePoint::matchedSets() const {
+    std::vector<std::span<const CoverageRange>> out{sets.begin(), sets.end()};
+    for (const auto& d : defaults)
+        out.insert(out.end(), d.sets.begin(), d.sets.end());
+    return out;
+}
+
+sir::Type Lowerer::coverageSetsType(const CoveragePoint& point) {
+    // A default sequence alone has no set.
+    const auto width = std::max<std::size_t>(point.matchedSets().size(), 1);
+    return point.fourState ? sir::u4(static_cast<std::uint32_t>(width))
+                           : sir::u2(static_cast<std::uint32_t>(width));
+}
+
+Val Lowerer::coverageSetsOf(const CoveragePoint& point, const Val& value,
+                            const std::function<Val(std::span<const CoverageRange>)>& matchOf,
+                            slang::SourceLocation sl) {
+    const auto type = coverageSetsType(point);
+    std::vector<sir::Operand> bits;  // The highest one first.
+    for (const auto& ranges : point.matchedSets())
+        bits.insert(bits.begin(), matchOf(ranges).op);
+    auto sets =
+        bits.empty()
+            ? constant(type, 0)
+            : coerce(emit(sir::Op::Concat, sir::u2(type.width), std::move(bits), sl), type, sl);
+    if (!point.fourState) return sets;
+    // A value with x or z bits is unknown to the default bins, too.
+    const auto known =
+        compareValues(sir::Op::Ceq, value, coerce(value, sir::u2(value.type.width), sl), sl);
+    SVInt unknown(type.width, 0, false);
+    unknown.setAllX();
+    return emit(sir::Op::Select, type,
+                {known.op, sets.op, constantFrom(slang::ConstantValue(unknown), type, sl).op}, sl);
+}
+
 Val Lowerer::coverageValue(const CoveragePoint& point, slang::SourceLocation sl) {
     auto value = lowerExpr(*point.expression);
     if (!point.real) return value;
@@ -886,13 +921,24 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 item.sets.push_back(std::move(ranges));
                 return static_cast<std::uint32_t>(item.sets.size() - 1);
             };
+            // What the kernel can be told of a wide point (matchesBySets).
+            const auto checkSets = [&](const ast::CoverageBinSymbol& bin) {
+                if (!item.matchesBySets()) return;
+                if (item.matchedSets().size() > 64)
+                    unsupported(bin.location,
+                                "more than 64 sets of values in the transition and default bins "
+                                "of a coverpoint wider than 64 bits");
+                // A value with x or z bits is x in the bits of the sets.
+                if (std::ranges::any_of(item.sets, [](const auto& set) {
+                        return std::ranges::any_of(set, &CoverageRange::exact);
+                    }))
+                    unsupported(bin.location, "a transition over x or z bits of a coverpoint "
+                                              "wider than 64 bits");
+            };
             // A transition bin (19.5.2): alternatives of steps, each a value
             // set taken with a repetition.
             const auto transitionBin = [&](const ast::CoverageBinSymbol& bin) {
                 using List = ast::CoverageBinSymbol::TransRangeList;
-                if (width > 64)
-                    unsupported(bin.location,
-                                "a default or transition bin of a coverpoint wider than 64 bits");
                 const bool regular = bin.binsKind == ast::CoverageBinSymbol::Bins;
                 const char* marker = regular ? "transition bin"
                                      : bin.binsKind == ast::CoverageBinSymbol::IgnoreBins
@@ -1013,9 +1059,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             {"default sequence", {}, guard, {}, {{std::string(bin.name)}}});
                     return;
                 }
-                if (width > 64)
-                    unsupported(bin.location,
-                                "a default or transition bin of a coverpoint wider than 64 bits");
                 auto others = mergeCoverageRanges(declared);
                 if (bin.binsKind == ast::CoverageBinSymbol::IllegalBins) {
                     item.defaults.push_back(
@@ -1027,7 +1070,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         {"default bin", {}, guard, {std::move(others)}, {{std::string(bin.name)}}});
                     return;
                 }
-                const auto values = coverageComplement(others, width, pointSigned, 65536);
+                const auto values = width > 64
+                                        ? std::nullopt
+                                        : coverageComplement(others, width, pointSigned, 65536);
                 if (!values) unsupported(bin.location, "large coverage bin array");
                 if (values->empty()) return;
                 CoveragePoint::Default out{"default bins", {}, guard, {}};
@@ -1061,6 +1106,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 if (!bin.getTransList().empty()) {
                     declaredBins = declaredBins || regular;
                     transitionBin(bin);
+                    checkSets(bin);
                     continue;
                 }
                 declaredBins = declaredBins || regular;
@@ -1294,11 +1340,10 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     t.last.insert(t.last.end(), set.begin(), set.end());
                 }
             if (item.detectOverlap) warnCoverageOverlaps(cp, item);
-            for (const auto* bin : defaults)
+            for (const auto* bin : defaults) {
                 defaultBin(*bin);
-            if (item.matchesValues() && width > 64)
-                unsupported(cp.location,
-                            "a default or transition bin of a coverpoint wider than 64 bits");
+                checkSets(*bin);
+            }
         } else if (symbol.kind == ast::SymbolKind::CoverCross) {
             const auto& cross = symbol.as<ast::CoverCrossSymbol>();
             options(&item, ordinal, cross.options, pointMax, interval);
@@ -1454,7 +1499,18 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
         // The bins the kernel matches (SIR_SPEC, "Functional covergroup
         // records in format 1"); with constructor arguments, the value bins
         // too, as sets after the transitions' (19.3).
-        const auto type = coverageType(item, sl);
+        const bool bySets = item.matchesBySets();
+        const auto type = bySets ? coverageSetsType(item) : coverageType(item, sl);
+        std::int32_t set = 0;
+        const auto appendSet = [&](const std::vector<CoverageRange>& ranges) {
+            if (!bySets) return appendCoverageRanges(args, ranges, type, sl);
+            // The bit of this set, whatever the others are.
+            SVInt pattern(type.width, 0, false);
+            pattern.setAllX();
+            pattern.set(set, set, SVInt(slang::logic_t(true)));
+            ++set;
+            appendCoverageRanges(args, {{pattern, pattern, true}}, type, sl);
+        };
         auto sets = item.sets;
         std::vector<std::tuple<std::string, std::uint32_t, std::uint32_t>> values;
         if (layout.perInstance) {
@@ -1475,9 +1531,9 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
             for (const auto& bin : item.illegal)
                 values.emplace_back(bin.name, guardOf(bin.guard), setOf(bin.ranges));
         }
-        for (const auto& set : sets) {
+        for (const auto& ranges : sets) {
             args.push_back(sir::Operand::str("transition set"));
-            appendCoverageRanges(args, set, type, sl);
+            appendSet(ranges);
         }
         for (const auto& [name, guard, set] : values) {
             args.push_back(sir::Operand::str(name.empty() ? "value bin" : "illegal bin"));
@@ -1511,8 +1567,8 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
             named.insert(d.guard);
             if (marker == "default bins")
                 args.push_back(u32(static_cast<std::uint32_t>(d.sets.size())));
-            for (const auto& set : d.sets)
-                appendCoverageRanges(args, set, type, sl);
+            for (const auto& ranges : d.sets)
+                appendSet(ranges);
         }
         guardCount(item, std::move(named));
     }
@@ -2085,7 +2141,8 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
             }
             continue;
         }
-        const auto valueType = coverageType(item, sl);
+        const auto valueType =
+            item.matchesBySets() ? coverageSetsType(item) : coverageType(item, sl);
         const bool kernelBins = item.matchesValues() || layout.perInstance;
         const auto guards = static_cast<std::uint32_t>(item.guards.size());
         // The match bits, then the value and the guards of the bins the
@@ -2111,8 +2168,7 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
         }
         const auto value = coverageValue(item, sl);
         std::optional<Val> known;
-        const auto appendMatch = [&](const std::vector<CoverageRange>& ranges,
-                                     const ast::Expression* binGuard) {
+        const auto matchOf = [&](std::span<const CoverageRange> ranges) {
             auto hit = constant(sir::u2(1), 0);
             for (const auto& range : ranges) {
                 const auto& [lo, hi, wildcard, exact] = range;
@@ -2145,7 +2201,11 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
                                 sl);
                 hit = bitOp(sir::Op::Or, hit, match, sl);
             }
-            hit = coerce(hit, sir::u2(1), sl);
+            return coerce(hit, sir::u2(1), sl);
+        };
+        const auto appendMatch = [&](const std::vector<CoverageRange>& ranges,
+                                     const ast::Expression* binGuard) {
+            auto hit = matchOf(ranges);
             // A bin's iff guard keeps its count when false (19.5).
             if (binGuard)
                 hit =
@@ -2157,7 +2217,8 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
         for (const auto& bin : item.illegal)
             appendMatch(bin.ranges, bin.guard);
         if (kernelBins) {
-            matches.push_back(value.op);
+            matches.push_back(item.matchesBySets() ? coverageSetsOf(item, value, matchOf, sl).op
+                                                   : value.op);
             for (const auto* binGuard : item.guards)
                 matches.push_back(coerce(lowerCondition(*binGuard), sir::u2(1), sl).op);
         }

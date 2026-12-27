@@ -38,7 +38,7 @@ def counts(path):
 
 
 def check(exe, work):
-    cells = forms.cells()
+    cells = forms.cells() + forms.cells(wide=True)
     expected = forms.expectations(cells)
     for name, e in expected.items():
         assert e["error"] is None, (name, e["error"])
@@ -90,7 +90,7 @@ def check(exe, work):
         for c in stops:
             assert got[c.name] == {k: expected[c.name][k] for k in ("hits", "defaults")}, (tier, c.name)
 
-    for cell in forms.error_cells():
+    for cell in forms.error_cells() + forms.error_cells(wide=True):
         e = forms.expectations([cell])[cell.name]
         assert e["error"] == "bad", (cell.name, e)
         source = work / f"{cell.name}.sv"

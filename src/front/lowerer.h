@@ -1782,6 +1782,13 @@ public:
         /// cross of its base still reads (19.4.1).
         bool counted = true;
         bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
+        /// The value sets that the kernel matches: those of the transitions,
+        /// then those of the default bins.
+        std::vector<std::span<const CoverageRange>> matchedSets() const;
+        /// The kernel matches values of at most 64 bits. For a wider point it
+        /// takes one bit for each set instead, which tells whether the value
+        /// is in the set (SIR_SPEC, the same section).
+        bool matchesBySets() const { return width > 64 && matchesValues(); }
         /// The names of the counters, as the record has them (SIR_SPEC,
         /// "Functional covergroup records in format 1").
         std::vector<CoverageBinName> counterNames() const;
@@ -1855,6 +1862,12 @@ public:
     /// the value of a sample in it: of a real point the place of its number.
     sir::Type coverageType(const CoveragePoint& point, slang::SourceLocation sl);
     Val coverageValue(const CoveragePoint& point, slang::SourceLocation sl);
+    /// The bits of matchesBySets, x for a value with x or z bits. `matchOf`
+    /// gives whether the value is in some ranges.
+    static sir::Type coverageSetsType(const CoveragePoint& point);
+    Val coverageSetsOf(const CoveragePoint& point, const Val& value,
+                       const std::function<Val(std::span<const CoverageRange>)>& matchOf,
+                       slang::SourceLocation sl);
     /// Appends the values that a value or a range of a bins declaration or
     /// an intersect list gives a point (19.5.7; a `$` bound is a limit of its
     /// type, 11.4.13).
