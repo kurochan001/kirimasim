@@ -133,29 +133,40 @@ def watched():
 
 
 def nested_diagnostics(exe, work):
-    """The unsupported layer surrounds a supported container of records (SIR_SPEC 4.2)."""
+    """Containers of records that have no place yet (SIR_SPEC 4.2): behind a
+    fixed-size array inside another container, as a member with a default in a
+    container's element, and as a random variable (18.4)."""
     source = work / 'nested.sv'
-    for dim, description in (('[$]', 'queues'), ('[]', 'dynamic arrays'),
-                             ('[string]', 'associative arrays'),
-                             ('[$][]', 'queues of dynamic arrays')):
-        for member in (False, True):
-            if member:
-                prefix = f'typedef struct {{item held{dim}; int tail;}} bucket; '
-                decl = 'bucket b;'
-                outer = "unpacked structure member 'held' containing "
-            else:
-                prefix = ''
-                decl = f'item b[3:1]{dim};'
-                outer = 'a fixed-size array of '
-            for body in (prefix + decl, f'initial begin {prefix}automatic {decl} end',
-                         f'class box; {prefix}{decl} endclass box obj; initial obj = new;'):
-                source.write_text('module top;\n  typedef struct {int id; string label;} item;\n'
-                                  f'  {body}\nendmodule\n')
-                result = subprocess.run([exe, '--dump-sir=1', source.name], cwd=work, text=True,
-                                        capture_output=True, timeout=15)
-                why = outer + description + ' of unpacked structures'
-                if result.returncode != 2 or why not in result.stderr or 'nested.sv:3:' not in result.stderr:
-                    raise AssertionError((body, result.returncode, why, result.stderr[:450]))
+    row = 'fixed dynamic-array row with this size or element type'
+    default = 'container of unpacked structures with a default of a container member'
+    bucket = 'typedef struct {{item held{dim}{init}; int tail;}} bucket; '
+    cases = []
+    for dim in ('[$]', '[]', '[string]', '[$][]'):
+        cases += [('', f'item b[$][3:1]{dim};', row),
+                  (bucket.format(dim='[2]' + dim, init=''), 'bucket b[$];',
+                   'container of unpacked structures with array members of this type'),
+                  (bucket.format(dim=dim, init=''), 'bucket b[int][2];', row)]
+    for dim in ('[$]', '[]'):
+        kept = bucket.format(dim=dim, init=' = \'{\'{1, "a"}}')
+        cases += [(kept, 'bucket b[$];', default),
+                  (kept + 'typedef struct {bucket in; int n;} outer; ', 'outer b[];', default)]
+    for prefix, decl, why in cases:
+        for body in (prefix + decl, f'initial begin {prefix}automatic {decl} end',
+                     f'class box; {prefix}{decl} endclass box obj; initial obj = new;'):
+            refused(exe, source, body, why)
+    for decl in ('rand bucket b;', 'rand item b[2][$];'):
+        refused(exe, source, f'typedef struct {{rand item held[$]; int tail;}} bucket; class box; {decl} '
+                'endclass box obj = new; initial void\'(obj.randomize());',
+                'rand variable of this type in randomization')
+
+
+def refused(exe, source, body, why):
+    source.write_text('module top;\n  typedef struct {int id; string label;} item;\n'
+                      f'  {body}\nendmodule\n')
+    result = subprocess.run([exe, '--dump-sir=1', source.name], cwd=source.parent, text=True,
+                            capture_output=True, timeout=15)
+    if result.returncode != 2 or why not in result.stderr or 'nested.sv:3:' not in result.stderr:
+        raise AssertionError((body, result.returncode, why, result.stderr[:450]))
 
 
 def main():
