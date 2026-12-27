@@ -83,23 +83,26 @@ endmodule
 def uses():
     text = """module leaf(ref int x, input int y); assign x = 1; endmodule
 module maker(output int o); assign o = 2; endmodule
-module child(ref int r, ref int never, ref int listed, ref int made); wire [31:0] out; int k;
+module child(ref int r, ref int never, ref int listed, ref int made, ref int beyond);
+  wire [31:0] out; int k;
   assign out = r + 1;
   initial k = r;
   leaf inner(r, listed);
-  maker below(made);
+  maker below({beyond, made});
 endmodule
-module top; int a, b, c[2], d; child u(a, b, c[1], d);
-  initial $uses("top.u"); initial $met("top.a", "top.b", "top.d");
+module top; int a, b, c[2], d, e; child u(a, b, c[1], d, e);
+  initial $uses("top.u"); initial $met("top.a", "top.b", "top.d", "top.e");
 endmodule
 """
     return text, ["r use vpiContAssign vpiAssignment vpiPort:x ports vpiPort:r below vpiPort:x",
                   "never use ports vpiPort:never below",
                   "listed use vpiPort:y ports vpiPort:listed below vpiPort:y",
                   "made use vpiPort:o ports vpiPort:made below vpiPort:o",
+                  "beyond use vpiPort:o ports vpiPort:beyond below vpiPort:o",
                   "a drivers vpiContAssign loads vpiContAssign ports vpiPort:r vpiPort:x",
                   "b drivers loads ports vpiPort:never",
-                  "d drivers vpiPort:o loads ports vpiPort:made"]
+                  "d drivers vpiPort:o loads ports vpiPort:made",
+                  "e drivers loads ports vpiPort:beyond"]
 
 
 def interfaces():
