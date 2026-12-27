@@ -409,6 +409,10 @@ Lowerer::Storage Lowerer::rowStorage(std::span<const Type> rows) {
     return held;
 }
 
+Lowerer::Storage Lowerer::valueStorage(const ast::Type& type, slang::SourceLocation sl) {
+    return isAggregate(type) ? tempStorage(type, sl) : rowStorage(containerRows(type, sl));
+}
+
 // --- Bits into a value --------------------------------------------------------
 
 class Lowerer::BitReader {
@@ -854,8 +858,7 @@ Lowerer::Storage Lowerer::castStorage(const ast::Expression& e) {
     const auto& operand = e.as<ast::ConversionExpression>().operand();
     BitReader reader(*this, bitsOf(operand, *e.type, sl), sl);
     reader.share(*e.type);
-    const auto held =
-        isAggregate(*e.type) ? tempStorage(*e.type, sl) : rowStorage(containerRows(*e.type, sl));
+    const auto held = valueStorage(*e.type, sl);
     reader.fill(*e.type, held);
     reader.flush();
     return held;

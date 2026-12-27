@@ -416,9 +416,10 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
     slot.kind = root->subroutineKind == ast::SubroutineKind::Task ? sir::SubroutineKind::Task
                                                                   : sir::SubroutineKind::Function;
     const auto& ret = root->getReturnType();
-    // An unpacked array or structure is returned in hidden $return output
-    // arguments (SIR_SPEC.md 8), which the slot lists after the others.
-    const bool aggregateRet = isAggregate(ret);
+    // An unpacked array or structure, or a container of structures, is
+    // returned in hidden $return output arguments (SIR_SPEC.md 8), which the
+    // slot lists after the others.
+    const bool aggregateRet = returnsInArguments(ret);
     slot.result = ret.isVoid() || aggregateRet ? sir::voidType() : typeOf(ret, root->location);
     slot.mayWait = slot.kind == sir::SubroutineKind::Task;
     for (const auto* argument : root->getArguments()) {
@@ -468,7 +469,16 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
         parameter.declType = memoryDeclType(element, parameter.dims, argument->location);
         slot.parameters.push_back(std::move(parameter));
     }
-    if (aggregateRet) {
+    if (std::vector<ContainerLevel> levels; const auto record = recordContainer(ret, &levels)) {
+        std::vector<Leaf> leaves;
+        structLeaves(record->type(), "", leaves);
+        for (const Leaf& l : leaves) {
+            sir::ClassParameter leaf;
+            leaf.dir = sir::Direction::Output;
+            leaf.type = wrapLevels(levels, l, root->location);
+            slot.parameters.push_back(std::move(leaf));
+        }
+    } else if (aggregateRet) {
         std::vector<Leaf> leaves;
         if (recordElement(ret).has_value())
             structLeaves(ret, "", leaves);

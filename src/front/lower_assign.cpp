@@ -40,6 +40,10 @@ bool Lowerer::isAggregate(const ast::Type& t) {
            t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
 }
 
+bool Lowerer::returnsInArguments(const ast::Type& t) {
+    return isAggregate(t) || recordContainer(t).has_value();
+}
+
 void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std::vector<Val>& out,
                               slang::SourceLocation sl) {
     // The values of an unpacked array or structure, single values in order:

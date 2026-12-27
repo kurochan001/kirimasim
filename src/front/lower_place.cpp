@@ -446,10 +446,10 @@ void Lowerer::discardValue(const ast::Expression& e, slang::SourceLocation sl) {
     if (isAggregate(*e.type)) {
         Stores stores;
         assignAggregate(tempStorage(*e.type, sl), *e.type, e, stores, sl);
-    } else if (!recordContainer(*e.type).has_value()) {
-        lowerExpr(e);
+    } else if (const auto record = recordContainer(*e.type)) {
+        (void)memberContainers(e, *record, containerRows(*e.type, sl), sl);
     } else {
-        unsupported(sl, "container of unpacked structures used as a whole here");
+        lowerExpr(e);
     }
 }
 

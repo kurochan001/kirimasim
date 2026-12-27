@@ -297,11 +297,11 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                                                    slang::SourceLocation sl, bool slices) {
     if (const auto* part = refPart(e)) return storageAt(*part, sl, slices);
     if (e.kind == ast::ExpressionKind::Call && !e.as<ast::CallExpression>().isSystemCall()) {
-        // A function's aggregate value: the frame variables that receive it,
+        // A function's value in arguments: the frame variables that receive it,
         // the call made now (SIR_SPEC.md 8).
         const auto& c = e.as<ast::CallExpression>();
         const ast::Type& rt = std::get<0>(c.subroutine)->getReturnType();
-        if (!isAggregate(rt)) return std::nullopt;
+        if (!returnsInArguments(rt)) return std::nullopt;
         return callAggregate(c);
     }
     if (e.kind == ast::ExpressionKind::Call) return arrayMethodStorage(e, sl);

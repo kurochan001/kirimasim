@@ -408,7 +408,8 @@ Val Lowerer::lowerInterfaceCall(const ast::CallExpression& call, const Storage* 
     const auto& sym = *std::get<0>(call.subroutine);
     const auto handle = lowerExpr(*call.thisClass());
     const ast::Type& ret = sym.getReturnType();
-    const bool value = !ret.isVoid() && !isAggregate(ret) && retTo == nullptr;
+    // A result in arguments (SIR_SPEC.md 8) always has a place, retTo.
+    const bool value = !ret.isVoid() && retTo == nullptr;
     const sir::Type type = value ? typeOf(ret, sl) : sir::voidType();
     // A plain Id with kNone, not std::optional: GCC 13 at -O1 warns that the
     // optional's payload may be read uninitialized inside the lambda.

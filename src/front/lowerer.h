@@ -2559,9 +2559,11 @@ public:
     /// fixed array (`map`, 7.12.5), evaluated now; nothing for another
     /// expression.
     std::optional<Storage> arrayMethodStorage(const ast::Expression& e, slang::SourceLocation sl);
-    /// A call of a function that returns an unpacked structure or array:
-    /// the frame variables in the caller that receive its value
-    /// (SIR_SPEC.md 8).
+    /// Such frame variables for a value of a type that a function returns in
+    /// arguments, made now.
+    Storage valueStorage(const ast::Type& type, slang::SourceLocation sl);
+    /// A call of a function that returns its value in arguments: the frame
+    /// variables in the caller that receive it (SIR_SPEC.md 8).
     Storage callAggregate(const ast::CallExpression& call);
     /// Frame variables of the running body that hold a value of an
     /// unpacked structure or array type, made now.
@@ -2926,6 +2928,10 @@ public:
                      const ast::TimingControl* event = nullptr);
     /// Whether a type is an unpacked array or structure (11.2.2).
     static bool isAggregate(const ast::Type& t);
+    /// Whether a function returns a value of the type in hidden arguments, one
+    /// per leaf or member container (SIR_SPEC.md 8): an unpacked array or
+    /// structure, or a container of structures.
+    static bool returnsInArguments(const ast::Type& t);
     /// The hierarchical name of a scope, as %m prints it: slang's path,
     /// with a named block of statements written as an escaped identifier
     /// when its name is one (SYSTEM_TASKS.md 3.8).

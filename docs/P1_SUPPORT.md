@@ -554,8 +554,7 @@ errors. Existing source bodies and expectations are unchanged.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).
 - A row of a queue or dynamic array can be a `ref` argument and be sorted, as
-  `q[0].sort()`. `$fread` into a row and functions returning a container of
-  structures remain unsupported.
+  `q[0].sort()`. `$fread` into a row remains unsupported.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
   value before the bounds. Bounds are evaluated once left to right; `$`
   uses the captured source length. Negative lows and excess highs are

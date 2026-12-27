@@ -5117,7 +5117,7 @@ MUTANTS = [
      "    for (std::size_t k = 0; k < members.size(); ++k) {\n        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};\n",
      "    for (std::size_t k = 0; k < 1; ++k) {\n        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};\n"),
     # Virtual methods that return aggregates (tools/gen_virtual_aggregate_return_matrix.py).
-    ('front: a virtual slot leaves out the hidden $return arguments', 'src/front/lower_class.cpp', '    if (aggregateRet) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n', '    if (false) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n'),
+    ('front: a virtual slot leaves out the hidden $return arguments', 'src/front/lower_class.cpp', '    } else if (aggregateRet) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n', '    } else if (false) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n'),
     # Static properties of parameterized classes
     # (tools/gen_generic_class_statics_matrix.py).
     ("front: the initializers of a specialization's static properties are left out",
@@ -7477,6 +7477,24 @@ MUTANTS = [
      "src/front/lower_container.cpp",
      "        packMemberRows(record, defaults, sl);\n",
      ""),
+    # Functions that return containers of structures
+    # (tools/gen_struct_container_result_matrix.py).
+    ("struct results: a static function returns an empty container",
+     "src/front/lower_sub.cpp",
+     "for (std::uint32_t k = 0; record && k < leafCount(record->type()); ++k)",
+     "for (std::uint32_t k = 0; record && k < 0U * leafCount(record->type()); ++k)"),
+    ("struct results: a return statement leaves the function's name as it is",
+     "src/front/lower_sub.cpp",
+     "            storeMembers(held, *record, *e, sl);\n",
+     "            static_cast<void>(sl);\n"),
+    ("struct results: a virtual method has no arguments for its container",
+     "src/front/lower_sub.cpp",
+     "next < contract.parameters.size() && returnsInArguments(sym.getReturnType())",
+     "next < contract.parameters.size() && isAggregate(sym.getReturnType())"),
+    ("struct results: an unused container is not evaluated",
+     "src/front/lower_sub.cpp",
+     "        (void)callAggregate(call);\n",
+     "        if (isAggregate(ret)) (void)callAggregate(call);\n"),
     # %p and the locator methods of containers of structures
     # (tools/gen_struct_locator_matrix.py, tools/gen_struct_container_pattern_matrix.py).
     ("front: a locator's item is bound to the first element", 'src/front/lower_array.cpp',

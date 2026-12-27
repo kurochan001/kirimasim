@@ -98,9 +98,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
     s.loc = loc(at);
     s.blocks.resize(1);
     const ast::Type& ret = sym.getReturnType();
-    // An unpacked structure or array comes back through $return
-    // (SIR_SPEC.md 8).
-    const bool aggregateRet = isAggregate(ret);
+    // An unpacked structure or array, or a container of structures, comes back
+    // through $return (SIR_SPEC.md 8).
+    const bool aggregateRet = returnsInArguments(ret);
     s.returnType = constructor || ret.isVoid() || aggregateRet ? sir::voidType() : typeOf(ret, sl);
     // A task that may wait is called with call.task (SIR_SPEC.md 7.2, 8).
     s.mayWait =
@@ -240,18 +240,23 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             // static storage belongs to the declaration, not to a call.
             const ast::VariableSymbol& rv = *sym.returnValVar;
             const bool automatic = design_.subroutine(id).automatic;
-            // A structure, or an array of them, per leaf (SIR_SPEC.md 4.2).
+            // A structure, or an array of them, per leaf (SIR_SPEC.md 4.2);
+            // a container of structures, per member container.
             const bool isStruct = recordElement(ret).has_value();
+            const auto record = recordContainer(ret);
             Storage held;
             held.frame = rv.lifetime == ast::VariableLifetime::Automatic;
             if (held.frame)
-                held.var =
-                    isStruct ? structFrameVars(rv, rv.location) : frameVarOf(rv, rv.location);
+                held.var = record     ? structContainerFrameVars(rv, rv.location)
+                           : isStruct ? structFrameVars(rv, rv.location)
+                                      : frameVarOf(rv, rv.location);
             else
-                held.slot = isStruct ? structSlots(rv, rv.location) : slotOf(rv, rv.location);
+                held.slot = record     ? structContainerSlots(rv, rv.location)
+                            : isStruct ? structSlots(rv, rv.location)
+                                       : slotOf(rv, rv.location);
             std::vector<Leaf> leaves;
-            if (isStruct)
-                structLeaves(ret, "", leaves);
+            if (isStruct || record)
+                structLeaves(record ? record->type() : ret, "", leaves);
             else
                 leaves.push_back({"", &ret, {}});
             const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
@@ -269,7 +274,8 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                     prm.frameVar = sir::FrameVarId{held.var.index() + leaf};
                 } else {
                     prm.slot = newSlot(rv, "$return" + leaves[k].path, *leaves[k].type,
-                                       leaves[k].dims, rv.location, false);
+                                       record ? std::vector<sir::ArrayDim>{} : leaves[k].dims,
+                                       rv.location, false, record ? &prm.type : nullptr);
                     if (k == 0) b_.retSlots = prm.slot;
                 }
                 design_.subroutine(id).params.push_back(std::move(prm));
@@ -459,7 +465,10 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
         // The value goes to $return like an aggregate assignment
         // (SIR_SPEC.md 8, VALUE_SEMANTICS.md 3.13).
         const Storage held = *b_.retAggregate;
-        if (e != nullptr) {
+        const auto record = recordContainer(*b_.retAggregateType);
+        if (e != nullptr && record) {
+            storeMembers(held, *record, *e, sl);
+        } else if (e != nullptr) {
             Stores stores;
             assignAggregate(held, *b_.retAggregateType, *e, stores, sl);
             flushStores(stores, false, sl);
@@ -469,7 +478,9 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
             Storage out;
             out.slot = *b_.retSlots;
             Stores stores;
-            copyAggregate(out, held, *b_.retAggregateType, stores, sl);
+            for (std::uint32_t k = 0; record && k < leafCount(record->type()); ++k)
+                stores.emplace_back(storagePlace(leafAt(out, k)), loadStorage(leafAt(held, k), sl));
+            if (!record) copyAggregate(out, held, *b_.retAggregateType, stores, sl);
             flushStores(stores, false, sl);
         }
         finishReturn();
@@ -1007,8 +1018,8 @@ Val Lowerer::lowerCall(const ast::CallExpression& call) {
     if (auto coverage = lowerCoverageMethod(call)) return *coverage;
     const auto& sym = *std::get<0>(call.subroutine);
     const ast::Type& ret = sym.getReturnType();
-    if (isAggregate(ret)) {
-        // An aggregate value not used: it still needs a place to go.
+    if (returnsInArguments(ret)) {
+        // Such a value not used: it still needs a place to go.
         (void)callAggregate(call);
         return {Operand::temp(sir::TempId{0}), sir::voidType()};
     }
@@ -1032,7 +1043,7 @@ Lowerer::Storage Lowerer::tempStorage(const ast::Type& t, slang::SourceLocation 
 
 Lowerer::Storage Lowerer::callAggregate(const ast::CallExpression& call) {
     const slang::SourceLocation sl = call.sourceRange.start();
-    const Storage tmp = tempStorage(std::get<0>(call.subroutine)->getReturnType(), sl);
+    const Storage tmp = valueStorage(std::get<0>(call.subroutine)->getReturnType(), sl);
     (void)lowerCallTo(call, &tmp);
     return tmp;
 }
@@ -1257,7 +1268,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         }
         // The hidden $return arguments of an aggregate result follow.
         if (const auto at = static_cast<std::uint32_t>(signature.params.size());
-            next < contract.parameters.size() && isAggregate(sym.getReturnType())) {
+            next < contract.parameters.size() && returnsInArguments(sym.getReturnType())) {
             for (; next < contract.parameters.size(); ++next) {
                 const auto& parameter = contract.parameters[next];
                 sir::Param result;
