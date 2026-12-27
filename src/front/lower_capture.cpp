@@ -48,6 +48,9 @@ void Lowerer::popLexical(slang::SourceLocation sl) {
 }
 void Lowerer::ownFrame(const ast::VariableSymbol& symbol, sir::FrameVarId first,
                        std::uint32_t count) {
+    if (symbol.flags.has(ast::VariableFlags::Const))
+        for (std::uint32_t i = 0; i < count; ++i)
+            b_.constants.insert(sir::FrameVarId{first.index() + i});
     ensureLexical();
     if (b_.lexicalStack.empty()) return;
     auto& lexical = b_.lexical[b_.lexicalStack.back()];
@@ -278,6 +281,7 @@ void Lowerer::captureForkEnvironment(ForkCode code, sir::Process& child, Body& n
         capture.captureSource = field;
         mapping[i] = sir::FrameVarId{static_cast<std::uint32_t>(child.frame.size())};
         if (b_.borrowed.contains(field)) next.borrowed.insert(mapping[i]);
+        if (b_.constants.contains(field)) next.constants.insert(mapping[i]);
         child.frame.push_back(std::move(capture));
     }
     for (const auto& [symbol, field] : b_.frameVars)

@@ -1225,6 +1225,8 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     const bool trireg = s.kind == sir::SlotKind::Trireg;
     design_.slots.push_back(std::move(s));
     if (delayed != nullptr) delayedNets_.push_back({id, delayed});
+    if (isVariable(v) && v.as<ast::VariableSymbol>().flags.has(ast::VariableFlags::Const))
+        constants_.insert(id);
     // P6 M5 (VALUE_SEMANTICS.md 5.7): a trireg holds its value, so it is a
     // strength net even with one driver or none.
     if (trireg) strengthNets_.try_emplace(id, loc(sl));

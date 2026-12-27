@@ -636,6 +636,36 @@ TEST(ContainerSir, FixedArraysOfContainersRequireAnElementReceiver) {
     }
 }
 
+// ref.make of a constant variable (SIR_SPEC.md 8): the mark is a last operand
+// of its own, and only a whole container has one.
+TEST(ContainerSir, OnlyAReferenceToAContainerIsMarkedConst) {
+    const auto marked = [](std::size_t at, std::string text) {
+        auto d = playground();
+        std::vector<Instr*> made;
+        for (auto& i : d.processes[0].blocks[0].instrs)
+            if (i.op == Op::RefMake) made.push_back(&i);
+        made.at(at)->operands.push_back(Operand::str(std::move(text)));
+        return errorsOf(d);
+    };
+    EXPECT_EQ(marked(0, "const"), "");  // Of a slot.
+    EXPECT_EQ(marked(1, "const"), "");  // Of a frame variable.
+    const std::string why = "a ref is marked foreign, or const when it is one to a container";
+    EXPECT_NE(marked(0, "constant").find(why), std::string::npos);
+    EXPECT_NE(marked(1, "").find(why), std::string::npos);
+
+    auto d = playground();
+    auto& p = d.processes[0];
+    auto& ins = p.blocks[0].instrs;
+    p.frame.push_back({"n", s4(32)});
+    const auto of = Operand::frame(FrameVarId{static_cast<std::uint32_t>(p.frame.size() - 1)});
+    const Instr last = ins.back();
+    ins.back() = make(Op::RefMake, refType(), TempId{p.numTemps++}, {of});
+    ins.push_back(last);
+    ASSERT_EQ(errorsOf(d), "");
+    ins[ins.size() - 2].operands.push_back(Operand::str("const"));
+    EXPECT_NE(errorsOf(d).find(why), std::string::npos);
+}
+
 enum class Broken : std::uint8_t {
     MissingDescriptor,
     WrongKind,

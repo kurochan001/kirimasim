@@ -123,7 +123,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 p.kind = Place::Kind::Element;
                 p.home = Place::Home::Heap;
                 p.container = typeOf(*base.type, sl);
-                p.receiver = containerReference(base, false, sl);
+                p.receiver = selectedArray(placeOf(base, sl), sl);
                 p.indices = associativeKey(lhs.as<ast::ElementSelectExpression>().selector(),
                                            *base.type, sl);
                 p.type = p.heapElement = design_.typeEntry(p.container.detail).value;
@@ -133,7 +133,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 p.kind = Place::Kind::Element;
                 p.home = Place::Home::Heap;
                 p.container = typeOf(*base.type, sl);
-                p.receiver = containerReference(base, false, sl);
+                p.receiver = selectedArray(placeOf(base, sl), sl);
                 p.indices = {containerIndex(lhs.as<ast::ElementSelectExpression>().selector(),
                                             *p.receiver, p.container, sl)
                                  .op};

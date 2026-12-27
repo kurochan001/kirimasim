@@ -521,7 +521,18 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
     return emit(Op::Fload, want, {Operand::frame(storage)}, sl);
 }
 
-Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocation sl) {
+Val Lowerer::selectedArray(const Place& place, slang::SourceLocation sl) {
+    const bool frame = place.kind == Place::Kind::Frame ||
+                       (place.kind == Place::Kind::Element && place.home == Place::Home::Frame);
+    const bool slot = place.kind == Place::Kind::Slot ||
+                      (place.kind == Place::Kind::Element && place.home == Place::Home::Slot);
+    return referencePlace(place, false, sl,
+                          (frame && b_.constants.contains(place.frame)) ||
+                              (slot && constants_.contains(place.slot)));
+}
+
+Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocation sl,
+                            bool constant) {
     if (place.home == Place::Home::Object) return objectReference(place, isConst, sl);
     const auto type = sir::refTypeOf(place.type, isConst);
     if (place.home == Place::Home::Heap) {
@@ -546,6 +557,7 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
         unsupported(sl, "container receiver of this target");
     std::vector<Operand> args{frame ? Operand::frame(place.frame) : Operand::slot(place.slot)};
     args.insert(args.end(), place.indices.begin(), place.indices.end());
+    if (constant) args.push_back(Operand::str("const"));
     if (place.virtualMember) {
         noteVirtual(place.frame, false, sl);
         if (!isConst) noteVirtual(place.frame, true, sl);

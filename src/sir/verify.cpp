@@ -4040,9 +4040,11 @@ private:
                     bad("needs a whole slot or frame variable");
                     break;
                 }
-                const bool foreign =
-                    ops.back().kind == Operand::Kind::Text && ops.back().text == "foreign";
-                const std::size_t n = ops.size() - 1 - (foreign ? 1 : 0);
+                const bool marked = ops.back().kind == Operand::Kind::Text;
+                const bool foreign = marked && ops.back().text == "foreign";
+                const std::size_t n = ops.size() - 1 - (marked ? 1 : 0);
+                if (marked && !foreign && (ops.back().text != "const" || !isContainer(s->type)))
+                    bad("a ref is marked foreign, or const when it is one to a container");
                 if ((n != 0 && n != s->dims->size()) || !indicesOk(1, n))
                     bad("needs no index or one per dimension");
                 Type target = s->type;

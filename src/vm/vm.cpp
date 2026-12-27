@@ -2724,7 +2724,8 @@ private:
         info.postponed = sir::postponedAccess(d_, in);
         info.apart = sir::isObjectOp(in.op) ? InstrInfo::kObjectOp : 0;
         info.containerOp = sir::isContainerOp(in.op);
-        info.containerMutation = sir::isContainerMutation(in.op);
+        // A cell of an array that may only be read makes no entry there (associativeCell).
+        info.containerMutation = sir::isContainerMutation(in.op) && in.op != Op::AssocCell;
         if (in.op == Op::Resolve && !in.operands.empty()) {
             const std::optional<kernel::NetKind> k = netKindOf(in.operands[0].text);
             if (!k && loadError_.empty()) loadError_ = "resolve of net kind " + in.operands[0].text;
@@ -6243,15 +6244,18 @@ private:
         if (!heapStatus(f, in, result.status)) return false;
         const auto pos = result.value;
         const auto flags = (std::uint64_t{1} << 63) | ((std::uint64_t{layout.index()} + 1) << 1) |
-                           (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U);
+                           (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U) |
+                           (ref.b & readonlyRefFlag);
         if (!pos.valid) {
             warnHeapOnce(in, "associative array index contains X or Z");
             temp(in.result) = {0, flags};
             return true;
         }
+        auto index = pos.index;
         if (!pos.found) {
             // The array's default or the element's after the key (7.8.7, 7.9.11).
-            if (!heapStatus(f, in, heap_.missing(ht, handle, cell).status)) return false;
+            const auto own = heap_.missing(ht, handle, cell);
+            if (!heapStatus(f, in, own.status)) return false;
             std::ranges::copy(key, cell.begin());
             std::size_t offset = 0;
             for (const auto part : desc.keyParts) {
@@ -6259,11 +6263,20 @@ private:
                     return false;
                 offset += chunksOf(part);
             }
-            if (!heapStatus(f, in, heap_.insert(ht, handle, pos.index, cell)) ||
-                !storeReceiver(f, in, ref, handle))
+            const bool reads = readonlyRef(ref);
+            if (reads) {
+                // A const ref array gets no entry: the element is one of its own
+                // that holds what a read gives (7.8.6, UNSPECIFIED_BEHAVIOR J15).
+                if (!own.value && !desc.userDefault)
+                    warnHeapOnce(in, "read of a nonexistent associative array entry");
+                handle = {};
+                index = 0;
+            }
+            if (!heapStatus(f, in, heap_.insert(ht, handle, index, cell)) ||
+                (!reads && !storeReceiver(f, in, ref, handle)))
                 return false;
         }
-        const auto found = heap_.cell(ht, handle, pos.index);
+        const auto found = heap_.cell(ht, handle, index);
         if (!heapStatus(f, in, found.status)) return false;
         temp(in.result) = {found.value.bits, flags};
         return true;
@@ -6355,7 +6368,7 @@ private:
                 temp(in.result) = {cell.value.bits,
                                    (std::uint64_t{1} << 63) |
                                        ((std::uint64_t{desc.value.element.index()} + 1) << 1) |
-                                       (localRef(ref) ? 1U : 0U) |
+                                       (localRef(ref) ? 1U : 0U) | (ref.b & readonlyRefFlag) |
                                        (invalidQueue ? invalidQueueRefFlag : 0)};
                 return true;
             }
@@ -12725,9 +12738,14 @@ private:
             }
             case Op::RefMake: {
                 const auto all = std::span(in.operands);
-                const bool foreign =
-                    all.back().kind == Operand::Kind::Text && all.back().text == "foreign";
-                const auto ops = all.first(all.size() - (foreign ? 1 : 0));
+                const bool marked = all.back().kind == Operand::Kind::Text;
+                const bool foreign = marked && all.back().text == "foreign";
+                // An array that is a constant variable (SIR_SPEC.md 5.8).
+                const auto give = [&](W4 r) {
+                    if (marked && !foreign) r.b |= readonlyRefFlag;
+                    set(r);
+                };
+                const auto ops = all.first(all.size() - (marked ? 1 : 0));
                 const Operand& o = ops[0];
                 const sir::Type target = o.kind == Operand::Kind::Slot
                                              ? d_.slot(o.asSlot()).type
@@ -12744,7 +12762,7 @@ private:
                         }
                         e = *el;
                     }
-                    set(typedRef(slotRef(o.asSlot(), e), target));
+                    give(typedRef(slotRef(o.asSlot(), e), target));
                     return true;
                 }
                 const sir::FrameVar& fv = bodyFrame(act_.body)[o.asFrame().index()];
@@ -12812,7 +12830,7 @@ private:
                     }
                     W4 result{ref.value, scopedRefFlag | 1};
                     if (origin.value.binding().readonly()) result.b |= readonlyRefFlag;
-                    set(typedRef(result, target));
+                    give(typedRef(result, target));
                     return true;
                 }
                 std::size_t at = layouts_[act_.body.index()].wordOf(o.asFrame());
@@ -12831,7 +12849,7 @@ private:
                     fail(p, "ref past the words of its frame");
                     return false;
                 }
-                set(typedRef(*ref, target));
+                give(typedRef(*ref, target));
                 return true;
             }
             case Op::LoadRef:

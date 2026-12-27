@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A wildcard bin over an array, as `wildcard bins w[] = SET;`, leaves out the elements that the coverpoint does not hold, with a warning, as one over a list does. It took their low bits (#440).
 - The constructor of a covergroup evaluates every actual argument. It left out those whose formals are strings, arrays, structures, handles or vectors wider than 64 bits, so a function that such an actual calls did not run (#441).
 - An array of default bins of size 0, as `bins d[0] = default;`, is an error like one of value bins; compiling it did not end (#438).
+- An element of an associative array that is a `const ref` argument can be passed by reference, as in `one(v[1])`; the run ended with an internal error. An element that such an argument or a `const` variable lacks no longer enters the array when it is passed (#444; [UNSPECIFIED_BEHAVIOR](docs/spec/UNSPECIFIED_BEHAVIOR.md) J15).
 
 ## [0.7.5] - 2026-12-28
 

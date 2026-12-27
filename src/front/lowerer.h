@@ -1578,7 +1578,11 @@ public:
     const ast::SubroutineSymbol* broadcastTo_ = nullptr;
     std::optional<Place> classPlace(const ast::Expression& expression, slang::SourceLocation sl);
     Place placeOf(const ast::Expression& lhs, slang::SourceLocation sl);
-    Val referencePlace(const Place& place, bool isConst, slang::SourceLocation sl);
+    Val referencePlace(const Place& place, bool isConst, slang::SourceLocation sl,
+                       bool constant = false);
+    /// The array that a select of one of its elements names. A reference to an
+    /// element adds no entry to a constant one (UNSPECIFIED_BEHAVIOR J15).
+    Val selectedArray(const Place& place, slang::SourceLocation sl);
     /// The place of a whole slot.
     Place placeOfSlot(sir::SlotId s) {
         Place p;
@@ -3347,6 +3351,8 @@ public:
         /// References to variables that may end before a process that this
         /// body starts without waiting for it.
         std::set<sir::FrameVarId> borrowed;
+        /// The frame variables of constants (6.20.6).
+        std::set<sir::FrameVarId> constants;
         /// Whether the arrays in the source of the assignment being lowered
         /// had the sizes of their fixed-size targets (SizeCheck).
         std::optional<sir::FrameVarId> sizesFit;
@@ -3969,6 +3975,7 @@ private:
         const ast::NetSymbol* symbol = nullptr;
     };
     std::vector<DelayedNet> delayedNets_;
+    std::set<sir::SlotId> constants_;  ///< The slots of constants (6.20.6).
     /// The nets that inout ports collapse with others, each with the net whose
     /// delay the collapsed net takes, or null (23.3.3.7). Known before any net
     /// has a slot, as what a port becomes depends on it.

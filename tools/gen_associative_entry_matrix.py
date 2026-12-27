@@ -25,14 +25,21 @@ of the array (a module variable, a class property used through a
 handle). Each design writes through entries that exist and entries
 that do not, reads missing ones, deletes inner and outer entries and
 walks both levels with foreach; one more design per outer key passes
-entries of an int-element array to a ref argument. All are simulation
-tests in tests/suite/containers/ whose output follows from the rules.
-They print keys only through counts and sums, so their output does not
+entries of an int-element array to a ref argument. The designs assoc_entry_
+const_ref_* pass entries of an array that is itself a const ref argument
+(13.5.2), for each outer key x element (an int, bits, one with a default for
+missing keys, a queue, a dynamic array, an associative array, members of a
+structure), and of one that such an argument holds in another array or
+structure; assoc_entry_constant_* pass entries of constants (6.20.6): a
+missing entry reads as its default there and is not created
+(UNSPECIFIED_BEHAVIOR.md J15). All are simulation tests in
+tests/suite/containers/ whose output follows from the rules. They print keys only through counts and sums, so their output does not
 depend on the order of class keys, which the standard leaves open.
 """
 
 import argparse
 import itertools
+import re
 import sys
 from pathlib import Path
 
@@ -156,6 +163,115 @@ def ref_case(outer):
     return lines, ["ref 2 9 5 0"]
 
 
+# The element: its declaration with E the name, the statement that gives the
+# entry E its value, the functions that read one, the calls with E the element,
+# what they print for an entry and for a missing one.
+SUM = ("function automatic int sum(const ref int x{dims}); foreach (x[i]) sum += x[i]; "
+       "endfunction")
+ONE = "function automatic int one(const ref int x); return x; endfunction"
+ELEMENTS = {
+    "integer": ("int E", "E = 4;", [ONE], ["one(E)"], "4", "0"),
+    "bits": ("logic [6:0] E", "E = 7'h35;",
+             ["function automatic int low(const ref logic [6:0] x); return x === 'x ? -1 : x[3:0]; "
+              "endfunction"], ["low(E)"], "5", "-1"),
+    "default": ("int E", "E = 4;", [ONE], ["one(E)"], "4", "9"),
+    "queue": ("int E[$]", "E = '{1, 2, 3};", [ONE, SUM.format(dims="[$]")],
+              ["sum(E)", "one(E[2])"], "6 3", "0 0"),
+    "dynarray": ("int E[]", "E = '{5, 6};", [ONE, SUM.format(dims="[]")], ["sum(E)", "one(E[0])"],
+                 "11 5", "0 0"),
+    "assoc": ("int E[int]", "E = '{3: 7, 8: 1};", [ONE, SUM.format(dims="[int]")],
+              ["sum(E)", "one(E[8])", "one(E[5])"], "8 1 0", "0 0 0"),
+    "record": ("rec_t E", "E.n = 2; E.q = '{4, 5};", [ONE, SUM.format(dims="[$]"),
+               "function automatic int both(const ref rec_t x); return x.n + sum(x.q); endfunction"],
+               ["one(E.n)", "sum(E.q)", "one(E.q[1])", "both(E)"], "2 9 5 11", "0 0 0 0"),
+}
+
+
+def const_ref_case(outer, element):
+    (k1, k2, _), _, ktype = keys(outer)
+    declared, given, functions, calls, there, missing = ELEMENTS[element]
+    kind, dims = declared.split("E")
+    form = " ".join(["%0d"] * len(calls))
+    read = ", ".join(call.replace("E", "a[k]") for call in calls)
+    lines = [CLASSES, "module top;", "  typedef struct { int n; int q[$]; } rec_t;",
+             f"  typedef {kind}table_t[{ktype}]{dims};",
+             "  class holder; table_t aa; endclass", "  table_t aa;", "  holder h = new;",
+             *(f"  {text}" for text in functions),
+             f"  function automatic void look(const ref table_t a, input {ktype} k);",
+             f'    $display("{form} of %0d", {read}, a.num());', "  endfunction",
+             "  function automatic void pass(const ref table_t a, input " + ktype + " k);",
+             "    look(a, k);", "  endfunction", "  initial begin", "    obj o1, o2;",
+             "    o1 = new(1); o2 = new(2);"]
+    out = []
+    for name in ("aa", "h.aa"):
+        if element == "default":
+            lines.append(f"    {name} = '{{default: 9}};")
+        lines.append(f"    {given.replace('E', f'{name}[{k1}]')}")
+        for call, key, text in (("look", k1, there), ("look", k2, missing), ("pass", k1, there),
+                                ("pass", k2, missing)):
+            lines.append(f"    {call}({name}, {key});")
+            out.append(f"{text} of 1")
+        inner = f", {name}[{k1}].num()" if element == "assoc" else ""
+        lines.append(f'    $display("%0d %0d{" %0d" if inner else ""}", {name}.num(), '
+                     f"{name}.exists({k2}){inner});")
+        out.append("1 0" + (" 2" if inner else ""))
+    return lines + ["  end", "endmodule"], out
+
+
+TYPES = """  typedef int table_t[@KEY@];
+  typedef struct { int n; table_t m; int q[$]; } rec_t;
+  typedef rec_t recs_t[@KEY@];
+  function automatic int one(const ref int x); return x; endfunction
+  function automatic int sum(const ref int x[$]); foreach (x[i]) sum += x[i]; endfunction"""
+
+
+def shown(array):
+    """An entry of an array, one that it has not, and its size."""
+    return f'$display("%0d %0d of %0d", one({array}[A]), one({array}[B]), {array}.num());'
+
+
+def within_case(outer):
+    """Arrays that a const ref argument holds."""
+    formals = {"queue": ("table_t v[$]", "v[1]"), "dynarray": ("table_t v[]", "v[1]"),
+               "fixed": ("table_t v[2]", "v[1]"), "record": ("rec_t v", "v.m"),
+               "records": ("rec_t v[$]", "v[1].m"), "entries": ("recs_t v", "v[A].m")}
+    lines = ["module top;", *TYPES.splitlines()]
+    for name, (formal, array) in formals.items():
+        lines.append(f"  function automatic void {name}(const ref {formal}); {shown(array)} "
+                     "endfunction")
+    lines += ["  table_t q[$], d[], f[2];", "  rec_t r, rq[$];", "  recs_t e;", "  initial begin",
+              "    q = '{'{B: 1}, '{A: 4}}; d = '{'{B: 1}, '{A: 5}}; f = '{'{B: 1}, '{A: 6}};",
+              "    r.m[A] = 7; rq = '{r, r}; rq[1].m[A] = 8; e[A] = r; e[A].m[A] = 9;",
+              "    queue(q); dynarray(d); fixed(f); record(r); records(rq); entries(e);",
+              '    $display("%0d %0d %0d %0d %0d %0d", q[1].num(), d[1].num(), f[1].num(), '
+              "r.m.num(), rq[1].m.num(), e[A].m.num());", "  end", "endmodule"]
+    return lines, [f"{n} 0 of 1" for n in range(4, 10)] + ["1 1 1 1 1 1"]
+
+
+def constant_case(outer):
+    """Constants of a module, a function and a process."""
+    record = "'{n: 1, m: '{A: 4}, q: '{5, 6}}"
+    lines = ["module top;", *TYPES.splitlines(), "  const table_t t = '{A: 3};",
+             f"  const rec_t r = {record};", "  const table_t f[2] = '{'{B: 5}, '{A: 6}};",
+             "  const table_t q[$] = '{'{A: 7}};", f"  const recs_t e = '{{A: {record}}};",
+             "  function automatic void routine();", "    const automatic table_t t = '{A: 8};",
+             f"    const automatic rec_t r = {record};",
+             f"    const automatic recs_t e = '{{A: {record}}};",
+             "    const static table_t s = '{A: 9};"]
+    entry = ('$display("%0d %0d %0d %0d of %0d", one(e[A].n), sum(e[A].q), one(e[B].n), '
+             "sum(e[B].q), e.num());")
+    lines += [f"    {text}" for text in (shown("t"), shown("r.m"), entry, shown("e[A].m"),
+                                         shown("s"))]
+    lines += ["  endfunction", "  initial begin"]
+    lines += [f"    {text}" for text in (shown("t"), shown("r.m"), shown("f[1]"), shown("q[0]"),
+                                         entry, shown("e[A].m"))]
+    lines += ["    routine();", "    fork begin const automatic table_t t = '{A: 2}; #1; "
+              + shown("t") + " end join", "  end", "endmodule"]
+    out = ["3 0 of 1", "4 0 of 1", "6 0 of 1", "7 0 of 1", "1 11 0 0 of 1", "4 0 of 1",
+           "8 0 of 1", "4 0 of 1", "1 11 0 0 of 1", "4 0 of 1", "9 0 of 1", "2 0 of 1"]
+    return lines, out
+
+
 def files():
     suite = {}
     for inner, outer, place in itertools.product(INNERS, OUTERS, PLACES):
@@ -173,6 +289,27 @@ def files():
         lines, out = ref_case(outer)
         text = header(name, f"entries of an associative array indexed by {outer} passed to a "
                             "ref argument, existing and missing", "7.8.7 13.5.2") + lines
+        suite[f"{name}.sv"] = "\n".join(text) + "\n"
+        suite[f"{name}.expected"] = "\n".join(out) + "\n"
+    for outer, element in itertools.product(OUTERS, ELEMENTS):
+        name = f"{PREFIX}const_ref_{outer}_{element}"
+        lines, out = const_ref_case(outer, element)
+        text = header(name, f"entries ({element}) of an associative array indexed by {outer} that "
+                            "is a const ref argument, passed on to const ref arguments",
+                      "7.8.6 7.8.7 13.5.2") + lines
+        suite[f"{name}.sv"] = "\n".join(text) + "\n"
+        suite[f"{name}.expected"] = "\n".join(out) + "\n"
+    cases = {"const_ref_{}_within": (within_case, "of arrays that const ref arguments hold"),
+             "constant_{}": (constant_case, "of constants")}
+    for (form, (case, what)), outer in itertools.product(cases.items(), ("int", "string")):
+        name = PREFIX + form.format(outer)
+        lines, out = case(outer)
+        a, b = ("3", "5") if outer == "int" else ('"a"', '"b"')
+        swap = str.maketrans({"\0": a, "\1": b})
+        lines = [re.sub(r"\bA\b", "\0", re.sub(r"\bB\b", "\1", line)).translate(swap)
+                 .replace("@KEY@", outer) for line in lines]
+        text = header(name, f"entries {what}, indexed by {outer}, passed to const ref arguments",
+                      "6.20.6 7.8.6 7.8.7 13.5.2") + lines
         suite[f"{name}.sv"] = "\n".join(text) + "\n"
         suite[f"{name}.expected"] = "\n".join(out) + "\n"
     return suite

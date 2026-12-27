@@ -483,7 +483,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
                 q.kind = Place::Kind::Element;
                 q.home = Place::Home::Heap;
                 q.container = p.type;
-                q.receiver = referencePlace(p, false, sl);
+                q.receiver = selectedArray(p, sl);
                 q.indices = std::move(select);
                 q.type = q.heapElement = design_.typeEntry(p.type.detail).value;
                 p = std::move(q);
