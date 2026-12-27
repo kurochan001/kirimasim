@@ -256,12 +256,13 @@ def check_directives(exe, work):
         assert merged.read_bytes() == previous, fault
 
 
-def check_unsupported(exe, work):
-    # $load_coverage_db stays outside P5, diagnosed at its place.
+def check_load(exe, work):
+    # A design may load coverage (19.9; run_coverage_load_tests.py has the
+    # counts). A file that is not there is a warning, and the run goes on.
     source = work / 'load.sv'
     source.write_text('module top;\n  initial $load_coverage_db("x.json");\nendmodule\n')
-    result = run([exe, '--dump-sir=1', source], work, 2)
-    assert 'load.sv:2:11: error: unsupported: system task $load_coverage_db' in result.stderr, \
+    result = run([exe, source], work, 0)
+    assert "load.sv:2:11: warning: $load_coverage_db cannot read 'x.json'" in result.stderr, \
         result.stderr
 
 
@@ -272,4 +273,4 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='coverage results ') as tmp:
         check_names(exe, Path(tmp))
         check_directives(exe, Path(tmp))
-        check_unsupported(exe, Path(tmp))
+        check_load(exe, Path(tmp))
