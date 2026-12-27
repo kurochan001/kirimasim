@@ -35,8 +35,10 @@ event_var_index
 fixed_rows_associative
 fixed_rows_display_p
 fixed_rows_element_ref
+fixed_rows_order
 fixed_rows_ref
 fixed_rows_to_other_kind
+fixed_rows_two_dimensions
 force_real
 fork_declaration
 intra_delay_array

@@ -57,6 +57,7 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "semaphore_variable", "sequence_declaration",
             # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
             "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p", "fixed_rows_associative",
+            "fixed_rows_order", "fixed_rows_two_dimensions",
             "fixed_rows_to_other_kind", "fixed_rows_element_ref", "parameter_struct_index",
             # Step T (13.5.2, SIR_SPEC.md 5.8).
             "property_ref",
@@ -162,6 +163,9 @@ STATEMENTS = [
      False),
     ("fixed_rows_order", "  int rows[$][2];\n", "«»rows[0].sort();",
      "array method on this source representation", False),
+    ("fixed_rows_order_effects", "  int rows[$][2];\n  int n;\n",
+     "«»rows[0].sort with (item + n++);",
+     "ordering an array of a container by a clause that may write", False),
     ("fixed_rows_readmem", "  logic [7:0] rows[$][2];\n", "«»$readmemh(\"x.mem\", rows[0]);",
      "$readmemh of this memory", False),
     ("fixed_rows_fread", "  logic [7:0] rows[$][2];\n  int fd, n;\n",
