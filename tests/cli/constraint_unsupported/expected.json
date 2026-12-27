@@ -193,32 +193,48 @@
    "errors": [],
    "stdout": "0\n"
   },
-  "random_select_derived": {
+  "random_order_derived": {
    "errors": [
     {
-     "column": 18,
+     "column": 24,
      "line": 7,
-     "message": "unsupported: a select at a position not fixed in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+     "message": "unsupported: solve before of this expression (not implemented yet) [kirima-constraint-unsupported]"
     }
    ]
+  },
+  "random_order_handle": {
+   "errors": [
+    {
+     "column": 24,
+     "line": 7,
+     "message": "unsupported: solve before of this expression (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "random_order_member": {
+   "errors": [
+    {
+     "column": 24,
+     "line": 7,
+     "message": "unsupported: solve before of this expression (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "random_order_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "random_select_derived": {
+   "errors": [],
+   "stdout": ""
   },
   "random_select_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a select at a position not fixed in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "random_select_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: a select at a position not fixed in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "random_select_unreached": {
    "errors": [],
@@ -426,5 +442,5 @@
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@7"
+ "generator": "gen_constraint_unsupported_matrix.py@8"
 }

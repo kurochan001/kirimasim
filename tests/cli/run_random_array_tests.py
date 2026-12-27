@@ -811,7 +811,7 @@ REFUSED = """
 typedef struct {{ rand bit [3:0] v; int n; }} part;
 typedef struct {{ int n; }} plain;
 class holder;
-  rand part x, y[2]; rand plain z; rand bit [3:0] a[2], i;
+  rand part x, y[2]; rand plain z; rand bit [3:0] i; int l[2][$];
 endclass
 module top;
   holder o = new;
@@ -827,7 +827,7 @@ for name, statement, message in (
         ('the mode of a structure without random members', 'o.z.rand_mode(0);',
          'rand_mode() of a structure or a member that has no random variable '
          '(IEEE 1800-2023 18.8)'),
-        ('an element at a random position', "void'(o.randomize() with { a[i] == 1; });",
+        ('a list at a random position', "void'(o.randomize() with { x.v inside {l[i]}; });",
          'a constraint selects an element at a random position')):
     fixed(name, REFUSED.format(statement=statement), ['error: ' + message], 2)
 

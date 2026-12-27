@@ -16,9 +16,10 @@ a class that is never randomized is not stopped by it.
 
 The axes: the construct (randc, static and non-integral rand variables,
 static blocks, foreach, unique, disable soft, a function call, one with a
-random array as its argument, a select at a random position, a power, a
-variable or an expression wider than 64 bits, and a product, a distribution
-and a list of values that wide) x how the randomization reaches it
+random array as its argument, a select at a random position, solve before
+of an element at one, a power, a variable or an expression wider than 64
+bits, and a product, a distribution and a list of values that wide) x how
+the randomization reaches it
 (obj.randomize() of its class, of a class derived from it, of a class
 holding it in a rand handle, or never). Three call forms
 are one design each: randomize() of some variables, which runs, and
@@ -38,7 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "constraint_unsupported"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 7
+VERSION = 8
 
 # The construct: declarations of the class holding it, with @ before the
 # place of the error, and the error's words.
@@ -63,6 +64,8 @@ CONSTRUCTS = {
                        "a random array that a function in a constraint reads whole"),
     "random_select": (["rand bit [1:0] b;", "constraint c { @a[b] == 1; }"],
                       "a select at a position not fixed in a constraint"),
+    "random_order": (["rand bit [1:0] b, v [4];", "constraint c { solve @v[b] before a; }"],
+                     "solve before of this expression"),
     "power": (["constraint c { @a ** 2 < 9; }"], "this expression in a constraint"),
     "wide_variable": (["rand bit [64:0] @x;"], "rand variable wider than 64 bits"),
     "wide_expression": (["bit [127:0] w;", "constraint c { @a < w; }"],
@@ -126,10 +129,11 @@ def files():
         out[f"{name}.sv"], table[name] = cell(source(construct, reach), CONSTRUCTS[construct][1],
                                               reach != "unreached")
         # These declarations execute in every reached context (18.4.2, 18.5.4, 18.5.7.1,
-        # 18.5.10, 18.5.11, 18.5.13.2; values of more than 64 bits: 18.4, 18.5).
+        # 18.5.10, 18.5.11, 18.5.13.2; values of more than 64 bits: 18.4, 18.5; an
+        # index that a random variable decides: 18.3).
         if (construct in ("randc", "rand_array", "rand_queue", "foreach", "unique",
-                          "static_block", "disable_soft", "function", "wide_variable",
-                          "wide_expression") and reach != "unreached"):
+                          "static_block", "disable_soft", "function", "random_select",
+                          "wide_variable", "wide_expression") and reach != "unreached"):
             table[name] = {"errors": [], "stdout": ""}
     subset = ["class item;", "  rand bit [3:0] a, b;", "endclass", "module top;",
               "  item o = new;", "  initial void'(@o.randomize(a));", "endmodule"]
