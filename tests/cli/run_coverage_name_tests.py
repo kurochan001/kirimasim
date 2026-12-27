@@ -86,6 +86,10 @@ ITEMS = {
     "cross_own": ("cross two, c { bins mine = binsof(two.a); ignore_bins no = binsof(c) intersect "
                   "{BLUE} && binsof(two.b); }",
                   ["mine"] + [f"<b[{x}],auto[{y}]>" for x in (2, 3) for y in ("RED", "GREEN")]),
+    # A bin of its own whose tuples are all excluded is no bin (19.6.2).
+    "cross_empty": ("cross two, c { ignore_bins no = binsof(two.a); bins none = binsof(two.a); "
+                    "bins some = binsof(two.b) && binsof(c) intersect {BLUE}; }",
+                    ["some"] + [f"<b[{x}],auto[{y}]>" for x in (2, 3) for y in ("RED", "GREEN")]),
     "cross_three": ("cross two, half, c { ignore_bins no = binsof(c) intersect {[GREEN:BLUE]}; }",
                     [f"<{x},{y},auto[RED]>" for x in ("a", "b[2]", "b[3]")
                      for y in ("auto[0:3]", "auto[4:7]")]),
@@ -191,33 +195,42 @@ def main():
                            r'text\{text="last";\},(const\{id=\d+;\}),?')
         found = [m.groups() for m in group.finditer(sir)]
         expect("the names in SIR", len(found) == 2, f"{len(found)} groups")
+        # Before the names there were none: only equal bins can be merged. Nor
+        # can the bins of points with other labels, though their names agree.
+        cannot = "invalid coverage definition"
+        labels = iter(("x", "y"))
+        forged = {
+            "another label": (re.sub(r'text\{text="x";\}', lambda m: m[0].replace(
+                '"x"', f'"{next(labels, "y")}"'), sir), 3, [], cannot),
+        }
         forms = {
             "as saved": (lambda m: m[0], 0, ["80.00"], ""),
-            # Before the names there were none: only equal bins can be merged.
-            "without names": (lambda m: "", 3, [], "invalid coverage definition"),
+            "without names": (lambda m: "", 3, [], cannot),
         }
         if len(found) == 2:
             runs_, count, first, size, zero = found[0]
             whole = f'text{{text="bin names";}},{runs_},text{{text="v";}},{count},{first},{size},'
             last = f'text{{text="last";}},{zero},'
             bad = "coverage bin names must be those of all the bins"
+            group_ = "invalid coverage bin group"
             # The runs of v have 2 names in the first instance and 4 in the other.
             fewer, more = count, found[1][1]
             forms |= {
                 "a name less": (lambda m: m[0].replace(more, fewer), 2, [], bad),
                 "a name more": (lambda m: m[0].replace(fewer, more) if m[2] == fewer else m[0], 2,
                                 [], bad),
-                "no runs": (lambda m: f'text{{text="bin names";}},{zero},', 2, [], ""),
-                "an empty text": (lambda m: whole.replace('"v"', '""') + last, 2, [], ""),
+                "no runs": (lambda m: f'text{{text="bin names";}},{zero},', 2, [], group_),
+                "an empty text": (lambda m: whole.replace('"v"', '""') + last, 2, [], group_),
                 "numbers of no size": (lambda m: whole[:-len(size) - 1] + first + "," + last, 2,
-                                       [], ""),
+                                       [], group_),
                 "a count for the first number": (
                     lambda m: whole[:-len(first) - len(size) - 2] + f"{zero},{size}," + last,
-                    2, [], ""),
-                "names twice": (lambda m: m[0] + whole + last, 2, [], ""),
+                    2, [], group_),
+                "names twice": (lambda m: m[0] + whole + last, 2, [], group_),
             }
-        for what, (edit, code, wanted, text) in forms.items():
-            (work / "forged.sir").write_text(group.sub(edit, sir), encoding="utf-8")
+        forged |= {what: (group.sub(edit, sir), *rest) for what, (edit, *rest) in forms.items()}
+        for what, (forged_sir, code, wanted, text) in forged.items():
+            (work / "forged.sir").write_text(forged_sir, encoding="utf-8")
             for tier in ("vm", "native"):
                 r, doc = coverage(tier, "--load-sir=forged.sir")
                 expect(f"SIR {what} {tier}", r.returncode == code and text in r.stderr and
