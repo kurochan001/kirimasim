@@ -220,7 +220,7 @@ TEST(ContainerSir, TheDimensionsOfARowCountItsLeaves) {
 TEST(ContainerSir, FixedRowsAreEquivalentByLeafAndCountWhateverTheirBounds) {
     // 6.22.2: the bounds of a fixed-size array may differ, its size may not.
     bool keyed = false;
-    const auto assigned = [&](FixedRow target, Type value) {
+    const auto assigned = [&](const FixedRow& target, Type value) {
         Design d;
         d.sources = {"container.sv"};
         d.instances = {{"top", "top", kNone}};

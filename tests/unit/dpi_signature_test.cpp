@@ -16,20 +16,22 @@ namespace kirimasim::sir {
 namespace {
 
 TEST(DpiSignatureText, FormalsAndTheirOperands) {
-    const auto formals = dpiFormals("viiOPm([(ic)[[L)rs");
-    ASSERT_TRUE(formals);
-    ASSERT_EQ(formals->size(), 4u);
+    const auto parsed = dpiFormals("viiOPm([(ic)[[L)rs");
+    ASSERT_TRUE(parsed);
+    const auto formals = parsed.value_or(std::vector<DpiFormal>{});
+    ASSERT_EQ(formals.size(), 4u);
     const std::vector<std::string> types{"i", "P", "([(ic)[[L)", "s"};
     const std::vector<std::size_t> operands{1, 1, 3, 1};
     for (std::size_t i = 0; i < types.size(); ++i) {
-        EXPECT_EQ((*formals)[i].direction, "iOmr"[i]);
-        EXPECT_EQ((*formals)[i].type, types[i]);
-        EXPECT_EQ((*formals)[i].operands(), operands[i]);
-        EXPECT_EQ((*formals)[i].structure(), i == 2);
+        EXPECT_EQ(formals[i].direction, "iOmr"[i]);
+        EXPECT_EQ(formals[i].type, types[i]);
+        EXPECT_EQ(formals[i].operands(), operands[i]);
+        EXPECT_EQ(formals[i].structure(), i == 2);
     }
-    EXPECT_EQ(dpiOperandCount(*formals), 6u);
-    ASSERT_TRUE(dpiFormals("v"));
-    EXPECT_TRUE(dpiFormals("v")->empty());
+    EXPECT_EQ(dpiOperandCount(formals), 6u);
+    const auto none = dpiFormals("v");
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none.value_or(std::vector<DpiFormal>(1)).empty());
 }
 
 TEST(DpiSignatureText, TextsOfAnotherForm) {

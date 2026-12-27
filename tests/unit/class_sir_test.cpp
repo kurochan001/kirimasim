@@ -1641,7 +1641,7 @@ TEST(ClassSir, PlacesInRandomArraysNeedTheirIndicesAndLoops) {
         std::vector<ConstraintItem>& items() { return set().blocks[0].items; }
         ClassField& field(std::uint32_t k) { return d.classes[4].fields[k]; }
         // The history of a variable: its sets and the text of its constraints.
-        void cycle(std::size_t variable, Type sets, Type text, std::vector<ArrayDim> dims) {
+        void cycle(std::size_t variable, Type sets, Type text, const std::vector<ArrayDim>& dims) {
             auto& fields = d.classes[4].fields;
             set().cycleStorage.assign(set().variables.size(), kNone);
             set().cycleStorage[variable] = static_cast<std::uint32_t>(fields.size());
