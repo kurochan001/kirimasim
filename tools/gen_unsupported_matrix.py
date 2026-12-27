@@ -267,6 +267,16 @@ ITEMS = [
      "bit ck, a;\n  function int f(bit x); if (x) f = 1; endfunction\n"
      "  check: assert property (@(posedge ck) «»f(a) < 2);",
      "a sampled function that may keep a value between calls"),
+    ("sampled_call_other_bits",
+     "bit ck, a;\n"
+     "  function int f(bit x); bit [3:0] t; t[1:0] = {x, x}; f = t[3:2]; endfunction\n"
+     "  check: assert property (@(posedge ck) «»f(a) < 2);",
+     "a sampled function that may keep a value between calls"),
+    ("sampled_call_other_path",
+     "bit ck, a;\n"
+     "  function int f(bit x); int t; if (x) t = 1; else f = 1; endfunction\n"
+     "  check: assert property (@(posedge ck) «»f(a) < 2);",
+     "a sampled function that may keep a value between calls"),
     ("sampled_call_recursive",
      "bit ck;\n  bit [3:0] a;\n"
      "  function int f(bit [3:0] x); if (x == 0) f = 0; else f = f(x - 1) + x; endfunction\n"
