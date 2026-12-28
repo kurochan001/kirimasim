@@ -39,7 +39,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "suite" / "proc"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 2
+VERSION = 3
 
 CONTAINERS = ["initial", "task", "function", "fork", "generate"]
 MASK = (1 << 64) - 1
