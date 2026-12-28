@@ -347,6 +347,34 @@ TEST(SolverChoice, TheSolverKnowsWhatHoldsAlready) {
     EXPECT_GT(solver.problems, 12U);
 }
 
+// The element that an index selects (18.3), when only the solver can tell
+// which: a product is odd with the one odd element alone, so the index has to
+// be from its key up to the next one (selectedElement).
+TEST(SolverChoice, TheSolverFindsTheSelectedElement) {
+    Counted solver(sa::makeSolver({}));
+    Rng rng{5};
+    constexpr std::uint64_t kKeys[]{0, 1, 3, 4, 7, 9, 12, 13};
+    for (std::size_t odd = 0; odd < std::size(kKeys); ++odd) {
+        Builder b;
+        const auto index = b.variable(4), factor = b.variable(12);
+        std::vector<std::uint32_t> list{index};
+        for (std::size_t k = 0; k < std::size(kKeys); ++k)
+            list.insert(list.end(), {b.constant(4, kKeys[k]),
+                                     b.constant(12, k == odd ? 1001 + 2 * k : 24 + 4 * k)});
+        const auto element = b.op(CO::Select, 12, list);
+        b.require(b.op(CO::Eq, 1, {b.op(CO::Mul, 12, {element, factor}), b.constant(12, 0x5a7)}));
+        const auto next = odd + 1 < std::size(kKeys) ? kKeys[odd + 1] : 16;
+        for (int i = 0; i < 3; ++i) {
+            const auto v = choose(b.p, rng, solver);
+            ASSERT_EQ(v.size(), 2U) << "element " << odd;
+            EXPECT_GE(v[0], kKeys[odd]);
+            EXPECT_LT(v[0], next);
+            EXPECT_EQ(((1001 + 2 * odd) * v[1]) & 0xfff, 0x5a7U);
+        }
+    }
+    EXPECT_GE(solver.problems, std::size(kKeys));
+}
+
 // The constraints of usual test benches need no question: this solver has no
 // answer to any.
 TEST(SolverChoice, UsualConstraintsAreAnsweredWithoutTheSolver) {

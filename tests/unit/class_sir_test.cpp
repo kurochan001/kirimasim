@@ -1390,6 +1390,11 @@ TEST(ClassSir, MoreFormsOfConstraintsRejectMalformedTables) {
         f.expect(false, "a reduction needs");
     }
     {
+        Forms f;  // It takes one operand of its elements.
+        f.d.constraintExprs[reduction(f, 0).index()].operands.push_back(ConstraintExprId{1});
+        f.expect(false, "a reduction needs");
+    }
+    {
         Forms f;  // The loop of the operand is not the reduction's.
         reduction(f, 1);
         f.expect(false, "a loop variable needs a loop");
