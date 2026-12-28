@@ -179,11 +179,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
     for (const auto& member : canonical.members()) {
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& property = member.as<ast::ClassPropertySymbol>();
-        if (property.lifetime == ast::VariableLifetime::Static) {
-            if (property.randMode != ast::RandMode::None)
-                noteRandomUnsupported(id, property.location, "static rand variable");
-            continue;
-        }
+        if (property.lifetime == ast::VariableLifetime::Static) continue;
         // A covergroup that extends one of a base class takes its place in
         // the object: every reference to either name is to one instance
         // (19.4.1).

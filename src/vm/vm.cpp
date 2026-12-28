@@ -8806,7 +8806,19 @@ private:
         const auto fieldOf = [&](sir::ClassFieldId id) -> const sir::ClassField& {
             return d_.classes[id.declaring.index()].fields[id.index];
         };
+        // A static random variable is one for all objects (18.4). Its slot
+        // stands for the field, and there is no object.
+        const auto staticField = [](sir::SlotId slot) {
+            return sir::ClassFieldId{sir::ClassId{sir::kNone}, slot.index()};
+        };
+        const auto isStatic = [](sir::ClassFieldId id) { return id.declaring == sir::kNone; };
         const auto words = [&](kernel::ObjectToken o, sir::ClassFieldId id, std::vector<W4>& out) {
+            if (isStatic(id)) {
+                const sir::SlotId slot{id.index};
+                out.assign(chunksOf(d_.slot(slot).type), W4{});
+                readSlotWide(slot, 0, 0, 0, out.data());
+                return true;
+            }
             out.assign(chunksOf(fieldOf(id).type), W4{});
             auto property = heapPlan().property(o, id);
             if (!objectStatus(f, in, property.error)) return false;
@@ -8966,8 +8978,8 @@ private:
         struct Variable {
             kernel::ObjectToken object;
             sir::ClassFieldId field;
-            std::int64_t element = -1;  ///< The position of an array's element.
-            std::uint32_t cycleField = sir::kNone;
+            std::int64_t element = -1;              ///< The position of an array's element.
+            std::uint32_t cycleField = sir::kNone;  ///< Of a static one, a slot.
             std::uint32_t word = 0;  ///< Of a value of more than 64 bits, whose words follow
                                      ///< each other from the highest one down.
         };
@@ -9029,6 +9041,7 @@ private:
         const auto gather = [&](Gathered& g) {
             g = {};
             std::vector<std::uint64_t> visited;
+            std::set<std::uint32_t> statics;  // Each once, whatever its objects.
             std::vector<kernel::ObjectToken> queue{root.value};
             // The handles each entry of the queue holds, in declaration order,
             // and its identity, for the soft priorities.
@@ -9140,6 +9153,14 @@ private:
                         if (!array) g.scalars.push_back({o, id, -1, cycle});
                     }
                     if (set == nullptr) continue;
+                    for (const auto& one : byName ? named->statics : set->statics) {
+                        const bool off = !byName && (readSlot(one.offSlot, 0, 0, 0).a & 1) != 0;
+                        if (off || !statics.insert(one.slot.index()).second) continue;
+                        if (one.domain != sir::kNone)
+                            g.domains.push_back(
+                                {o, info.value.identity, one.domain, {sir::kNone, sir::kNone}});
+                        g.scalars.push_back({{}, staticField(one.slot), -1, one.cycleSlot.index()});
+                    }
                     std::vector<W4> blockModes;
                     if (!words(o, {sir::ClassId{c}, set->constraintModeField}, blockModes))
                         return false;
@@ -9244,6 +9265,10 @@ private:
                 }
             };
             for (const auto& s : g.scalars) {
+                if (isStatic(s.field)) {
+                    addVariable(s, d_.slot(sir::SlotId{s.field.index}).type, 0);
+                    continue;
+                }
                 const auto info = heap_.objectInfo(s.object);
                 if (!objectStatus(f, in, info.error)) return false;
                 addVariable(s, fieldOf(s.field).type, info.value.identity);
@@ -9488,11 +9513,15 @@ private:
                                                 (~std::uint64_t{0} >> (64 - row.type.width)));
                         break;
                     case RK::Random:
-                    case RK::Field: {
+                    case RK::Field:
+                    case RK::Slot: {
                         Place at;
-                        if (!walk(context, row, index, at)) return std::nullopt;
-                        const auto field = row.path.back();
-                        if (row.kind == RK::Random)
+                        auto field = staticField(row.slot);
+                        if (row.kind != RK::Slot) {
+                            if (!walk(context, row, index, at)) return std::nullopt;
+                            field = row.path.back();
+                        }
+                        if (row.kind != RK::Field)
                             name = {at.identity, field.declaring.index(), field.index, -1};
                         if (const auto found = variableOf.find(
                                 {at.identity, field.declaring.index(), field.index, -1});
@@ -9503,6 +9532,7 @@ private:
                             n.isSigned = sir::isSigned(row.type);
                             n.variable = found->second - row.word;
                             n.fieldPath = row.path;
+                            if (row.kind == RK::Slot) n.element = row.slot.index();
                             made = node(std::move(n));
                             break;
                         }
@@ -9651,7 +9681,6 @@ private:
                         made = joined(row, each, node);
                         break;
                     }
-                    case RK::Slot: error = "a slot in a constraint"; return std::nullopt;
                     case RK::Call: {
                         // 18.5.11: called now for values of the state, and
                         // for random variables once they are chosen.
@@ -9736,8 +9765,8 @@ private:
                                      std::set<Name>& names) -> bool {
                 const auto& row = d_.constraintExprs[id.index()];
                 using RK = sir::ConstraintExpr::Kind;
-                if (row.kind == RK::Random || row.kind == RK::Size || row.kind == RK::Element ||
-                    row.kind == RK::Reduce) {
+                if (row.kind == RK::Random || row.kind == RK::Slot || row.kind == RK::Size ||
+                    row.kind == RK::Element || row.kind == RK::Reduce) {
                     if (row.kind == RK::Reduce) {
                         std::vector<std::vector<std::int64_t>> each;
                         if (!stepsOf(bind, row, context, identity, loops, each)) return false;
@@ -10120,6 +10149,8 @@ private:
             std::int64_t element = -1;
         };
         const auto historyOf = [&](const Variable& var, std::uint32_t part) {
+            if (isStatic(var.field))
+                return History{{}, staticField(sir::SlotId{var.cycleField + part}), -1};
             return History{var.object, {var.field.declaring, var.cycleField + part}, var.element};
         };
         // The property that holds it, that of its element in a fixed-size array.
@@ -10172,6 +10203,7 @@ private:
         const auto readHistory = [&](const Variable& var, std::uint32_t part,
                                      std::vector<W4>& stored) {
             const auto at = historyOf(var, part);
+            if (isStatic(at.field)) return words(at.object, at.field, stored);
             const auto& field = fieldOf(at.field);
             if (!isContainer(field.type)) {
                 stored.assign(chunksOf(field.type), {});
@@ -10194,6 +10226,12 @@ private:
         const auto writeHistory = [&](const Variable& var, std::uint32_t part,
                                       std::vector<W4> stored) {
             const auto at = historyOf(var, part);
+            if (isStatic(at.field)) {
+                const sir::SlotId slot{at.field.index};
+                stored.resize(chunksOf(d_.slot(slot).type));
+                writeSlotWide(slot, 0, 0, 0, stored.data());
+                return true;
+            }
             const auto& field = fieldOf(at.field);
             if (isContainer(field.type)) {
                 Beside beside;
@@ -10457,6 +10495,11 @@ private:
             if (w.size() <= var.word) w.resize(var.word + std::size_t{1});
             w[var.word] = {(*chosen)[v], 0};
             if (var.word != 0) continue;
+            if (isStatic(var.field)) {
+                writeSlotWide(sir::SlotId{var.field.index}, 0, 0, 0, w.data());
+                w.clear();
+                continue;
+            }
             if (var.element < 0) {
                 auto property = heapPlan().property(var.object, var.field);
                 if (!objectStatus(f, in, property.error)) return Exit::Error;

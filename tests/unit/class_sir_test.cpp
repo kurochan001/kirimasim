@@ -1894,6 +1894,121 @@ TEST(ClassSir, SelectionsHaveAKeyForEachElementAndTheOneLookedFor) {
     });
 }
 
+// Static random variables (18.4.2, 18.8; SIR_SPEC.md 5.11): the slots of the
+// variable, its mode and its permutation, the rows that name it, and the calls.
+TEST(ClassSir, StaticRandomVariablesAreSlotsOfOneClass) {
+    struct Statics : RandomFixture {
+        SlotId slot(Type type, std::vector<ArrayDim> dims = {}) {
+            Slot made{"s" + std::to_string(d.slots.size()), type};
+            made.dims = std::move(dims);
+            d.slots.push_back(std::move(made));
+            return SlotId{static_cast<std::uint32_t>(d.slots.size() - 1)};
+        }
+        StaticRandom& one() { return d.constraintSets[0].statics[0]; }
+        ConstraintSet& call() { return d.constraintSets[1]; }
+        ConstraintExpr& variable() { return d.constraintExprs[0]; }
+        Statics() {
+            // The block of the class limits a static randc variable of 12 bits,
+            // and a call names it and one that is not rand.
+            StaticRandom s;
+            s.slot = slot(u2(12));
+            s.offSlot = slot(u2(1));
+            s.cycleSlot = slot(u2(8192));
+            slot(Type{TypeKind::String, 0});
+            variable() = {};
+            variable().kind = ConstraintExpr::Kind::Slot;
+            variable().type = u2(12);
+            variable().slot = s.slot;
+            d.constraintExprs[1].type = u2(12);
+            d.constraintExprs[1].constant = value(u2(12), 10);
+            s.domain = ConstraintExprId{2};
+            d.constraintSets[0].statics = {s};
+            ConstraintSet inlined;
+            inlined.named = true;
+            inlined.statics = {s, {slot(u2(8))}};
+            d.constraintSets.push_back(inlined);
+            randomize();
+            for (auto& in : d.processes[0].blocks[0].instrs)
+                if (in.op == Op::Randomize)
+                    in.operands[0] = Operand::constraintSet(ConstraintSetId{1});
+        }
+    };
+    const auto found = [](auto change) {
+        Statics f;
+        change(f);
+        return errors(f.d);
+    };
+    const auto right = [&](auto change) { EXPECT_EQ(found(change), ""); };
+    const auto broken = [&](const char* message, auto change) {
+        const auto text = found(change);
+        EXPECT_NE(text.find(message), std::string::npos) << message << "\n" << text;
+    };
+    right([](Statics&) {});
+    {
+        Statics f;
+        const auto verified = verifyDesign(std::move(f.d));
+        if (!verified.verified) FAIL() << "the static variables did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize the static variables";
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot read back the static variables";
+        EXPECT_EQ(parsed.verified->design().constraintSets.at(1).statics.size(), 2U);
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    // The class's records.
+    const char* scalar = "an integral scalar slot of one class";
+    broken(scalar, [](Statics& f) { f.one().slot = f.slot(u2(12), {{0, 3}}); });
+    broken(scalar, [](Statics& f) { f.one().slot = f.slot(Type{TypeKind::String, 0}); });
+    broken(scalar, [](Statics& f) { f.one().slot = SlotId{99}; });
+    broken(scalar, [](Statics& f) { f.d.constraintSets[0].statics.push_back(f.one()); });
+    const char* mode = "a scalar slot of one bit";
+    broken(mode, [](Statics& f) { f.one().offSlot = kNone; });
+    broken(mode, [](Statics& f) { f.one().offSlot = f.slot(u2(2)); });
+    broken(mode, [](Statics& f) { f.one().offSlot = f.slot(u2(1), {{0, 1}}); });
+    const char* history = "needs slots for its history";
+    broken(history, [](Statics& f) { f.one().cycleSlot = f.slot(u2(8192)); });
+    broken(history, [](Statics& f) { f.d.slots[f.one().cycleSlot.index()].type = u2(512); });
+    broken(history, [](Statics& f) {
+        f.d.slots[f.one().slot.index()].type = u2(17);
+        f.d.slots[f.one().cycleSlot.index()].type = u2(262144);
+    });
+    broken("a domain needs a condition row",
+           [](Statics& f) { f.one().domain = ConstraintExprId{1}; });
+    // The rows.
+    const char* named = "a slot is that of a static random variable";
+    broken(named, [](Statics& f) { f.variable().slot = f.slot(u2(12)); });
+    broken(named, [](Statics& f) { f.variable().type = f.d.constraintExprs[1].type = u2(11); });
+    right([](Statics& f) {
+        f.d.slots[f.one().slot.index()].type = u2(70);
+        f.one().cycleSlot = kNone;
+        f.call().statics[0].cycleSlot = kNone;
+        f.variable().type = f.d.constraintExprs[1].type = u2(6);
+        f.d.constraintExprs[1].constant = f.value(u2(6), 10);
+        f.variable().word = 1;
+    });
+    // The calls.
+    const char* same = "a named static variable is not as its class has it";
+    broken(same, [](Statics& f) { f.call().statics[0].offSlot = kNone; });
+    broken(same, [](Statics& f) { f.call().statics[0].cycleSlot = kNone; });
+    broken(same, [](Statics& f) { f.call().statics[1].offSlot = f.slot(u2(1)); });
+    broken(scalar, [](Statics& f) { f.call().statics[1] = f.call().statics[0]; });
+    broken("belong to a class or are named", [](Statics& f) { f.call().named = false; });
+    // The orders and the soft items take them for variables.
+    right([](Statics& f) {
+        ConstraintExpr count;
+        count.kind = ConstraintExpr::Kind::Random;
+        count.type = u2(8);
+        count.path = {{ClassId{4}, 0}};
+        auto& block = f.d.constraintSets[0].blocks[0];
+        block.orders = {{ConstraintExprId{0}, f.row(count)}};
+        block.items[0].disables = ConstraintExprId{0};
+    });
+    broken("circular solve-before", [](Statics& f) {
+        auto again = f.variable();
+        f.d.constraintSets[0].blocks[0].orders = {{ConstraintExprId{0}, f.row(again)}};
+    });
+}
+
 // The inline set of a call that names its variables (18.11).
 TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
     // Field 0 is not rand; the class's block and the domain read it.

@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$countbits`, `$countones`, `$onehot`, `$onehot0` and `$isunknown` take queues, dynamic and associative arrays, strings, and structures that have them (20.9).
 - Queues, dynamic arrays and associative arrays may have fixed-size arrays of strings, reals, class handles, virtual interfaces and other containers as elements, as in `string names[$][3]`, `real m[string][2]` or `int q[$][2][$]` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 5.8).
 - `rand_mode` takes one element of a random array, as in `p.data[3].rand_mode(0)`: the element keeps its value while the others are randomized (18.8, #461; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
+- Static properties may be `rand` or `randc`: one variable, one mode and one permutation for all objects of the class, and `randomize(s)` takes a static property (18.4.2, 18.6.3, 18.8, 18.11; #462; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 
 ### Changed
 

@@ -86,6 +86,20 @@ void Lowerer::describe(ConstraintName& name, const ast::Type& type,
     }
 }
 
+// A static random variable is the same one through every object and by its
+// class's name (18.4), so its name needs no object.
+std::optional<Lowerer::ConstraintName> Lowerer::staticName(const ast::Symbol& symbol) {
+    const auto* property = symbol.as_if<ast::ClassPropertySymbol>();
+    const auto* found = property != nullptr ? staticRandoms(*property) : nullptr;
+    if (found == nullptr) return {};
+    ConstraintName name;
+    name.property = property;
+    name.slot = found->first;
+    name.type = design_.slot(*name.slot).type;
+    name.random = !staticRandom(*property, 0, leafCount(property->getType())).empty();
+    return name;
+}
+
 std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expression& e,
                                                                ConstraintScope& scope) {
     if (scope.kind == ConstraintScope::Kind::Variables) {
@@ -129,6 +143,7 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
             name.type = sir::classType(scope.owner);
             return name;
         }
+        if (auto shared = staticName(symbol)) return shared;
         const auto* own = property(symbol);
         if (own == nullptr || !scope.implicitThis) return {};
         return step({}, *own);
@@ -155,6 +170,15 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
         const auto record = recordOf(*access->value().type);
         if (!record || record->tag() != nullptr) return {};
         auto base = constraintName(access->value(), scope);
+        if (base && base->slot) {
+            const auto first = staticRandoms(*base->property)->first.index();
+            base->slot = sir::SlotId{base->slot->index() + leafOffset(*record, *member)};
+            base->type = design_.slot(*base->slot).type;
+            base->random = !staticRandom(*base->property, base->slot->index() - first,
+                                         leafCount(member->getType()))
+                                .empty();
+            return base;
+        }
         if (!base || base->path.empty()) return {};
         const auto part = [&](ConstraintName& name) {
             name.path.back().index += leafOffset(*record, *member);
@@ -164,6 +188,7 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
         std::ranges::for_each(base->others, part);
         return base;
     }
+    if (auto shared = staticName(access->member)) return shared;
     const auto* named = property(access->member);
     if (named == nullptr) return {};
     auto base = constraintName(access->value(), scope);
@@ -323,6 +348,13 @@ Row Lowerer::placeRow(const ConstraintName& name, RowKind kind, ConstraintScope&
 
 // The value of a place, which is random or not.
 Row Lowerer::valueRow(const ConstraintName& name, ConstraintScope& scope) {
+    if (name.slot) {
+        sir::ConstraintExpr row;
+        row.kind = RowKind::Slot;
+        row.type = name.type;
+        row.slot = *name.slot;
+        return addRow(rows_, std::move(row));
+    }
     return placeRow(name, name.random ? RowKind::Random : RowKind::Field, scope);
 }
 

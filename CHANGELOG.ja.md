@@ -31,6 +31,7 @@
 - `$countbits`、`$countones`、`$onehot`、`$onehot0`、`$isunknown` に、キュー、動的配列、連想配列、文字列と、それらを持つ構造体を渡せます（20.9）。
 - キュー、動的配列、連想配列の要素に、文字列、実数、クラスのハンドル、仮想インターフェース、ほかのコンテナの固定長配列を使えます。例：`string names[$][3]`、`real m[string][2]`、`int q[$][2][$]`（#412、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 5.8）。
 - `rand_mode` を、`p.data[3].rand_mode(0)` のように、ランダムな配列の 1 つの要素に使えます。その要素は値を保ち、ほかの要素はランダムになります（18.8、#461。[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
+- static のプロパティを `rand` や `randc` にできます。クラスのすべてのオブジェクトで 1 つの変数、モード、巡回になり、`randomize(s)` は static のプロパティも受け取ります（18.4.2、18.6.3、18.8、18.11、#462。[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 
 ### 変更
 

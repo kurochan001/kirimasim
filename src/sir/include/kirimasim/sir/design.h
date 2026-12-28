@@ -1369,7 +1369,7 @@ struct ConstraintExpr {
         Random,     ///< a random variable: `path` from the object, or variable `index`
         Argument,   ///< the instruction's extra operand `index`
         Field,      ///< a field of the object tree that is not random: `path`
-        Slot,       ///< a static variable
+        Slot,       ///< a static variable that can be random, in `slot` (StaticRandom)
         Operation,  ///< `op` over `operands`
         Size,       ///< the size of the array at `path` (int; RANDOMIZE_SPEC, second slice)
         Element,    ///< array element at the indices `operands`, one for each dimension, and
@@ -1401,8 +1401,8 @@ struct ConstraintExpr {
     /// the indices of each field of the path. Empty when no field but the last
     /// has any.
     std::vector<std::uint32_t> selects;
-    /// Constant, Random, Argument, Field, Element: which word of the value the
-    /// row gives, of 64 bits each, 0 the lowest. Its type is that of the word.
+    /// Constant, Random, Argument, Field, Slot, Element: which word of the value
+    /// the row gives, of 64 bits each, 0 the lowest. Its type is that of the word.
     std::uint32_t word = 0;
 };
 
@@ -1443,6 +1443,22 @@ struct ConstraintBlock {
     /// is then not used.
     SlotId offSlot = kNone;
 };
+/// A static random variable of a class (18.4, 18.8): one variable, whichever
+/// object is randomized. Its value, its mode and the state of its permutation
+/// are in slots.
+struct StaticRandom {
+    SlotId slot = kNone;  ///< The variable: a scalar slot of an integral type.
+    /// One bit, 1 while rand_mode has turned it off. None for a variable that
+    /// is not declared rand and that an inline set names.
+    SlotId offSlot = kNone;
+    /// A randc variable: the first of two slots, the values that its
+    /// permutation has given with those that its domain had, and the text of
+    /// its constraints (18.4.2).
+    SlotId cycleSlot = kNone;
+    ConstraintExprId domain = kNone;  ///< As an entry of ConstraintSet::domains.
+
+    bool operator==(const StaticRandom&) const = default;
+};
 /// The constraint set of a class, an inline `with`, or `std::randomize`.
 struct ConstraintSet {
     ClassId owner = kNone;  ///< kNone for an inline or a variable set.
@@ -1474,6 +1490,9 @@ struct ConstraintSet {
     /// that says of each element whether its mode is another than that of the
     /// array (18.8), a queue of bits in the order of the elements, or kNone.
     std::vector<std::uint32_t> elementModes;
+    /// The static random variables that the owner declares, in order, or those
+    /// that an inline set of `randomize(v, ...)` names (18.11).
+    std::vector<StaticRandom> statics;
 };
 
 /// The kind of a scope of the dump table (WAVEFORM.md 2).

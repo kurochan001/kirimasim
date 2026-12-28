@@ -101,19 +101,25 @@ void Lowerer::constraintUnsupported(slang::SourceLocation sl, std::string_view w
 
 bool Lowerer::randomValue(const sir::Type& type) { return sir::randomArrayElement(type); }
 
+std::vector<Lowerer::RandomPart>
+Lowerer::randomParts(const ast::ClassPropertySymbol& property) const {
+    const auto& type = property.getType();
+    if (!inLeaves(type)) return {{0, &type, property.randMode == ast::RandMode::RandC}};
+    std::vector<Leaf> leaves;
+    structLeaves(type, "", leaves);
+    std::vector<RandomPart> random;
+    for (std::uint32_t k = 0; k < leaves.size(); ++k)
+        if (leaves[k].random != ast::RandMode::None)
+            random.push_back({k, leaves[k].type, leaves[k].random == ast::RandMode::RandC});
+    return random;
+}
+
 std::vector<Lowerer::RandomLeaf>
 Lowerer::randomLeaves(const ast::ClassPropertySymbol& property) const {
     const auto first = classFields_.at(&property);
-    const auto& type = property.getType();
-    if (!inLeaves(type)) return {{first, &type, property.randMode == ast::RandMode::RandC}};
-    std::vector<Leaf> leaves;
-    structLeaves(type, "", leaves);
     std::vector<RandomLeaf> random;
-    for (std::uint32_t k = 0; k < leaves.size(); ++k)
-        if (leaves[k].random != ast::RandMode::None)
-            random.push_back({{first.declaring, first.index + k},
-                              leaves[k].type,
-                              leaves[k].random == ast::RandMode::RandC});
+    for (const auto& part : randomParts(property))
+        random.push_back({{first.declaring, first.index + part.leaf}, part.type, part.cyclic});
     return random;
 }
 
@@ -370,7 +376,92 @@ void Lowerer::constraintError(slang::SourceLocation sl, std::string_view what) {
         reportError(sl, what);
 }
 
+std::vector<sir::StaticRandom> Lowerer::declareStaticRandom(const ast::ClassType& type,
+                                                            sir::ClassId id) {
+    std::vector<sir::StaticRandom> statics;
+    for (const auto& member : type.members()) {
+        const auto* property = member.as_if<ast::ClassPropertySymbol>();
+        if (property == nullptr || property->lifetime != ast::VariableLifetime::Static ||
+            property->randMode == ast::RandMode::None)
+            continue;
+        if (const auto limit = randomLimit(*property); !limit.empty()) {
+            noteRandomUnsupported(id, property->location, std::string(limit));
+            continue;
+        }
+        if (const auto limit = staticRandomLimit(randomParts(*property)); !limit.empty()) {
+            noteRandomUnsupported(id, property->location, std::string(limit));
+            continue;
+        }
+        const auto& made =
+            staticRandoms_.emplace(property, makeStaticRandoms(*property)).first->second;
+        statics.insert(statics.end(), made.variables.begin(), made.variables.end());
+    }
+    return statics;
+}
+
+std::string_view Lowerer::staticRandomLimit(std::span<const RandomPart> parts) {
+    const bool single =
+        std::ranges::all_of(parts, [](const RandomPart& part) { return part.type->isIntegral(); });
+    return single ? "" : "static random variable of this type";
+}
+
+Lowerer::StaticRandoms Lowerer::makeStaticRandoms(const ast::ClassPropertySymbol& property) {
+    StaticRandoms made{firstSlot(property, property.location), {}};
+    for (const auto& part : randomParts(property)) {
+        sir::StaticRandom variable;
+        variable.slot = sir::SlotId{made.first.index() + part.leaf};
+        const auto beside = [&](std::string_view what, sir::Type type) {
+            const auto& own = design_.slot(variable.slot);
+            sir::Slot hidden{own.name + std::string(what), type};
+            hidden.instance = own.instance;
+            design_.slots.push_back(std::move(hidden));
+            return sir::SlotId{static_cast<std::uint32_t>(design_.slots.size() - 1)};
+        };
+        const auto type = design_.slot(variable.slot).type;
+        if (property.randMode != ast::RandMode::None)
+            variable.offSlot = beside(".$rand_off", sir::u2(1));
+        if (part.cyclic && variable.offSlot != sir::kNone) {
+            variable.cycleSlot = beside(".$randc", sir::cycleSets(type));
+            beside(".$randc.constraints", {sir::TypeKind::String, 0});
+        }
+        if (part.type->isEnum()) {
+            sir::ConstraintExpr row;
+            row.kind = RowKind::Slot;
+            row.type = type;
+            row.slot = variable.slot;
+            variable.domain = enumDomain(part.type->getCanonicalType(),
+                                         addRow(rows_, std::move(row)), property.location);
+        }
+        made.variables.push_back(variable);
+    }
+    return made;
+}
+
+const Lowerer::StaticRandoms* Lowerer::staticRandoms(const ast::ClassPropertySymbol& property) {
+    if (property.lifetime != ast::VariableLifetime::Static) return nullptr;
+    const auto found = staticRandoms_.find(&property);
+    if (found != staticRandoms_.end()) return &found->second;
+    // One that is not rand is random in the calls that name it (18.11).
+    if (property.randMode != ast::RandMode::None || !namedProperties_.contains(&property) ||
+        !randomLimit(property).empty() || !staticRandomLimit(randomParts(property)).empty())
+        return nullptr;
+    return &staticRandoms_.emplace(&property, makeStaticRandoms(property)).first->second;
+}
+
+std::vector<sir::StaticRandom> Lowerer::staticRandom(const ast::ClassPropertySymbol& property,
+                                                     std::uint32_t first, std::uint32_t count) {
+    std::vector<sir::StaticRandom> found;
+    const auto* all = staticRandoms(property);
+    if (all == nullptr) return found;
+    const auto from = all->first.index() + first;
+    std::ranges::copy_if(all->variables, std::back_inserter(found), [&](const auto& variable) {
+        return variable.slot.index() >= from && variable.slot.index() < from + count;
+    });
+    return found;
+}
+
 void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) {
+    auto statics = declareStaticRandom(type, id);
     std::vector<std::uint32_t> variables;
     {
         const auto& fields = design_.classes[id.index()].fields;
@@ -388,7 +479,7 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
         blocks.push_back(&block);
     }
     if (!blocks.empty()) checkOrdering(type);
-    if (variables.empty() && blocks.empty()) return;
+    if (variables.empty() && blocks.empty() && statics.empty()) return;
     // The modes of 18.8 and 18.9 are state of each object: one bit per
     // random variable and per block the class declares, in declaration
     // order, all ones when the object is made (SIR_SPEC.md 5.11).
@@ -398,6 +489,7 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
     set.base = cls.base != sir::kNone ? design_.classes[cls.base.index()].constraints
                                       : sir::ConstraintSetId{sir::kNone};
     set.variables = variables;
+    set.statics = std::move(statics);
     for (const auto& member : type.members()) {
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& property = member.as<ast::ClassPropertySymbol>();
@@ -459,7 +551,7 @@ void Lowerer::declareCycle(sir::ClassDescriptor& cls, const RandomLeaf& leaf,
     const sir::Type string{sir::TypeKind::String, 0};
     const auto value =
         sir::isContainer(field.type) ? design_.typeEntry(field.type.detail).value : field.type;
-    const auto sets = sir::u2(value.width <= 8 ? 512 : 2U << value.width);
+    const auto sets = sir::cycleSets(value);
     const auto beside = [&](sir::Type element) {
         if (field.type.kind != sir::TypeKind::Assoc) return queueOf(element, sl);
         const auto& array = leaf.type->getCanonicalType();
@@ -562,10 +654,13 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
         if (symbol == nullptr || symbol->kind != ast::SymbolKind::ClassProperty)
             constraintUnsupported(sl, "rand_mode of this part of a random variable");
         const auto& property = symbol->as<ast::ClassPropertySymbol>();
+        if (staticRandoms(property) != nullptr) {
+            if (object != nullptr) (void)lowerClassReference(*object);
+            return lowerStaticMode(call, property, member, sl);
+        }
         constexpr std::string_view outside = "rand_mode of a variable outside the first slice";
         const auto found = classFields_.find(&property);
-        if (found == classFields_.end() || property.lifetime == ast::VariableLifetime::Static)
-            constraintUnsupported(sl, outside);
+        if (found == classFields_.end()) constraintUnsupported(sl, outside);
         owner = found->second.declaring;
         const auto setId = design_.classes[owner.index()].constraints;
         if (setId == sir::kNone) constraintUnsupported(sl, outside);
@@ -672,6 +767,38 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
     emitVoid(Op::ObjectWrite, {Operand::classField(field), receiver.op, updated.op}, sl);
     if (variable) alignElementModes(owner, bit, bits, receiver, mode, sl);
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+}
+
+// The mode of a static random variable is one for all objects (18.8).
+Val Lowerer::lowerStaticMode(const ast::CallExpression& call,
+                             const ast::ClassPropertySymbol& property, std::uint32_t member,
+                             slang::SourceLocation sl) {
+    const auto args = call.arguments();
+    const auto& subject = *args[0]->type;
+    const auto variables = staticRandom(property, member, leafCount(subject));
+    if (variables.empty() || (args.size() == 1 && recordElement(subject))) {
+        constraintError(sl, variables.empty()
+                                ? "rand_mode() of a structure or a member that has no random "
+                                  "variable (IEEE 1800-2023 18.8)"
+                                : "rand_mode() gives the mode of a singular variable, not of an "
+                                  "unpacked structure (IEEE 1800-2023 18.8)");
+        throw Unsupported{};
+    }
+    if (args.size() == 1) {
+        const auto off = emit(Op::Load, sir::u2(1), {Operand::slot(variables.front().offSlot)}, sl);
+        return coerce(emit(Op::Not, sir::u2(1), {off.op}, sl), typeOf(*call.type, sl), sl);
+    }
+    const auto on = coerce(lowerExpr(*args[1]), sir::u2(1), sl);
+    for (const auto& variable : variables)
+        writeStaticMode(variable, on, sl);
+    return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+}
+
+void Lowerer::writeStaticMode(const sir::StaticRandom& variable, const Val& on,
+                              slang::SourceLocation sl) {
+    const auto off = emit(Op::Not, sir::u2(1), {on.op}, sl);
+    noteWrite({variable.offSlot, 0, 0, 0, 0});
+    emitVoid(Op::Store, {Operand::slot(variable.offSlot), off.op}, sl);
 }
 
 /// The elements of the arrays among `count` random variables of a class from
@@ -825,6 +952,9 @@ void Lowerer::lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::
             if (setId == sir::kNone) continue;
             const auto& set = design_.constraintSets[setId.index()];
             const bool random = kind == MadeMethod::RandModeAll;
+            if (random)
+                for (const auto& variable : std::vector(set.statics))
+                    writeStaticMode(variable, on, sl);
             if ((random ? set.variables.size() : set.blocks.size()) == 0) continue;
             const auto field = random ? set.randModeField : set.constraintModeField;
             const auto type = design_.classes[c.index()].fields[field].type;
@@ -888,6 +1018,10 @@ void Lowerer::lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::
     // after every pre_randomize (18.5.11, 18.6.2; SIR_SPEC.md 5.11).
     for (const auto c : chain) {
         ensureConstraintBlocks(c);
+        // The call writes the static random variables of the object.
+        if (const auto set = design_.classes[c.index()].constraints; set != sir::kNone)
+            for (const auto& variable : design_.constraintSets[set.index()].statics)
+                noteWrite({variable.slot, 0, 0, 0, 0});
         const auto found = stateFields_.find(c.index());
         if (found == stateFields_.end()) continue;
         const auto states = found->second;  // Lowering may add another class's.
@@ -2028,7 +2162,8 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                 const auto constant = [&](Row index) {
                     return design_.constraintExprs[index.index()].kind == RowKind::Constant;
                 };
-                if ((row.kind != RowKind::Random && row.kind != RowKind::Size &&
+                if ((row.kind != RowKind::Random && row.kind != RowKind::Slot &&
+                     row.kind != RowKind::Size &&
                      (row.kind != RowKind::Element || row.operands.empty())) ||
                     !std::ranges::all_of(row.operands, constant))
                     constraintUnsupported(v.sourceRange.start(), "solve before of this expression");
@@ -2052,7 +2187,8 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
             // One word names the variable.
             item.disables = d.words(constraintRow(target, scope)).front();
             const auto kind = design_.constraintExprs[item.disables.index()].kind;
-            if (kind != RowKind::Random && kind != RowKind::Size && kind != RowKind::Element)
+            if (kind != RowKind::Random && kind != RowKind::Slot && kind != RowKind::Size &&
+                kind != RowKind::Element)
                 constraintUnsupported(target.sourceRange.start(),
                                       "disable soft of this expression");
             item.expr = constantRow(sir::u2(1), 1);
@@ -2154,11 +2290,22 @@ void Lowerer::nameVariables(std::span<const ast::Expression* const> names, sir::
         if (name->type->isNull()) continue;
         const auto sl = name->sourceRange.start();
         const auto& property = name->getSymbolReference()->as<ast::ClassPropertySymbol>();
-        const auto at = classFields_.find(&property);
-        if (property.lifetime == ast::VariableLifetime::Static || at == classFields_.end())
-            constraintUnsupported(sl, "randomize() of a static property");
         if (const auto limit = randomLimit(property); !limit.empty())
             constraintUnsupported(sl, limit);
+        if (property.lifetime == ast::VariableLifetime::Static) {
+            if (const auto limit = staticRandomLimit(randomParts(property)); !limit.empty())
+                constraintUnsupported(sl, limit);
+            for (const auto& variable : staticRandom(property, 0, leafCount(property.getType()))) {
+                if (std::ranges::contains(set.statics, variable.slot, &sir::StaticRandom::slot))
+                    continue;
+                set.statics.push_back(variable);
+                noteWrite({variable.slot, 0, 0, 0, 0});
+            }
+            continue;
+        }
+        const auto at = classFields_.find(&property);
+        if (at == classFields_.end())
+            constraintUnsupported(sl, "randomize() of a property outside the first slice");
         std::uint32_t depth = 0;
         for (auto c = owner; c != at->second.declaring && c != sir::kNone;
              c = design_.classes[c.index()].base)

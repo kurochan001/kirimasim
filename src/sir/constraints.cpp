@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 
 namespace kirimasim::sir {
@@ -187,7 +188,9 @@ std::string_view constraintOrderError(const Design& d, std::span<const Constrain
         Path path;
         for (const auto field : expr.path)
             path.emplace_back(field.declaring.index(), field.index);
-        std::vector<std::uint64_t> index{path.empty() ? expr.index : 0};
+        std::vector<std::uint64_t> index{!path.empty()             ? 0
+                                         : expr.kind == Kind::Slot ? expr.slot.index()
+                                                                   : expr.index};
         for (const auto operand : expr.operands)
             index.push_back(
                 d.constants[d.constraintExprs[operand.index()].constant.index()].aWords[0]);
@@ -197,7 +200,7 @@ std::string_view constraintOrderError(const Design& d, std::span<const Constrain
     // A random variable, the size of an array (18.4), or an element of one
     // at constant indices.
     const auto orderable = [&](const ConstraintExpr& expr) {
-        if (expr.kind != Kind::Random && expr.kind != Kind::Size &&
+        if (expr.kind != Kind::Random && expr.kind != Kind::Slot && expr.kind != Kind::Size &&
             (expr.kind != Kind::Element || expr.operands.empty()))
             return false;
         return std::ranges::all_of(expr.operands, [&](ConstraintExprId id) {
@@ -277,6 +280,10 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
     for (const auto& set : d.constraintSets)
         for (const auto id : set.fields)
             named.insert({id.declaring.index(), id.index});
+    std::set<std::uint32_t> statics;  // The slots of the static random variables.
+    for (const auto& set : d.constraintSets)
+        for (const auto& variable : set.statics)
+            statics.insert(variable.slot.index());
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto& e = rows[i];
         const std::string where = "constraint expression " + std::to_string(i);
@@ -316,7 +323,8 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         if (e.kind != Kind::Call && e.subroutine != kNone) bad(where, "only a call has a function");
         if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
         if (e.word != 0 && e.kind != Kind::Constant && e.kind != Kind::Random &&
-            e.kind != Kind::Argument && e.kind != Kind::Field && e.kind != Kind::Element)
+            e.kind != Kind::Argument && e.kind != Kind::Field && e.kind != Kind::Slot &&
+            e.kind != Kind::Element)
             bad(where, "only a value of the design or of the state has words");
         const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
             if (k >= e.operands.size() || e.operands[k].index() >= i) return nullptr;
@@ -350,9 +358,9 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 break;
             }
             case Kind::Slot:
-                if (e.slot.index() >= d.slots.size() || d.slots[e.slot.index()].type != e.type ||
-                    !d.slots[e.slot.index()].dims.empty())
-                    bad(where, "a slot needs a scalar slot of its type");
+                if (!statics.contains(e.slot.index()) || e.slot.index() >= d.slots.size() ||
+                    wordType(d.slots[e.slot.index()].type, e.word) != e.type)
+                    bad(where, "a slot is that of a static random variable of its type");
                 break;
             case Kind::Argument: break;  // Typed by the instruction (randomizeArguments).
             case Kind::Size: {
@@ -530,6 +538,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         }
     }
     const auto& sets = d.constraintSets;
+    std::set<std::uint32_t> owned;  // The static variables of the sets before.
     for (std::size_t i = 0; i < sets.size(); ++i) {
         const auto& s = sets[i];
         const std::string where = "constraint set " + std::to_string(i);
@@ -570,8 +579,8 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 if (item.disables != kNone) {
                     const auto* target = row(item.disables);
                     if (item.soft || target == nullptr ||
-                        (target->kind != Kind::Random && target->kind != Kind::Size &&
-                         target->kind != Kind::Element))
+                        (target->kind != Kind::Random && target->kind != Kind::Slot &&
+                         target->kind != Kind::Size && target->kind != Kind::Element))
                         bad(where, "disable soft names a random variable, the size of an array or "
                                    "an element, and is not soft");
                 }
@@ -634,6 +643,40 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             if (std::find(s.fields.begin(), s.fields.begin() + static_cast<std::ptrdiff_t>(k),
                           id) != s.fields.begin() + static_cast<std::ptrdiff_t>(k))
                 bad(where, "a variable is named once");
+        }
+        std::set<std::uint32_t> inCall;  // The static variables of an inline set.
+        if (s.owner == kNone && !s.named && !s.statics.empty())
+            bad(where, "static random variables belong to a class or are named in the call");
+        for (const auto& variable : s.statics) {
+            const auto scalar = [&](SlotId slot) {
+                return slot.index() < d.slots.size() && d.slots[slot.index()].dims.empty()
+                           ? d.slots[slot.index()].type
+                           : voidType();
+            };
+            const auto type = scalar(variable.slot);
+            if (!randomFieldType(type) ||
+                !(s.owner == kNone ? inCall : owned).insert(variable.slot.index()).second)
+                bad(where, "a static random variable is an integral scalar slot of one class");
+            if (s.owner == kNone) {
+                // One that is declared rand is as its class has it.
+                StaticRandom known{variable.slot, kNone, kNone, variable.domain};
+                for (const auto& set : sets)
+                    for (const auto& one : set.statics)
+                        if (set.owner != kNone && one.slot == variable.slot) known = one;
+                if (variable != known)
+                    bad(where, "a named static variable is not as its class has it");
+            } else if (scalar(variable.offSlot) != u2(1)) {
+                bad(where, "the mode of a static random variable is a scalar slot of one bit");
+            }
+            if (variable.cycleSlot != kNone &&
+                (type.width > 16 || scalar(variable.cycleSlot) != cycleSets(type) ||
+                 scalar(SlotId{variable.cycleSlot.index() + 1}) != Type{TypeKind::String, 0}))
+                bad(where, "a static randc variable needs slots for its history");
+            if (variable.domain == kNone) continue;
+            if (const auto* e = row(variable.domain); e == nullptr || !condition(e->type))
+                bad(where, "a domain needs a condition row");
+            checkLoops(d, s, variable.domain, {}, named,
+                       [&](const std::string& message) { bad(where, message); });
         }
         if (s.owner == kNone) {
             if (!s.cycleStorage.empty()) bad(where, "cyclic history belongs to an object set");
@@ -704,7 +747,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     };
                     const Type string{TypeKind::String, 0};
                     if (!randomFieldType(value) || value.width > 16) return false;
-                    const auto sets = u2(value.width <= 8 ? 512 : 2U << value.width);
+                    const auto sets = cycleSets(value);
                     const bool held = row != nullptr     ? one(history) == sets && beside(history)
                                       : value.width <= 8 ? history.type == sets
                                                          : history.type.kind == TypeKind::Queue &&

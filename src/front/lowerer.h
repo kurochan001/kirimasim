@@ -669,6 +669,8 @@ public:
         std::vector<std::vector<ConstraintIndex>> indices;   ///< One entry for each field.
         const ast::ClassPropertySymbol* property = nullptr;  ///< That of the last field.
         std::optional<std::uint32_t> variable;
+        /// A static random variable, which has no path: the slot of its first leaf.
+        std::optional<sir::SlotId> slot;
         /// Inline: the row holding `handle == object` for this path.
         std::optional<sir::ConstraintExprId> handleMatch;
         bool random = false;
@@ -824,15 +826,46 @@ public:
     bool readsRandom(const ast::Expression& e, ConstraintScope& scope, bool outsideCalls = false);
     bool namedRandom(sir::ClassFieldId field, const ast::ClassPropertySymbol& property,
                      const ConstraintScope& scope) const;
-    /// The fields of a property that a random variable can be: itself, or the
+    /// The parts of a property that a random variable can be: itself, or the
     /// members of an unpacked structure that are declared rand, each with its
-    /// type (18.4).
+    /// type (18.4) and its place among the leaves of the property.
+    struct RandomPart {
+        std::uint32_t leaf;
+        const ast::Type* type;
+        bool cyclic;
+    };
+    std::vector<RandomPart> randomParts(const ast::ClassPropertySymbol& property) const;
+    /// The fields that hold them.
     struct RandomLeaf {
         sir::ClassFieldId field;
         const ast::Type* type;
         bool cyclic;
     };
     std::vector<RandomLeaf> randomLeaves(const ast::ClassPropertySymbol& property) const;
+    /// The static random variables that a class declares (18.4), which are in
+    /// slots: one for all its objects.
+    std::vector<sir::StaticRandom> declareStaticRandom(const ast::ClassType& type, sir::ClassId id);
+    /// The random variables of a static property: the slot of its first leaf,
+    /// and those of its leaves that can be random.
+    struct StaticRandoms {
+        sir::SlotId first;
+        std::vector<sir::StaticRandom> variables;
+    };
+    StaticRandoms makeStaticRandoms(const ast::ClassPropertySymbol& property);
+    static std::string_view staticRandomLimit(std::span<const RandomPart> parts);
+    /// Null for a property that is not static, or that is neither declared rand
+    /// nor named by a call.
+    const StaticRandoms* staticRandoms(const ast::ClassPropertySymbol& property);
+    /// Those of `count` leaves of a static property from `first` on.
+    std::vector<sir::StaticRandom> staticRandom(const ast::ClassPropertySymbol& property,
+                                                std::uint32_t first, std::uint32_t count);
+    /// The name of a static random variable, or nothing for another property.
+    std::optional<ConstraintName> staticName(const ast::Symbol& symbol);
+    /// rand_mode() of a static property, or of a member of one.
+    Val lowerStaticMode(const ast::CallExpression& call, const ast::ClassPropertySymbol& property,
+                        std::uint32_t member, slang::SourceLocation sl);
+    void writeStaticMode(const sir::StaticRandom& variable, const Val& on,
+                         slang::SourceLocation sl);
     void declareCycle(sir::ClassDescriptor& cls, const RandomLeaf& leaf, slang::SourceLocation sl);
     /// Notes the properties that a call of randomize() names and that are not rand.
     void discoverNamedVariables(const ast::CallExpression& call);
@@ -3648,6 +3681,7 @@ private:
     std::set<const ast::ClassType*> madeClasses_;  ///< Those of classOfVariables.
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;
+    std::map<const ast::ClassPropertySymbol*, StaticRandoms> staticRandoms_;
     /// Where a built-in class is first used (declaredAt).
     slang::SourceLocation runtimeClassUse_;
     std::map<const ast::SubroutineSymbol*, sir::VirtualSlotId> virtualSlots_;

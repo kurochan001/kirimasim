@@ -41,6 +41,9 @@ inline std::size_t readForEach(const ConstraintExpr& row) {
 inline bool hasCount(const ConstraintExpr& row) {
     return row.operands.size() == (row.op == ConstraintOp::Select ? 4 : 2);
 }
+/// The two sets of values of a randc variable (18.4.2): those that its
+/// permutation has given, and those that its domain had.
+inline Type cycleSets(Type value) { return u2(value.width <= 8 ? 512 : 2U << value.width); }
 /// The endpoints are numbered variable identities. Every active ordering must be acyclic (18.5.9).
 bool validConstraintOrdering(std::size_t variables,
                              std::span<const std::pair<std::uint32_t, std::uint32_t>> edges);
