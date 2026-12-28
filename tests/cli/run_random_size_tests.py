@@ -177,6 +177,29 @@ module top;
       $display("3 sizes");
   end
 endmodule
+""", 'sizes that only constraints of elements name': """
+module top;
+  class holder;
+    rand byte unsigned a[], e[]; rand bit b[$:3], d[$:3];
+    constraint sized { a.size() == 2; foreach (a[i]) a[i] >= b.size(); }
+    constraint given { foreach (e[i]) e[i] >= d.size(); }
+    function new(); e = new[2]; endfunction
+  endclass
+  holder o = new;
+  initial begin
+    automatic int wrong = 0, seen[int], other[int];
+    repeat (250) begin
+      if (!o.randomize()) wrong++;
+      foreach (o.a[i]) if (o.a[i] < o.b.size()) wrong++;
+      foreach (o.e[i]) if (o.e[i] < o.d.size()) wrong++;
+      seen[o.b.size()] = 1;
+      other[o.d.size()] = 1;
+    end
+    if (wrong != 0 || seen.size() != 5 || other != seen)
+      $display("%0d wrong, %p, %p", wrong, seen, other);
+    $display("%0d sizes", seen.size());
+  end
+endmodule
 """}
 
 
