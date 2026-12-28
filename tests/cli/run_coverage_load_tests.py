@@ -224,6 +224,44 @@ def check_unconstructed(r):
     same('saved', load(r.work / 'all.v.json'), want)
 
 
+def check_written_options(r):
+    """Options that the run of the file wrote (19.7.1) stay with an instance
+    that this run does not construct: the threshold of a bin, and a weight of 0
+    of an instance without a bin to count, which makes its coverage 100 %."""
+    source = r.work / 'written.sv'
+    source.write_text('''module top;
+  bit [3:0] a;
+  covergroup c; p: coverpoint a { bins v[] = {[0:3]}; } endgroup
+  covergroup e; p: coverpoint a { ignore_bins all = {[0:15]}; } endgroup
+  covergroup z; endgroup
+  c g;
+  e h;
+  z i;
+  initial begin
+    if ($test$plusargs("make")) begin
+      g = new; h = new; i = new;
+      g.p.option.at_least = 2; h.option.weight = 0;
+      a = 1; g.sample(); g.sample(); a = 2; g.sample(); h.sample();
+    end
+    else $load_coverage_db("written.json");
+    $display("%0.2f %0.2f", $get_coverage(), c::get_coverage());
+  end
+endmodule
+''')
+    made, _ = r.run('written', source, '+make', out='written.json')
+    text, lines = r.run('written', source, out='written.l.json')
+    assert not lines and text == made, (lines, text, made)
+    doc = load(r.work / 'written.json')
+    assert [p['at_least'] for p in doc['points']] == [2] * 4, doc['points']
+    assert [i['percentage'] for i in doc['instances']] == [25, 100, 0], doc['instances']
+    same('written options', load(r.work / 'written.l.json'), doc)
+    # An instance without a coverpoint has no row but its own, which comes once.
+    doc['instances'].append(doc['instances'][-1])
+    (r.work / 'written.json').write_text(json.dumps(doc))
+    _, lines = r.run('an instance without items twice', source)
+    assert len(lines) == 1 and 'malformed' in lines[0], lines
+
+
 def check_places(r):
     """The forms of the name and the places of the call."""
     source = r.work / 'places.sv'
@@ -377,10 +415,20 @@ endmodule
                 "faults.sv:9:9: warning: $load_coverage_db cannot read 'bad.json'; no coverage is loaded"), lines
     # The counts stay at the largest number.
     doc = json.loads(text)
-    doc['points'][1]['hits'] = (1 << 64) - 1
+    # One bin has a hit of the run, and the other none; the file is read twice.
+    for point in doc['points'][1:3]:
+        point['hits'] = (1 << 64) - 1
     (r.work / 'bad.json').write_text(json.dumps(doc))
     r.run('most', source, '+read', out='out.json')
-    assert [p['hits'] for p in load(r.work / 'out.json')['points'][:3]] == [0, (1 << 64) - 1, 0]
+    assert [p['hits'] for p in load(r.work / 'out.json')['points'][:4]] == \
+        [0, (1 << 64) - 1, (1 << 64) - 1, 0]
+
+
+def counts_by_instance(doc):
+    out = {}
+    for p in doc['points']:
+        out.setdefault(tuple(p['instance']), []).append(p['hits'])
+    return out
 
 
 def check_other_bins(r):
@@ -394,18 +442,19 @@ def check_other_bins(r):
     _, lines = r.run('other', source, '+samples=2', '+larger', '+load=20', '+file=o.1.json', out='o.l.json')
     assert len(lines) == 1 and "has other bins for an instance of 'top.k0.c'" in lines[0], lines
     same('present', load(r.work / 'o.l.json'), own)
-    # It is constructed later: its counts are left out, with a warning at the constructor.
-    _, lines = r.run('other', source, '+samples=2', '+larger', '+load=0', '+file=o.1.json', out='o.l.json')
-    assert len(lines) == 1 and 'other.sv:9:' in lines[0] and \
-        'warning: $load_coverage_db has read other bins for this covergroup instance' in lines[0], lines
-    have, before = load(r.work / 'o.l.json'), load(r.work / 'o.1.json')
-    for doc in (have, own, before):
-        doc['by'] = {}
-        for p in doc['points']:
-            doc['by'].setdefault(tuple(p['instance']), []).append(p['hits'])
-    (first, second) = sorted(own['by'])
-    assert have['by'][first] == own['by'][first]
-    assert have['by'][second] == [x + y for x, y in zip(own['by'][second], before['by'][second])]
+    # It is constructed later: its counts are left out, with a warning at the constructor,
+    # whichever of the two has more bins.
+    smaller = load(r.work / 'o.1.json')
+    for mine, options, others in ((own, ['+larger'], smaller), (smaller, [], own)):
+        (r.work / 'o.f.json').write_text(json.dumps(others))
+        samples = '+samples=2' if options else '+samples=1'
+        _, lines = r.run('other', source, samples, *options, '+load=0', '+file=o.f.json', out='o.l.json')
+        assert len(lines) == 1 and 'other.sv:9:' in lines[0] and \
+            'warning: $load_coverage_db has read other bins for this covergroup instance' in lines[0], lines
+        have, run, before = (counts_by_instance(doc) for doc in (load(r.work / 'o.l.json'), mine, others))
+        first, second = sorted(run)
+        assert have[first] == run[first]
+        assert have[second] == [x + y for x, y in zip(run[second], before[second])]
 
 
 def main():
@@ -423,6 +472,7 @@ def main():
 
         jobs = [(name, check_kind, name) for name in KINDS]
         jobs += [('unconstructed', check_unconstructed), ('places', check_places),
+                 ('written options', check_written_options),
                  ('faults', check_faults), ('other bins', check_other_bins)]
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             list(pool.map(job, jobs))

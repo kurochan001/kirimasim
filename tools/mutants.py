@@ -9487,7 +9487,8 @@ MUTANTS = [
      "        if (handle) continue;\n"
      "        const auto at = coverage.expect(type, instances[k]);\n"),
     ("coverage load: a count past the largest one wraps", "src/kernel/coverage_load.cpp",
-     "*count = hits > most - *count ? most : *count + hits;", "*count += hits;"),
+     "*count = hits > most - *count ? most : *count + hits;",
+     "*count = hits > most ? most : *count + hits;"),
     ("coverage load: a construction starts from no counts", "src/kernel/coverage.cpp",
      "            instance.counts = std::move(waiting.counts);\n", "            {}\n"),
     ("coverage load: a construction takes the counts of other bins", "src/kernel/coverage.cpp",

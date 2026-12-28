@@ -401,6 +401,18 @@ RUNS = {
     one('{1}, '{1}, '{4'b10z0}, 10);
     $display;
   end""", 0, " 50.00 33.33 0.00 0.00\n 33.33 0.00 33.33 33.33\n", []),
+    # Two arrays that hold the same values together, divided in two ways.
+    'arrays_divided': ("""
+  covergroup cg(int q[$], int r[$]);
+    coverpoint x { bins v = q; bins w = r; }
+  endgroup
+  cg c, d;
+  initial begin
+    c = new('{1, 2}, '{3}); d = new('{1}, '{2, 3});
+    x = 2; c.sample(); d.sample();
+    x = 3; c.sample(); d.sample();
+    $display("%0.2f %0.2f", c.get_inst_coverage(), d.get_inst_coverage());
+  end""", 0, "100.00 50.00\n", []),
     # The formals have their own types: an array of a bound loses elements, and
     # a dynamic array takes a queue.
     'arrays_of_other_types': ("""
