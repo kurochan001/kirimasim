@@ -103,6 +103,8 @@ class Leaf:
             return f'printf("{label} %c\\n", "{STATES}"[{place}]);'
         form = {"s": "%lld", "u": "%llu", "r": "%g", "t": "%s"}[self.kind]
         cast = {"s": "(long long)", "u": "(unsigned long long)", "r": "(double)", "t": ""}[self.kind]
+        if self.c == "char":
+            cast += "(signed char)"  # A plain char has no sign in Linux on AArch64.
         return f'printf("{label} {form}\\n", {cast}{place});'
 
 
