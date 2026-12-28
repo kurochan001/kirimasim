@@ -618,13 +618,18 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         // Preponed samples. The body runs on those values when
                         // the attempt evaluates this predicate (16.5.1, 16.6).
                         const auto& fn = definitionOf(*std::get<0>(called.subroutine));
-                        if (called.thisClass() || fn.flags.has(ast::MethodFlags::DPIImport))
-                            unsupported(at, "a sampled call of a method or an imported function");
+                        if (called.thisClass()) unsupported(at, "a sampled call of a method");
+                        // An import has no body to ask; `pure` says it (35.5.2).
+                        const bool import = fn.flags.has(ast::MethodFlags::DPIImport);
+                        if (import && !fn.flags.has(ast::MethodFlags::Pure))
+                            unsupported(at, "a sampled call of an imported function that is not "
+                                            "pure");
                         for (const auto* arg : fn.getArguments())
                             if (arg->direction != ast::ArgumentDirection::In ||
                                 !(arg->getType().isIntegral() || arg->getType().isFloating()))
                                 unsupported(at, "a sampled function argument other than an "
                                                 "integral or real input");
+                        if (import) break;
                         const auto id = predicateFunction(subroutineOf(fn, at));
                         if (!id)
                             unsupported(at,

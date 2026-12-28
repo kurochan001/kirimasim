@@ -34,6 +34,16 @@ bool propertyMathOp(const Instr& in) {
     }
 }
 
+bool propertyImport(const Instr& in) {
+    constexpr std::size_t kArguments = 3;  // After the call, the C name and the signature.
+    return in.op == Op::Syscall && in.type.kind != TypeKind::Void &&
+           in.operands.size() >= kArguments && in.operands.front().kind == Operand::Kind::Text &&
+           in.operands.front().text == "$dpi.call" &&
+           std::all_of(in.operands.begin() + kArguments, in.operands.end(), [](const auto& arg) {
+               return arg.kind == Operand::Kind::Temp || arg.kind == Operand::Kind::Const;
+           });
+}
+
 bool isClockingInput(const Design& design, SlotId slot) {
     return std::ranges::any_of(design.clockingBlocks, [&](const ClockingBlock& block) {
         return std::ranges::any_of(block.inputs,

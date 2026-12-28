@@ -87,6 +87,10 @@ inline bool propertyTime(const Instr& in) {
 /// its arguments alone (20.5, 20.8).
 bool propertyMathOp(const Instr& in);
 
+/// A call of an imported function that gives a value and takes only values:
+/// one that `front` finds declared pure (16.6, 35.5.2).
+bool propertyImport(const Instr& in);
+
 /// An operation that asks a container for its size, an element or a key.
 bool propertyContainerOp(const Instr& in);
 

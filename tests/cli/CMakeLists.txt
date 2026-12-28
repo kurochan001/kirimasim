@@ -560,6 +560,10 @@ if(KIRIMASIM_WITH_DPI)
             --kirimasim $<TARGET_FILE:kirimasim> --cc "${CMAKE_C_COMPILER}"
             --include ${PROJECT_SOURCE_DIR}/src/kernel/include)
     set_tests_properties(cli/dpi_aggregates PROPERTIES LABELS Cli TIMEOUT 300)
+    add_test(NAME cli/dpi_pure_operands
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_pure_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --cc "${CMAKE_C_COMPILER}")
+    set_tests_properties(cli/dpi_pure_operands PROPERTIES LABELS Cli TIMEOUT 300)
 endif()
 
 add_test(NAME cli/options

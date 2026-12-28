@@ -34,6 +34,7 @@
 - static のプロパティを `rand` や `randc` にできます。クラスのすべてのオブジェクトで 1 つの変数、モード、巡回になり、`randomize(s)` は static のプロパティも受け取ります（18.4.2、18.6.3、18.8、18.11、#462。[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 - イベントやシーケンスの `e.triggered` を、継続代入、入力ポートの実引数、`always_comb` と `always_latch`、そこから呼ぶ関数、`@*` の文で読めます（9.2.2.2、15.5.3、16.13.6、#463。[SCHEDULER_SPEC](docs/spec/SCHEDULER_SPEC.ja.md) 9.5）。
 - アサーションのオペランドとローカル変数に、`real`、`realtime`、`shortreal` を使えるようになりました。例：`(1, t = $realtime) |=> ($realtime - t) inside {[9.9:10.1]}`、`$past(voltage) < 1.8`。20.5 と 20.8 の関数も使えます。手続きの中のアサーションが保つ値も同じです（16.5.1、16.10、16.14.6.1、#465。[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
+- `pure` を付けてインポートした DPI-C の関数を、アサーションとサンプル値関数の中で呼べます（16.6、35.5.2、#466。[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 
 ### 変更
 

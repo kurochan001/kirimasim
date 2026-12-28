@@ -5090,8 +5090,8 @@ private:
                                         containers &&
                                         (propertyContainerOp(ins) || ins.op == Op::DesignError);
                                     if (!staticIntegralConditionOp(ins.op) && !countsBits(ins) &&
-                                        !propertyTime(ins) && !propertyMathOp(ins) && !call &&
-                                        !container)
+                                        !propertyTime(ins) && !propertyMathOp(ins) &&
+                                        !propertyImport(ins) && !call && !container)
                                         bad("concurrent property guard must be a pure expression");
                                     // Such a property takes a step later.
                                     if (future && propertyTime(ins))
