@@ -13668,10 +13668,9 @@ MUTANTS = [
      "std::system(text ? text->c_str() : \"\")"),
     ("$system: a call without --allow-system gives 0 and goes on",
      "src/vm/vm.cpp",
-     "p, in, \"$system runs a command of the host; the run needs --allow-system\");\n"
-     "                    return false;\n",
-     "p, in, \"$system runs a command of the host; the run needs --allow-system\");\n"
-     "                    return true;\n"),
+     '                    designErrorIn(\n                        p, in, "$system runs a command of the host; '
+     'the run needs --allow-system");\n                    return false;\n',
+     "                    temp(in.result) = {};\n                    return true;\n"),
     ("$system: the driver does not pass --allow-system on",
      "src/driver/main.cpp",
      "    if (o.allowSystem) context.files().allowCommands();\n",
