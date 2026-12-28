@@ -225,6 +225,46 @@ endmodule
     EXPECT_EQ(commits,
               (std::vector<std::pair<std::uint64_t, char>>{{0, 'x'}, {3, '0'}, {24, '1'}}));
 }
+// A member of a virtual interface is reached through a reference, which only
+// reads a net (25.9): a write or another holder of it is refused.
+TEST(ModulePathObservation, AReferenceToANetWithStrengthOnlyReads) {
+    namespace sir = kirimasim::sir;
+    Temporary tmp;
+    ASSERT_FALSE(tmp.directory.empty());
+    const auto source = tmp.directory / "top.sv";
+    std::ofstream(source) << R"(interface bus;wire[1:0]n;assign n=1;endinterface
+module top;bus b();virtual bus v=b;logic[1:0]x;wire o;tranif1 t(o,b.n[0],1'b1);
+initial begin #1;x=v.n;x=v.n;end
+endmodule
+)";
+    auto compiled = kirimasim::front::compile(std::vector<std::string>{source.string()});
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    EXPECT_TRUE(sir::verify(compiled.design()).empty());
+    for (const auto op : {sir::Op::StoreRef, sir::Op::NbaRef, sir::Op::RefMake}) {
+        auto design = compiled.design();
+        bool changedIr = false;
+        for (auto& process : design.processes)
+            for (auto& block : process.blocks) {
+                const auto load =
+                    std::ranges::find(block.instrs, sir::Op::LoadRef, &sir::Instr::op);
+                if (changedIr || load == block.instrs.end()) continue;
+                changedIr = true;
+                sir::Instr use = *load;
+                use.op = op;
+                if (op != sir::Op::RefMake) {
+                    use.type = sir::voidType();
+                    use.result = sir::TempId{sir::kNone};
+                    use.operands.push_back(sir::Operand::temp(load->result));
+                }
+                block.instrs.insert(load + 1, use);
+            }
+        ASSERT_TRUE(changedIr);
+        EXPECT_TRUE(std::ranges::any_of(sir::verify(design), [](const auto& e) {
+            return e.message.find("strength net operand must be read-only") != std::string::npos;
+        }));
+    }
+}
+
 TEST(ModulePathObservation, VpiBothPortNamesFormattingAndWaveformSeeCommittedPathSnapshot) {
     observePath(false);
 }

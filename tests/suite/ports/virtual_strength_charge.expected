@@ -1,0 +1,40 @@
+initial read: 0 0110 1 1 0
+initial call 00110110
+initial force: 1 0110 1 1 0
+initial release: 0 0110 1 1 0
+initial bit: 0 0010 0 1 0
+initial bit off: 0 0110 1 1 0
+initial whole: 0 1001 0 1 0
+initial whole off: 0 0110 1 1 0
+initial event: 1 0001 0 0 0
+initial wait: 0 1100 1 0 0
+task read: 0 0110 1 1 1
+task call 00110111
+task force: 1 0110 1 1 1
+task release: 0 0110 1 1 1
+task bit: 0 0010 0 1 1
+task bit off: 0 0110 1 1 1
+task whole: 0 1001 0 1 1
+task whole off: 0 0110 1 1 1
+task event: 1 0001 0 0 1
+task wait: 0 1100 1 0 1
+method read: 0 0110 1 1 0
+method call 00110110
+method force: 1 0110 1 1 0
+method release: 0 0110 1 1 0
+method bit: 0 0010 0 1 0
+method bit off: 0 0110 1 1 0
+method whole: 0 1001 0 1 0
+method whole off: 0 0110 1 1 0
+method event: 1 0001 0 0 0
+method wait: 0 1100 1 0 0
+fork read: 0 0110 1 1 1
+fork call 00110111
+fork force: 1 0110 1 1 1
+fork release: 0 0110 1 1 1
+fork bit: 0 0010 0 1 1
+fork bit off: 0 0110 1 1 1
+fork whole: 0 1001 0 1 1
+fork whole off: 0 0110 1 1 1
+fork event: 1 0001 0 0 1
+fork wait: 0 1100 1 0 1

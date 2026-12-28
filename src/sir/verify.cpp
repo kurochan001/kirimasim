@@ -326,6 +326,37 @@ bool readOnlyForeignNetReference(const Body& body, const Instr& in) {
     return true;
 }
 
+/// A reference to a net that the body only reads through: a member of a virtual
+/// interface (25.9), which a frame variable holds. No procedure assigns a net,
+/// and an override names the slot itself.
+bool readOnlyNetReference(const Body& body, const Instr& in) {
+    if (in.op != Op::RefMake || in.result == kNone) return false;
+    const auto reads = [](Op op) { return op == Op::LoadRef || op == Op::LoadRefElem; };
+    std::vector<std::uint32_t> holders;
+    bool used = false;
+    const auto everyUse = [&](Operand::Kind kind, std::uint32_t id, const auto& allowed) {
+        for (const auto& block : *body.blocks)
+            for (const auto& consumer : block.instrs)
+                for (std::size_t i = 0; i < consumer.operands.size(); ++i)
+                    if (consumer.operands[i].kind == kind && consumer.operands[i].id == id &&
+                        !allowed(consumer, i))
+                        return false;
+        return true;
+    };
+    return everyUse(Operand::Kind::Temp, in.result.index(),
+                    [&](const Instr& use, std::size_t i) {
+                        used = true;
+                        if (use.op != Op::Fstore) return i == 0 && reads(use.op);
+                        holders.push_back(use.operands[0].id);
+                        return i == 1;
+                    }) &&
+           used && std::ranges::all_of(holders, [&](std::uint32_t frame) {
+               return everyUse(Operand::Kind::Frame, frame, [&](const Instr& use, std::size_t i) {
+                   return i == 0 && (use.op == Op::Fstore || reads(use.op));
+               });
+           });
+}
+
 /// What all declarations of one C name agree on (35.4): the codes, the sizes
 /// that a declaration gives, and the number of dimensions of an open array.
 struct DpiSignature {
@@ -3089,7 +3120,8 @@ private:
                 continue;
             bool readOnly = in.op == Op::Load || in.op == Op::LoadElem ||
                             in.op == Op::StrengthLoad || in.op == Op::WaitEvent;
-            if (i == 0 && readOnlyForeignNetReference(body, in)) readOnly = true;
+            if (i == 0 && (readOnlyForeignNetReference(body, in) || readOnlyNetReference(body, in)))
+                readOnly = true;
             if ((in.op == Op::Call || in.op == Op::CallTask) && !ops.empty() &&
                 ops[0].kind == Operand::Kind::Subroutine && ops[0].id < d_.subroutines.size() &&
                 i > 0 && i <= d_.subroutines[ops[0].id].params.size()) {
