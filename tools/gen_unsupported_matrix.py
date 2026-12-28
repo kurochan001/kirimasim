@@ -41,7 +41,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "cli"
 NAME = "unsupported_matrix"
 # The version of the source-generation rules below. Raise it when sources change.
-VERSION = 25
+VERSION = 26
 # Historical inputs retained after their mechanisms become implemented.
 # Acceptance, stdout and diagnostics are checked by the CLI runner.
 ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_types", "alias_apart", "associative_display_p", "stream_with", "display_p", "port_inout_part", "net_port_meet_width_top", "net_port_meet_width_generate", "net_port_meet_width_instance", "net_port_meet_wired_top", "net_port_meet_wired_generate", "net_port_meet_wired_instance", "net_port_meet_tri0_top", "net_port_meet_tri0_generate", "net_port_meet_tri0_instance", "net_port_meet_array_top", "net_port_meet_array_generate", "net_port_meet_array_instance", "always_ff_expression", "disable_fork_block", "nonblocking_delay_index", "member_run_time_bit", "event_named_iff", "intra_delay_array", "fork_declaration",
@@ -63,7 +63,7 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "force_port_net",
             # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
             "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p", "fixed_rows_associative",
-            "fixed_rows_order", "fixed_rows_two_dimensions",
+            "fixed_rows_order", "fixed_rows_two_dimensions", "fixed_rows_real",
             "fixed_rows_to_other_kind", "fixed_rows_element_ref", "parameter_struct_index",
             # Step T (13.5.2, SIR_SPEC.md 5.8).
             "property_ref",
@@ -74,7 +74,7 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             # without a type parameter (15.4.9, SIR_SPEC.md 7.8).
             "argument_ref_class_element", "mailbox_variable",
             # Messages with fixed-size arrays (15.4, SIR_SPEC.md 7.8).
-            "mailbox_array", "mailbox_struct_array",
+            "mailbox_array", "mailbox_struct_array", "mailbox_container_array",
             # ->> after an event control (15.5.1).
             "trigger_event_control",
             # Functions that return containers of structures (13.4.1, SIR_SPEC.md 8).
@@ -256,6 +256,8 @@ ITEMS = [
     ("fixed_rows_real", "real «»x[][2];",
      "fixed dynamic-array row with this size or element type"),
     ("fixed_rows_associative", "int «»x[string][2];", "type 'int$[0:1]'"),
+    ("fixed_rows_records", "typedef struct { int a; string s; } s_t;\n  s_t «»x[$][2];",
+     "fixed dynamic-array row with this size or element type"),
     ("sequence_declaration", "logic sa, sb;\n  sequence «»sq; sa ##1 sb; endsequence",
      "sequence declaration"),
     # Sampled operands (ASSERTION_COVERAGE_SPEC.md, the item of that name).
