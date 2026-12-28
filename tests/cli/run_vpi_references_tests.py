@@ -117,6 +117,76 @@ module top; bus one(); child u(one, one, one.d); initial $uses("top.u", "top.u.i
                   "limited use ports vpiPort:limited below"]
 
 
+# The declared range of an array of interfaces and that of the port that takes it.
+RANGES = ("2", "1:0", "0:1", "1:2", "2:1", "-1:0")
+
+
+def bounds(written):
+    left, _, right = written.partition(":")
+    return (int(left), int(right)) if right else (0, int(left) - 1)
+
+
+def indices(left, right):
+    return range(left, right + 1) if left <= right else range(left, right - 1, -1)
+
+
+def arrays():
+    """37.11, 37.15: the ports that take one array of interfaces have the array itself as their
+    actual object, whichever their own range is, and those that take one part of it have one."""
+    declared, given, ports, lines, first = [], [], [], [], {}
+
+    def taken(scope, port, name, left, right, elements, named, view="bus"):
+        array = first.setdefault(name, f"{scope}.{port}")
+        lines.append(f"{scope}.{port} of {view} vpiInterfaceArray {name} (top.{name}) in top size "
+                     f"{len(elements)} [{left}:{right}] named {named} as {array}:"
+                     + "".join(f" top.{e}" for e in elements))
+
+    for i, written in enumerate(RANGES):
+        declared.append(f"bus s{i}[{written}]();")
+        for j, own in enumerate(RANGES):
+            ports.append(f"bus p{i}_{j}[{own}]")
+            given.append(f"s{i}")
+            taken("top.u", f"p{i}_{j}", f"s{i}", *bounds(written),
+                  [f"s{i}[{k}]" for k in indices(*bounds(written))], 1)
+    declared += ["bus four[4]();", "bus down[4:1]();", "bus grid[2][3:1]();"]
+    whole = [("four", 0, 3, [f"four[{k}]" for k in range(4)], 1),
+             ("grid", 0, 1, [f"grid[{i}][{k}]" for i in range(2) for k in (3, 2, 1)], 1)]
+    parts = [("four[1:2]", 1, 2, ["four[1]", "four[2]"], 0),
+             ("four[2:3]", 2, 3, ["four[2]", "four[3]"], 0),
+             ("down[3:2]", 3, 2, ["down[3]", "down[2]"], 0),
+             ("grid[1]", 3, 1, ["grid[1][3]", "grid[1][2]", "grid[1][1]"], 0)]
+    forms = {"grid": "[0:1][3]", "grid[1]": "[3]", "four": "[4]"}
+    for kind, view, written in (("bus", "bus", "bus"), ("any", "bus", "interface"),
+                                ("view", "m", "bus.m")):
+        for n, (name, *shape) in enumerate(whole + parts):
+            # Two ports with one range, and one with the other direction.
+            for m, own in enumerate((forms.get(name, "[2]"),) * 2 + (("[1:0]",) if name not in forms
+                                                                    else ())):
+                ports.append(f"{written} {kind}{n}_{m}{own}")
+                given.append(name)
+                taken("top.u", f"{kind}{n}_{m}", name, *shape, view=view)
+    # Ports of one name in two instances, and the ports below them.
+    declared += ["bus x[2](), y[2]();", "around one(x, y);", "around two(y, x);",
+                 "watcher other(x);"]
+    for scope, pair in (("top.one", "xy"), ("top.two", "yx")):
+        for at, port in ((scope, "ab"), (f"{scope}.inner", "ba")):
+            for own, name in zip(port, pair if port == "ab" else pair[::-1]):
+                taken(at, own, name, 0, 1, [f"{name}[0]", f"{name}[1]"], 1)
+    taken("top.other", "a", "x", 0, 1, ["x[0]", "x[1]"], 1)
+    text = f"""interface bus; logic d; modport m(input d); endinterface
+module child({", ".join(ports)}); endmodule
+module leaf(bus b[2:1], bus a[2]); endmodule
+module around(bus a[2], bus b[1:0]); leaf inner(b, a); endmodule
+program watcher(bus a[2]); endprogram
+module top;
+  {" ".join(declared)}
+  child u({", ".join(given)});
+  initial $arrays("top.u", "top.one", "top.one.inner", "top.two", "top.two.inner", "top.other");
+endmodule
+"""
+    return text, lines
+
+
 def values():
     text = """module child(ref int r, ref int a[2]); initial #2 r = r + 1; endmodule
 module top; int v = 3, list[2] = '{7, 8}; child u(v, list);
@@ -146,4 +216,5 @@ endmodule
 if __name__ == "__main__":
     sys.exit(vpi_designs.main(__doc__, "references", {
         "ports": ports(), "parts": parts(), "uses": uses(), "interfaces": interfaces(),
+        "arrays": arrays(),
         "values": values(), "arguments": arguments()}))

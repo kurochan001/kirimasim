@@ -9,6 +9,8 @@
  *             part of and what it stands for
  * $uses       what uses each port of an instance, the port itself, and the ports below
  * $met        the drivers, the loads and the ports of a variable
+ * $arrays     the array of interfaces that each port of an instance takes, with its elements,
+ *             whether its full name leads to it, and the first port that takes the same one
  * $argument   its argument, before and after it writes 9 to it
  * $watch      the element 1 of the port `a` of an instance, a value written to the port `r`, and
  *             a callback on the changes of that port */
@@ -189,6 +191,50 @@ static void watch(vpiHandle scope) {
         }
     }
 }
+static void arrays(vpiHandle scope) {
+    static vpiHandle taken[100];
+    static char names[100][80];
+    static int count;
+    vpiHandle all = vpi_iterate(vpiPort, scope), port, elements, one;
+    while (all && (port = vpi_scan(all))) {
+        vpiHandle array = vpi_handle(vpiActual, vpi_handle(vpiLowConn, port));
+        vpiHandle outside = vpi_handle(vpiHighConn, port);
+        s_vpi_value left = {vpiIntVal, {0}}, right = {vpiIntVal, {0}};
+        vpiHandle found = vpi_handle_by_name(vpi_get_str(vpiFullName, array), NULL);
+        int first = 0;
+        if (is_reference(outside)) outside = vpi_handle(vpiActual, outside);
+        if (!vpi_compare_objects(array, outside)) put("another outside, ");
+        snprintf(names[count], sizeof names[0], "%s.", vpi_get_str(vpiFullName, scope));
+        strncat(names[count], vpi_get_str(vpiName, port), 30);
+        taken[count] = array;
+        while (first < count && !vpi_compare_objects(taken[first], array)) ++first;
+        vpi_get_value(vpi_handle(vpiLeftRange, array), &left);
+        vpi_get_value(vpi_handle(vpiRightRange, array), &right);
+        put(names[count++]);
+        put(" of ");
+        put(vpi_get_str(vpiDefName, vpi_handle(vpiLowConn, port)));
+        put(" ");
+        put(vpi_get_str(vpiType, array));
+        put(" ");
+        put(vpi_get_str(vpiName, array));
+        put(" (");
+        put(vpi_get_str(vpiFullName, array));
+        put(") in ");
+        put(vpi_get_str(vpiFullName, vpi_handle(vpiInstance, array)));
+        vpi_printf("%s size %d [%d:%d] named %d as %s:", line, (int)vpi_get(vpiSize, array),
+                   (int)left.value.integer, (int)right.value.integer,
+                   (int)vpi_compare_objects(found, array), names[first]);
+        line[0] = 0;
+        elements = vpi_iterate(vpiInstance, array);
+        while (elements && (one = vpi_scan(elements))) {
+            put(" ");
+            put(vpi_get_str(vpiFullName, one));
+            if (!vpi_compare_objects(vpi_handle_by_name(vpi_get_str(vpiFullName, one), NULL), one))
+                put("?");
+        }
+        flush();
+    }
+}
 static void task(const char* name, PLI_INT32 (*calltf)(PLI_BYTE8*), void* data) {
     s_vpi_systf_data d = {vpiSysTask, 0, (PLI_BYTE8*)name, calltf, NULL, NULL, (PLI_BYTE8*)data};
     vpi_register_systf(&d);
@@ -198,6 +244,7 @@ static void start(void) {
     task("$names", each, (void*)names);
     task("$uses", each, (void*)uses);
     task("$met", each, (void*)met);
+    task("$arrays", each, (void*)arrays);
     task("$watch", each, (void*)watch);
     task("$argument", argument, NULL);
 }

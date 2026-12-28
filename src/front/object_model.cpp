@@ -338,6 +338,8 @@ private:
     /// The name of an interface port inside its module.
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::InterfacePortSymbol*, Row> references_;
+    /// The parts of arrays of interfaces that ports take, by their elements.
+    std::map<std::vector<const ast::Symbol*>, Row> partArrays_;
     /// The array types without a typedef: what an element and an index are,
     /// the kind of array, and its bounds.
     std::map<std::tuple<Row, Row, ast::SymbolKind, std::int32_t, std::int32_t>, Row> arrays_;
@@ -3440,6 +3442,30 @@ private:
         attributes(row, symbol);
         return row;
     }
+    /// The elements of an array with their indices, from the left bound; slang
+    /// has them from the lower.
+    static std::vector<std::pair<std::int32_t, const ast::Symbol*>>
+    fromLeft(const slang::ConstantRange& range, std::span<const ast::Symbol* const> elements) {
+        std::vector<std::pair<std::int32_t, const ast::Symbol*>> found;
+        for (const auto* element : elements)
+            found.emplace_back(range.lower() + static_cast<std::int32_t>(found.size()), element);
+        if (range.left > range.right) std::ranges::reverse(found);
+        return found;
+    }
+    /// The size and the ranges of an array of instances.
+    void arrayBounds(Row row, std::span<const slang::ConstantRange> ranges, std::size_t size,
+                     slang::SourceLocation at, Row scope) {
+        number(row, vpi::Size, static_cast<std::int64_t>(size));
+        for (const auto& range : ranges) {
+            const auto bounds = make(vpi::Range, at, scope);
+            link(bounds, vpi::LeftRange, integer(range.left, at, scope));
+            link(bounds, vpi::RightRange, integer(range.right, at, scope));
+            number(bounds, vpi::Size, range.width());
+            link(row, 0, bounds);
+        }
+        link(row, vpi::LeftRange, integer(ranges.front().left, at, scope));
+        link(row, vpi::RightRange, integer(ranges.front().right, at, scope));
+    }
     // 37.11: an array holds its elements, and each element its index.
     void instanceArray(const ast::InstanceArraySymbol& array, Row scope) {
         std::vector<const ast::Symbol*> elements;
@@ -3448,17 +3474,13 @@ private:
         const auto collect = [&](const auto& self, const ast::InstanceArraySymbol& level,
                                  std::size_t depth, const std::vector<std::int32_t>& at) -> void {
             if (ranges.size() == depth) ranges.push_back(level.range);
-            for (std::size_t i = 0; i < level.elements.size(); ++i) {
-                // From the left bound; slang has the elements from the lower.
-                const auto step = static_cast<std::int32_t>(i);
-                const bool up = level.range.left <= level.range.right;
+            for (const auto& [last, element] : fromLeft(level.range, level.elements)) {
                 auto index = at;
-                index.push_back(up ? level.range.left + step : level.range.left - step);
-                const auto& element = *level.elements[up ? i : level.elements.size() - 1 - i];
-                if (element.kind == ast::SymbolKind::InstanceArray)
-                    self(self, element.as<ast::InstanceArraySymbol>(), depth + 1, index);
+                index.push_back(last);
+                if (const auto* inner = element->as_if<ast::InstanceArraySymbol>())
+                    self(self, *inner, depth + 1, index);
                 else {
-                    elements.push_back(&element);
+                    elements.push_back(element);
                     indices.push_back(std::move(index));
                 }
             }
@@ -3485,16 +3507,7 @@ private:
         const auto row = declared(path, type, array.location);
         rows_[row].scope = scope;
         rows_[row].name = array.name;
-        number(row, vpi::Size, static_cast<std::int64_t>(elements.size()));
-        for (const auto& range : ranges) {
-            const auto bounds = make(vpi::Range, array.location, scope);
-            link(bounds, vpi::LeftRange, integer(range.left, array.location, scope));
-            link(bounds, vpi::RightRange, integer(range.right, array.location, scope));
-            number(bounds, vpi::Size, range.width());
-            link(row, 0, bounds);
-        }
-        link(row, vpi::LeftRange, integer(ranges.front().left, array.location, scope));
-        link(row, vpi::RightRange, integer(ranges.front().right, array.location, scope));
+        arrayBounds(row, ranges, elements.size(), array.location, scope);
         // Detail 1: the connections in the source, which are to the array.
         const auto list = operation(vpi::ListOp, nullptr, array.location, scope, {});
         std::vector<std::vector<const ast::Expression*>> joined;
@@ -3604,6 +3617,80 @@ private:
         rows_[row].scope = holder(symbol);
         return row;
     }
+    static std::int32_t indexIn(const ast::InstanceArraySymbol& array, const ast::Symbol& element) {
+        const auto at = std::ranges::find(array.elements, &element);
+        return array.range.lower() + static_cast<std::int32_t>(at - array.elements.begin());
+    }
+    /// The elements of an array of interfaces, from the lower index of the
+    /// declared array that has them, which is returned. slang gives every port
+    /// that takes one a copy of the array, with the port's own range.
+    static const ast::InstanceArraySymbol*
+    declaredArray(const ast::InstanceArraySymbol& array,
+                  std::vector<const ast::Symbol*>& elements) {
+        for (const auto* element : array.elements) {
+            std::vector<const ast::Symbol*> inner;
+            if (const auto* row = element->as_if<ast::InstanceArraySymbol>())
+                element = declaredArray(*row, inner);
+            if (element == nullptr || element->getParentScope() == nullptr) return nullptr;
+            elements.push_back(element);
+        }
+        if (elements.empty()) return nullptr;
+        const auto* declared =
+            elements.front()->getParentScope()->asSymbol().as_if<ast::InstanceArraySymbol>();
+        if (declared == nullptr) return nullptr;
+        if (indexIn(*declared, *elements.front()) > indexIn(*declared, *elements.back()))
+            std::ranges::reverse(elements);
+        return declared;
+    }
+    /// The array of interfaces that a port takes (37.11, 37.15): the one that
+    /// is declared, or an array of its own for a part of it.
+    Row interfaceArray(const ast::InstanceArraySymbol& array) {
+        std::vector<const ast::Symbol*> elements;
+        const auto* whole = declaredArray(array, elements);
+        if (whole == nullptr) return declared(array, vpi::InterfaceArray);
+        const bool all = elements.size() == whole->elements.size();
+        // The indices of a row of an array of more dimensions, and the array.
+        std::string chosen;
+        const auto* outermost = whole;
+        while (const auto* around =
+                   outermost->getParentScope()->asSymbol().as_if<ast::InstanceArraySymbol>()) {
+            chosen.insert(0, "[" + std::to_string(indexIn(*around, *outermost)) + "]");
+            outermost = around;
+        }
+        if (all && whole == outermost) return declared(*whole, vpi::InterfaceArray);
+        const auto [known, added] = partArrays_.try_emplace(elements, kNoRow);
+        if (!added) return known->second;
+        const auto first = indexIn(*whole, *elements.front());
+        const auto last = indexIn(*whole, *elements.back());
+        const bool up = whole->range.left <= whole->range.right;
+        std::vector<slang::ConstantRange> ranges{up ? slang::ConstantRange{first, last}
+                                                    : slang::ConstantRange{last, first}};
+        if (!all)
+            chosen += "[" + std::to_string(ranges.front().left) + ":" +
+                      std::to_string(ranges.front().right) + "]";
+        const auto scope = holder(*outermost);
+        const auto row = make(vpi::InterfaceArray, whole->location, scope);
+        known->second = row;
+        rows_[row].name = std::string(outermost->name) + chosen;
+        text(row, vpi::FullName, outermost->getHierarchicalPath() + chosen);
+        std::vector<Row> instances;
+        const auto collect = [&](const auto& self, const slang::ConstantRange& range,
+                                 std::span<const ast::Symbol* const> some,
+                                 std::size_t depth) -> void {
+            if (ranges.size() == depth) ranges.push_back(range);
+            for (const auto& [index, element] : fromLeft(range, some)) {
+                if (const auto* inner = element->as_if<ast::InstanceArraySymbol>())
+                    self(self, inner->range, inner->elements, depth + 1);
+                else
+                    instances.push_back(declared(*element, scopeType(*element)));
+            }
+        };
+        collect(collect, ranges.front(), elements, 0);
+        arrayBounds(row, ranges, instances.size(), whole->location, scope);
+        for (const auto one : instances)
+            link(row, 0, one);
+        return row;
+    }
     Row reference(std::string name, const ast::InterfacePortSymbol& port, slang::SourceLocation at,
                   Row scope) {
         const auto [instance, modport] = port.getConnection();
@@ -3616,12 +3703,22 @@ private:
         rows_[row].name = std::move(name);
         number(row, vpi::Generic, generic);
         if (instance == nullptr) return row;
-        const auto actual = declared(*instance, instance->kind == ast::SymbolKind::InstanceArray
-                                                    ? vpi::N(vpi::InterfaceArray)
-                                                    : scopeType(*instance));
-        if (modport == nullptr) {
-            if (const auto* one = instance->as_if<ast::InstanceSymbol>())
-                text(row, vpi::DefName, std::string(one->getDefinition().name));
+        const auto* array = instance->as_if<ast::InstanceArraySymbol>();
+        const auto actual =
+            array != nullptr ? interfaceArray(*array) : declared(*instance, scopeType(*instance));
+        // Detail 6. There is no array of modports: the actual object of a port
+        // that takes the modports of an array is the array.
+        if (modport == nullptr || array != nullptr) {
+            const auto* one = instance;
+            while (const auto* around = one->as_if<ast::InstanceArraySymbol>()) {
+                if (around->elements.empty()) break;
+                one = around->elements.front();
+            }
+            if (modport != nullptr)
+                text(row, vpi::DefName, std::string(modport->name));
+            else if (one->kind == ast::SymbolKind::Instance)
+                text(row, vpi::DefName,
+                     std::string(one->as<ast::InstanceSymbol>().getDefinition().name));
             link(row, vpi::Actual, actual);
             return row;
         }

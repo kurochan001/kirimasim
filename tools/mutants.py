@@ -9948,8 +9948,8 @@ MUTANTS = [
      "syntax != nullptr)"),
     ("VPI scopes: loops share the genvar of a declaration",
      "src/front/object_model.cpp",
-     "if (!added) return known->second;",
-     "static_cast<void>(added);"),
+     "if (!added) return known->second;\n            const auto row = make(vpi::GenVar,",
+     "static_cast<void>(added);\n            const auto row = make(vpi::GenVar,"),
     ("VPI scopes: the global clocking of an instance above",
      "src/front/object_model.cpp",
      "             at = at->asSymbol().getHierarchicalParent())\n            for (const auto& block : at->membersOfType",
@@ -10405,8 +10405,8 @@ MUTANTS = [
      "case vpiStmt: return type == vpiAssignment;"),
     ("VPI model: elements of an array from its left bound",
      "src/front/object_model.cpp",
-     "const bool up = level.range.left <= level.range.right;",
-     "const bool up = true;"),
+     "        if (range.left > range.right) std::ranges::reverse(found);\n",
+     ""),
     ("VPI connections: a port that shares a net gives what is outside",
      "src/kernel/vpi_connect.cpp",
      "const auto known = [&](const Place& seen) { return seen.covers(place); };\n        if (std::ranges::none_of(places, known)) places.push_back(place);",
@@ -13783,6 +13783,57 @@ MUTANTS = [
      "src/front/lower_declared_bins.cpp",
      "            names = names || n.member.kind == ast::SymbolKind::ClassProperty;  // this.K\n",
      ""),
+    ("arrays of interfaces: the elements of a port are in the order of its range",
+     "src/front/object_model.cpp",
+     "            std::ranges::reverse(elements);\n"
+     "        return declared;",
+     "            (void)0;\n"
+     "        return declared;"),
+    ("arrays of interfaces: each port has an array of its own",
+     "src/front/object_model.cpp",
+     "        if (all && whole == outermost) return declared(*whole, vpi::InterfaceArray);\n",
+     "        if (all && whole == outermost) return declared(array, vpi::InterfaceArray);\n"),
+    ("arrays of interfaces: a part of an array is the whole",
+     "src/front/object_model.cpp",
+     "        if (all && whole == outermost) return",
+     "        if (whole == outermost) return"),
+    ("arrays of interfaces: a row of an array is the whole",
+     "src/front/object_model.cpp",
+     "        if (all && whole == outermost) return declared(*whole, vpi::InterfaceArray);\n",
+     "        if (all) return declared(*outermost, vpi::InterfaceArray);\n"),
+    ("arrays of interfaces: each port has the part that it takes to itself",
+     "src/front/object_model.cpp",
+     "        if (!added) return known->second;\n"
+     "        const auto first = indexIn",
+     "        const auto first = indexIn"),
+    ("arrays of interfaces: a part goes up from its lower index",
+     "src/front/object_model.cpp",
+     "std::vector<slang::ConstantRange> ranges{up ? slang::ConstantRange{first, last}\n"
+     "                                                    : slang::ConstantRange{last, first}};",
+     "std::vector<slang::ConstantRange> ranges{slang::ConstantRange{first, last}};\n"
+     "        (void)up;"),
+    ("arrays of interfaces: a part has no elements",
+     "src/front/object_model.cpp",
+     "        for (const auto one : instances)\n"
+     "            link(row, 0, one);\n"
+     "        return row;",
+     "        return row;"),
+    ("arrays of interfaces: the name of a row has no index",
+     "src/front/object_model.cpp",
+     '            chosen.insert(0, "[" + std::to_string(indexIn(*around, *outermost)) + "]");\n',
+     "            (void)around;\n"),
+    ("arrays of interfaces: a port of modports has the name of the interface",
+     "src/front/object_model.cpp",
+     "            if (modport != nullptr)\n"
+     "                text(row, vpi::DefName, std::string(modport->name));\n"
+     "            else if (one->kind",
+     "            if (one->kind"),
+    ("arrays of interfaces: a port of an array has no name of a definition",
+     "src/front/object_model.cpp",
+     "            else if (one->kind == ast::SymbolKind::Instance)\n"
+     "                text(row",
+     "            else if (one == instance && one->kind == ast::SymbolKind::Instance)\n"
+     "                text(row"),
 ]
 
 
