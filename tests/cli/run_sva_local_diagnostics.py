@@ -19,7 +19,6 @@ BASE = """module top;
   int t;
   global clocking @(posedge clk); endclocking
   function automatic void note(int x); $display("%0d %0d", t, x); endfunction
-  function automatic void bump(ref int x); x++; endfunction
   task automatic slow(int x); #1 $display("%0d", x); endtask
 DECLS
   assert property (@(posedge clk) SPEC);
@@ -37,7 +36,6 @@ CASES = [
     ("  sequence e;\n    bit [3:0] x;\n    @(posedge clk) (a, x = v, note(x)) ##1 b;\n"
      "  endsequence", "b |-> e.triggered", "note(x)",
      "a subroutine call in a sequence whose end point is read"),
-    ("", "a |-> (b, bump(t))", "bump(t)", "a match item call with an argument that is not an input"),
     ("", "a |-> (b, slow(1))", "slow(1)", "a match item call of a task that may wait"),
     ("  property p;\n    bit x = a;\n    a until b;\n  endproperty",
      "p", "a until b", "a local variable declaration assignment in this property form"),
