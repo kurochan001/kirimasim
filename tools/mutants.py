@@ -13030,6 +13030,13 @@ MUTANTS = [
     ("random index: front: an index that is none selects an element", "src/front/lower_constraint_names.cpp",
      "    return held ? operation(rows_, CO::CheckedState, result, {chosen, *held}) : chosen;",
      "    return held && result.width == 0 ? operation(rows_, CO::CheckedState, result, {chosen, *held}) : chosen;"),
+    # Constant arrays with storage (tests/cli/run_constant_array_name_tests.py).
+    ("constant arrays: their storage is a variable of VPI", "src/front/lower_foreign.cpp",
+     "        return symbol.isValue() && symbol.kind != ast::SymbolKind::Parameter;",
+     "        return symbol.isValue();"),
+    ("constant arrays: the storage of structures is a variable of VPI", "src/front/lower_foreign.cpp",
+     "if (value == nullptr || !variable(*symbol) || !inLeaves(value->getType()) ||",
+     "if (value == nullptr || !inLeaves(value->getType()) ||"),
     # The modes of the elements of random arrays (tools/gen_element_mode_matrix.py).
     ("element modes: an element has the mode of its array", "src/vm/element_modes.inc",
      "        return array != (at < others.size() && others[at]);",

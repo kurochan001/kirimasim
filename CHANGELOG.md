@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `std::randomize(a, a)`, which names a variable twice, takes it as one random variable. The variable got a value that did not meet the constraints (#453).
 - A fixed-size array written just past the end of a queue, as `q[0] = '{1, 2, 3};` with an empty `int q[$][3]`, is appended (7.10.1); it was ignored with a warning (#454).
 - `` `include "file" `` searches the working directory first, then the directories of `+incdir+` and `-I`, as 22.4 says, and last the directory of the file that includes it. The working directory was not searched, and the last was searched first (#459; [CLI](docs/spec/CLI.md), 2.1).
+- A design with a DPI-C `context` import no longer stops with an internal error when a method reads an array `localparam` of its class at a variable index, and VPI and `uvm_hdl_deposit` no longer change such constants (#460).
 
 ## [0.7.5] - 2026-12-28
 

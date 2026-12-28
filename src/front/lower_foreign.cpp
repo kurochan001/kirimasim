@@ -481,16 +481,22 @@ void Lowerer::buildForeignReflection() {
             reflect(std::move(row));
         }
     }
+    // The storage of a constant array, which an index of the run reads, is no
+    // variable: a parameter is an object of its own (37.28), whose value no
+    // application changes.
+    const auto variable = [](const ast::Symbol& symbol) {
+        return symbol.isValue() && symbol.kind != ast::SymbolKind::Parameter;
+    };
     std::map<std::string, const ast::Symbol*> symbols;
     for (const auto& [symbol, slot] : slots_)
-        if (symbol->isValue() &&
+        if (variable(*symbol) &&
             design_.instance(design_.slot(slot).instance).kind != sir::InstanceKind::Checker)
             symbols.emplace(storedName(symbol->as<ast::ValueSymbol>(), slot), symbol);
     // The declarations whose members have storage, by the name of the first.
     std::map<std::string, const ast::ValueSymbol*> structures;
     for (const auto& [symbol, slot] : structSlots_) {
         const auto* value = symbol->as_if<ast::ValueSymbol>();
-        if (value == nullptr || !inLeaves(value->getType()) ||
+        if (value == nullptr || !variable(*symbol) || !inLeaves(value->getType()) ||
             design_.instance(design_.slot(slot).instance).kind == sir::InstanceKind::Checker)
             continue;
         structures.emplace(storedName(*value, slot), value);

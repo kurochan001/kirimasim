@@ -487,6 +487,10 @@ if(KIRIMASIM_WITH_DPI)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_uvm_hdl_name_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)
     set_tests_properties(cli/uvm_hdl_names PROPERTIES LABELS Cli TIMEOUT 180)
+    add_test(NAME cli/constant_array_names
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constant_array_name_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/constant_array_names PROPERTIES LABELS Cli TIMEOUT 180)
     add_test(NAME cli/dpi_host_services
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_host_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scopes>)
