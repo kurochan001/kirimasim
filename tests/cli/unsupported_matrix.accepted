@@ -13,6 +13,7 @@ associative_display_p
 automatic_in_fork
 automatic_struct_array
 bitstream_cast_literal
+count_dynamic
 disable_fork_block
 display_p
 dpi_c_name
