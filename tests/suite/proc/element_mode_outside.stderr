@@ -1,0 +1,6 @@
+element_mode_outside.sv:27:5: warning: rand_mode of an element that the array does not have is ignored
+element_mode_outside.sv:28:21: warning: rand_mode of an element that the array does not have gives 0
+element_mode_outside.sv:29:5: warning: rand_mode of an element that the array does not have is ignored
+element_mode_outside.sv:30:21: warning: rand_mode of an element that the array does not have gives 0
+element_mode_outside.sv:31:5: warning: rand_mode of an element that the array does not have is ignored
+element_mode_outside.sv:33:5: warning: rand_mode of an element that the array does not have is ignored

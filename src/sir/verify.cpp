@@ -3437,6 +3437,9 @@ private:
             case Op::ObjectSeed:
             case Op::ObjectRandstate:
             case Op::ObjectRandstateSet:
+            case Op::ObjectElementMode:
+            case Op::ObjectElementModeSet:
+            case Op::ObjectElementModeResize:
             case Op::ObjectRead:
             case Op::ObjectWrite:
             case Op::ObjectRef:

@@ -413,6 +413,18 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
             declareCycle(cls, leaf, property.location);
         }
     }
+    for (std::size_t k = 0; k < variables.size(); ++k) {
+        // The elements of an array have modes of their own (18.8), which are
+        // kept by position: those of an associative array have none.
+        const auto& array = cls.fields[variables[k]];
+        const bool positions = !array.dims.empty() || (sir::isContainer(array.type) &&
+                                                       array.type.kind != sir::TypeKind::Assoc);
+        if (!positions) continue;
+        if (set.elementModes.empty()) set.elementModes.resize(variables.size(), sir::kNone);
+        set.elementModes[k] = static_cast<std::uint32_t>(cls.fields.size());
+        const auto marks = queueOf(sir::u2(1), type.location);
+        cls.fields.push_back({"$rand_mode." + std::to_string(variables[k]), marks, {}, sir::kNone});
+    }
     const auto bits = [](std::size_t n) {
         return sir::u2(static_cast<std::uint32_t>(std::max<std::size_t>(n, 1)));
     };
@@ -520,24 +532,35 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
         symbol = namedSymbol(subject);
     }
     // A member of an unpacked structure has a mode of its own, and the
-    // structure those of its random members (18.4, 18.8).
+    // structure those of its random members (18.4, 18.8). So has an element
+    // of an array, which its indices name.
     std::uint32_t member = 0;
-    const auto* part = &subject;
-    while (variable && symbol != nullptr && symbol->kind == ast::SymbolKind::Field) {
-        const auto& access = part->as<ast::MemberAccessExpression>();
-        const auto record = recordOf(*access.value().type);
-        if (!record) break;
-        member += leafOffset(*record, symbol->as<ast::FieldSymbol>());
-        part = &access.value();
-        const auto* outer = part->as_if<ast::MemberAccessExpression>();
-        symbol = outer != nullptr ? &outer->member : namedSymbol(*part);
-        object = outer != nullptr ? &outer->value() : nullptr;
+    std::vector<const ast::Expression*> indices;
+    for (const auto* part = &subject; variable;) {
+        const auto* element = part->as_if<ast::ElementSelectExpression>();
+        const auto* access = part->as_if<ast::MemberAccessExpression>();
+        if (element != nullptr && element->value().type->isUnpackedArray()) {
+            if (element->value().type->isAssociativeArray())
+                constraintUnsupported(sl, "rand_mode of an element of an associative array");
+            indices.insert(indices.begin(), &element->selector());
+            part = &element->value();
+        } else if (access != nullptr && access->member.kind == ast::SymbolKind::Field) {
+            const auto record = recordOf(*access->value().type);
+            if (!record) break;
+            member += leafOffset(*record, access->member.as<ast::FieldSymbol>());
+            part = &access->value();
+        } else {
+            if (part == &subject) break;
+            symbol = access != nullptr ? &access->member : namedSymbol(*part);
+            object = access != nullptr ? &access->value() : nullptr;
+            break;
+        }
     }
     sir::ClassId owner{sir::kNone};
     std::uint32_t bit = 0, bits = 1;
     if (variable) {
         if (symbol == nullptr || symbol->kind != ast::SymbolKind::ClassProperty)
-            constraintUnsupported(sl, "rand_mode of an element of a random variable");
+            constraintUnsupported(sl, "rand_mode of this part of a random variable");
         const auto& property = symbol->as<ast::ClassPropertySymbol>();
         constexpr std::string_view outside = "rand_mode of a variable outside the first slice";
         const auto found = classFields_.find(&property);
@@ -595,6 +618,37 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
     const sir::ClassFieldId field{owner, variable ? set.randModeField : set.constraintModeField};
     const auto type = design_.classes[owner.index()].fields[field.index].type;
     const auto receiver = object ? lowerClassReference(*object) : classReceiver(sl);
+    if (!indices.empty()) {
+        // The mode of an element, or of all under the dimensions selected.
+        const auto variables = set.variables;
+        std::vector<Operand> at;
+        for (const auto* index : indices) {
+            Val value;
+            if (namesLast(*index)) {
+                const auto array = design_.classes[owner.index()].fields[variables[bit]].type;
+                const auto now =
+                    emit(Op::ObjectRead, array,
+                         {Operand::classField({owner, variables[bit]}), receiver.op}, sl);
+                value = containerIndex(*index, now, array, sl);
+            } else {
+                value = lowerExpr(*index);
+            }
+            at.push_back(coerce(value, sir::s4(64), sl).op);
+        }
+        const auto named = [&](std::uint32_t k, std::optional<Val> on) {
+            std::vector<Operand> operands{Operand::classField({owner, variables[k]}), receiver.op};
+            if (on) operands.push_back(on->op);
+            operands.insert(operands.end(), at.begin(), at.end());
+            return operands;
+        };
+        if (args.size() == 1)
+            return coerce(emit(Op::ObjectElementMode, sir::u2(1), named(bit, {}), sl),
+                          typeOf(*call.type, sl), sl);
+        const auto on = given();
+        for (std::uint32_t k = 0; k < bits; ++k)
+            emitVoid(Op::ObjectElementModeSet, named(bit + k, on), sl);
+        return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+    }
     const auto modes = emit(Op::ObjectRead, type, {Operand::classField(field), receiver.op}, sl);
     if (args.size() == 1) {
         // The query gives 1 for an active variable or block, else 0 (int).
@@ -602,7 +656,8 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
             emit(Op::Partsel, sir::u2(1), {modes.op, constant(sir::u2(32), bit).op}, sl);
         return coerce(active, typeOf(*call.type, sl), sl);
     }
-    auto on = given();
+    const auto mode = given();
+    auto on = mode;
     if (bits > 1) on = emit(Op::Repl, sir::u2(bits), {constant(sir::u2(32), bits).op, on.op}, sl);
     std::vector<Operand> parts;
     if (bit + bits < type.width)
@@ -615,7 +670,51 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
             emit(Op::Partsel, sir::u2(bit), {modes.op, constant(sir::u2(32), 0).op}, sl).op);
     const auto updated = parts.size() == 1 ? on : emit(Op::Concat, type, std::move(parts), sl);
     emitVoid(Op::ObjectWrite, {Operand::classField(field), receiver.op, updated.op}, sl);
+    if (variable) alignElementModes(owner, bit, bits, receiver, mode, sl);
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+}
+
+/// The elements of the arrays among `count` random variables of a class from
+/// `first` on have the mode of their array, which is `on` now (18.8).
+void Lowerer::alignElementModes(sir::ClassId owner, std::uint32_t first, std::uint32_t count,
+                                const Val& object, const Val& on, slang::SourceLocation sl) {
+    const auto& set = design_.constraintSets[design_.classes[owner.index()].constraints.index()];
+    std::vector<std::uint32_t> arrays;
+    for (auto k = first; k < first + count; ++k)
+        if (k < set.elementModes.size() && set.elementModes[k] != sir::kNone)
+            arrays.push_back(set.variables[k]);
+    for (const auto array : arrays)
+        emitVoid(Op::ObjectElementModeSet, {Operand::classField({owner, array}), object.op, on.op},
+                 sl);
+}
+
+/// `d = new[n](d)` of a random array: an element that stays keeps its mode,
+/// and the others are active (18.4). It comes before the store of `made`.
+void Lowerer::resizeElementModes(const ast::AssignmentExpression& a, const Place& target,
+                                 const Val& made, slang::SourceLocation sl) {
+    const auto* array = a.right().as_if<ast::NewArrayExpression>();
+    if (array == nullptr || target.home != Place::Home::Object || !target.receiver) return;
+    const auto owner = target.container.object;
+    const auto setId = design_.classes[owner.index()].constraints;
+    if (setId == sir::kNone) return;
+    const auto& set = design_.constraintSets[setId.index()];
+    const auto k = static_cast<std::size_t>(std::ranges::find(set.variables, target.leaf) -
+                                            set.variables.begin());
+    if (k >= set.elementModes.size() || set.elementModes[k] == sir::kNone) return;
+    const auto property = [](const ast::Expression& e) {
+        const auto* access = e.as_if<ast::MemberAccessExpression>();
+        const bool own = access == nullptr || access->value().isThisHandle();
+        return !own ? nullptr : access != nullptr ? &access->member : namedSymbol(e);
+    };
+    const auto* from = array->initExpr();
+    const bool retains =
+        from != nullptr && (from->isEquivalentTo(a.left()) ||
+                            (property(*from) != nullptr && property(*from) == property(a.left())));
+    const auto size = emit(Op::ContainerSize, sir::u2(64), {made.op}, sl);
+    emitVoid(Op::ObjectElementModeResize,
+             {Operand::classField({owner, target.leaf}), target.receiver->op, size.op,
+              constant(sir::u2(1), retains ? 1 : 0).op},
+             sl);
 }
 
 const ast::SubroutineSymbol* Lowerer::nearestHook(const ast::ClassType& type,
@@ -734,7 +833,11 @@ void Lowerer::lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::
                     ? on
                     : emit(Op::Repl, type, {constant(sir::u2(32), type.width).op, on.op}, sl);
             emitVoid(Op::ObjectWrite, {Operand::classField({c, field}), self().op, value.op}, sl);
-            if (random) continue;
+            if (random) {
+                alignElementModes(c, 0, static_cast<std::uint32_t>(set.variables.size()), self(),
+                                  on, sl);
+                continue;
+            }
             const auto blocks = set.blocks;
             for (const auto& block : blocks) {
                 if (block.offSlot == sir::kNone) continue;

@@ -1470,6 +1470,10 @@ struct ConstraintSet {
     /// An object set with cyclic fields has one entry per variable. Each entry
     /// names the first of the bitmap and bound-constraint fields, or kNone.
     std::vector<std::uint32_t> cycleStorage;
+    /// An object set with random arrays has one entry per variable: the field
+    /// that says of each element whether its mode is another than that of the
+    /// array (18.8), a queue of bits in the order of the elements, or kNone.
+    std::vector<std::uint32_t> elementModes;
 };
 
 /// The kind of a scope of the dump table (WAVEFORM.md 2).

@@ -140,6 +140,22 @@ bool randomField(const Design& d, const ClassField& f) {
     if (const auto* row = containerOf(d, f)) return randomArrayElement(row->value);
     return randomFieldType(f.type) || isClass(f.type);
 }
+
+/// Whether the field that `s` names for the modes of the elements of its k-th
+/// variable, an array with positions, can hold them.
+bool elementModeField(const Design& d, const ClassDescriptor& cls, const ConstraintSet& s,
+                      std::size_t k) {
+    const auto variable = s.variables[k], at = s.elementModes[k];
+    if (variable >= cls.fields.size() || at >= cls.fields.size()) return false;
+    const auto& array = cls.fields[variable];
+    const auto& modes = cls.fields[at];
+    const auto* const row = containerOf(d, modes);
+    const bool positions = !array.dims.empty() ||
+                           (containerOf(d, array) != nullptr && array.type.kind != TypeKind::Assoc);
+    return positions && row != nullptr && modes.type.kind == TypeKind::Queue &&
+           row->value == u2(1) && row->maxElements == 0 && !modes.random &&
+           modes.name == "$rand_mode." + std::to_string(variable);
+}
 }  // namespace
 
 bool validConstraintOrdering(std::size_t variables,
@@ -621,6 +637,8 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         }
         if (s.owner == kNone) {
             if (!s.cycleStorage.empty()) bad(where, "cyclic history belongs to an object set");
+            if (!s.elementModes.empty())
+                bad(where, "the modes of elements belong to an object set");
             if (s.base != kNone || !s.variables.empty())
                 bad(where, "an inline or variable set has no class part");
             continue;
@@ -702,6 +720,11 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 if (!valid()) bad(where, "invalid cyclic variable or history field");
             }
         }
+        if (!s.elementModes.empty() && s.elementModes.size() != s.variables.size())
+            bad(where, "the modes of elements correspond to the declared random fields");
+        for (std::size_t k = 0; k < std::min(s.elementModes.size(), s.variables.size()); ++k)
+            if (s.elementModes[k] != kNone && !elementModeField(d, cls, s, k))
+                bad(where, "the modes of elements are a queue of bits beside a random array");
         if (!mode(s.randModeField, s.variables.size()) ||
             !mode(s.constraintModeField, s.blocks.size()))
             bad(where, "the mode fields need one bit per variable and per block");

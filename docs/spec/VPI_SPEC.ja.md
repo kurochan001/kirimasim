@@ -743,7 +743,7 @@ top.p（宣言は Packet）── vpiClassObj ──▶ オブジェクト ─�
 | オブジェクト | `vpiVariables`、`vpiNamedEvent`、`vpiNamedEventArray`、`vpiMethods`、`vpiConstraint`、`vpiParameter`、`vpiInternalScope` | メンバー。static のものも含みます。最も上の基底クラスのものから並びます。派生クラスが宣言し直したメソッドと制約は、派生クラスのものを一度だけ返します（8.20、18.5.2）。宣言し直したプロパティは別のものなので、両方を返します（8.14） |
 | オブジェクト | `vpiVirtualInterfaceVar` | 仮想インターフェース。配列は要素ごとに返します（37.33 の詳細 7） |
 
-**メンバー。** static でないプロパティは、このオブジェクトの変数です。型、名前、性質は宣言のとおりで、`vpiHasActual` は 1、`vpiAllocScheme` は `vpiDynamicScheme` です。フルネームはありません（37.17 の詳細 25）。`vpiIsRandomized` は、`rand_mode` で有効なままかどうかを示します。制約の `vpiIsConstraintEnabled` は、`constraint_mode` について同じことを示します（18.8、18.9）。値と、そのビット、要素、メンバーは読めます。`const` のプロパティでなければ、`vpiNoDelay` で書けます。遅延のある書き込みは拒みます。static のプロパティは変数そのもので、フルネームを持ちます。
+**メンバー。** static でないプロパティは、このオブジェクトの変数です。型、名前、性質は宣言のとおりで、`vpiHasActual` は 1、`vpiAllocScheme` は `vpiDynamicScheme` です。フルネームはありません（37.17 の詳細 25）。`vpiIsRandomized` は、`rand_mode` で有効なままかどうかを示します（配列では、配列自身のモード）。制約の `vpiIsConstraintEnabled` は、`constraint_mode` について同じことを示します（18.8、18.9）。値と、そのビット、要素、メンバーは読めます。`const` のプロパティでなければ、`vpiNoDelay` で書けます。遅延のある書き込みは拒みます。static のプロパティは変数そのもので、フルネームを持ちます。
 
 **名前。** `vpi_handle_by_name` は、`top.p.id` や `top.p.next.id` のように、クラス変数の先にあるメンバーを見つけます（37.33 の詳細 9）。名前の意味は、変数を宣言したときのクラスが決めます（8.15）。得られるのは、呼び出したときに変数が指しているオブジェクトのメンバーです。後で変数が変わっても、そのオブジェクトのもののままです。変数が null の間は、見つかりません。
 

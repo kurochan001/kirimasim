@@ -539,6 +539,7 @@ KIRIMASIM_SIR_FIELD(ConstraintSet, orders, value)
 KIRIMASIM_SIR_FIELD(ConstraintSet, domains, value)
 KIRIMASIM_SIR_FIELD(ConstraintSet, variableTypes, value)
 KIRIMASIM_SIR_FIELD(ConstraintSet, cycleStorage, optional)
+KIRIMASIM_SIR_FIELD(ConstraintSet, elementModes, optional)
 KIRIMASIM_SIR_FIELD(ConstraintSet, named, optional)
 KIRIMASIM_SIR_FIELD(ConstraintSet, fields, optional)
 

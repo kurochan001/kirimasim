@@ -5875,6 +5875,12 @@ private:
                                    : property.value.write(chunks(ops.back()));
             return objectStatus(f, in, error) ? Exit::Ret : Exit::Error;
         }
+        if (in.op == Op::ObjectElementMode || in.op == Op::ObjectElementModeSet ||
+            in.op == Op::ObjectElementModeResize) {
+            const auto object = get(1);
+            return objectStatus(f, in, object.error) ? elementModeInstruction(f, in, object.value)
+                                                     : Exit::Error;
+        }
         if (in.op == Op::ObjectCall || in.op == Op::ObjectCallDirect ||
             in.op == Op::ObjectCallTask || in.op == Op::ObjectCallTaskDirect) {
             const auto object = get(1);
@@ -8970,6 +8976,7 @@ private:
             std::uint64_t identity;
             sir::ClassFieldId field;
             std::uint32_t cycleField = sir::kNone;
+            ElementModes modes;  ///< Of the elements it has when the call begins.
         };
         struct Block {
             kernel::ObjectToken object;
@@ -8990,7 +8997,8 @@ private:
         };
         struct Gathered {
             std::vector<Variable> scalars;
-            std::vector<Array> arrays;  ///< Active random arrays.
+            std::vector<Array> arrays;  ///< Random arrays that are active or have an element
+                                        ///< that is.
             std::vector<Block> blocks;
             std::vector<Domain> domains;
             /// The round in which the sizes of an object's arrays are chosen, 0
@@ -9054,41 +9062,58 @@ private:
                         sir::ClassFieldId id;
                         std::uint32_t cycle;
                         sir::ConstraintExprId domain;
+                        ElementModes modes;
                     };
                     std::vector<Active> variables;
-                    std::vector<W4> modes;
-                    if (set != nullptr && !words(o, {sir::ClassId{c}, set->randModeField}, modes))
+                    std::vector<W4> bits;
+                    if (set != nullptr && !words(o, {sir::ClassId{c}, set->randModeField}, bits))
                         return false;
                     const bool byName = q == 0 && named != nullptr;
                     for (std::uint32_t k = 0; set != nullptr && k < set->variables.size(); ++k) {
                         const sir::ClassFieldId id{sir::ClassId{c}, set->variables[k]};
-                        if (byName ? std::ranges::find(named->fields, id) != named->fields.end()
-                                   : bit(modes, k))
+                        ElementModes modes;
+                        if (byName)
+                            modes.array =
+                                std::ranges::find(named->fields, id) != named->fields.end();
+                        else if (k >= set->elementModes.size() ||
+                                 set->elementModes[k] == sir::kNone)
+                            modes.array = bit(bits, k);
+                        else if (!readElementModes(f, in, o, id, modes))
+                            return false;
+                        if (modes.any())
                             variables.push_back(
                                 {id, set->cycleStorage.empty() ? sir::kNone : set->cycleStorage[k],
                                  k < set->domains.size() ? set->domains[k]
-                                                         : sir::ConstraintExprId{sir::kNone}});
+                                                         : sir::ConstraintExprId{sir::kNone},
+                                 std::move(modes)});
                     }
                     for (std::size_t k = 0; byName && k < named->fields.size(); ++k) {
                         const auto id = named->fields[k];
                         if (id.declaring == sir::ClassId{c} && !fieldOf(id).random)
-                            variables.push_back({id, sir::kNone,
+                            variables.push_back({id,
+                                                 sir::kNone,
                                                  k < named->domains.size()
                                                      ? named->domains[k]
-                                                     : sir::ConstraintExprId{sir::kNone}});
+                                                     : sir::ConstraintExprId{sir::kNone},
+                                                 {}});
                     }
                     std::ranges::sort(variables, {}, [](const Active& v) { return v.id.index; });
-                    for (const auto& [id, cycle, domain] : variables) {
+                    for (auto& [id, cycle, domain, modes] : variables) {
                         const auto& field = fieldOf(id);
                         const bool array = !field.dims.empty() || isContainer(field.type);
                         const auto type = array ? elementType(field) : field.type;
-                        if (array) g.arrays.push_back({o, info.value.identity, id, cycle});
+                        std::uint64_t old = 1;
+                        if (array && (sir::isClass(type) || !modes.others.empty())) {
+                            if (!currentSize(o, id, old)) return false;
+                            // An element that the call adds is active (18.4).
+                            if (modes.others.size() > old) modes.others.resize(old);
+                        }
+                        if (array) g.arrays.push_back({o, info.value.identity, id, cycle, modes});
                         if (sir::isClass(type)) {
                             std::uint64_t n = 1;
                             if (array && !sizeOf(o, info.value.identity, id, n)) return false;
-                            std::uint64_t old = n;
-                            if (array && !currentSize(o, id, old)) return false;
                             for (std::uint64_t at = 0; at < std::min(n, old); ++at) {
+                                if (!modes.of(at)) continue;
                                 W4 w{};
                                 if (array) {
                                     if (!readElement(o, id, at, w)) return false;
@@ -9199,7 +9224,7 @@ private:
             sized.clear();
             // Without an array whose size is random there is none to choose.
             if (first && std::ranges::none_of(g.arrays, [&](const Array& a) {
-                    return isContainer(fieldOf(a.field).type);
+                    return a.modes.array && isContainer(fieldOf(a.field).type);
                 }))
                 return true;
             std::vector<std::uint64_t> known;  // Values of the nodes that are known.
@@ -9230,9 +9255,10 @@ private:
                     const auto type = elementType(fieldOf(a.field));
                     if (sir::isClass(type)) continue;
                     for (std::uint64_t at = 0; at < n; ++at)
-                        addVariable(
-                            {a.object, a.field, static_cast<std::int64_t>(at), a.cycleField}, type,
-                            a.identity);
+                        if (a.modes.of(at))
+                            addVariable(
+                                {a.object, a.field, static_cast<std::int64_t>(at), a.cycleField},
+                                type, a.identity);
                 }
             detail::NodeMaker nodes(problem, isKnown, known, true);
             const auto node = [&](detail::ConstraintNode n) { return nodes.make(std::move(n)); };
@@ -9271,10 +9297,17 @@ private:
                 const auto found = g.rounds.find(identity);
                 return found == g.rounds.end() ? 0U : found->second;
             };
-            const auto randomArray = [&](kernel::ObjectToken o, sir::ClassFieldId id) {
+            const auto randomArray = [&](kernel::ObjectToken o,
+                                         sir::ClassFieldId id) -> const Array* {
                 for (const auto& a : g.arrays)
-                    if (a.object == o && a.field == id) return std::optional{a};
-                return std::optional<Array>{};
+                    if (a.object == o && a.field == id) return &a;
+                return nullptr;
+            };
+            // One whose size is random too: it is active itself (18.8).
+            const auto sizedArray = [&](kernel::ObjectToken o,
+                                        sir::ClassFieldId id) -> const Array* {
+                const auto* const array = randomArray(o, id);
+                return array != nullptr && array->modes.array ? array : nullptr;
             };
             // The place that the path of a row names: the object of its last
             // field, and of its operands the first that is not an index of a
@@ -9304,7 +9337,7 @@ private:
                     } else {
                         // Its size may change in this round or after it.
                         if (first && sizedOnTheWay(id) && roundOf(place.identity) >= round &&
-                            randomArray(place.object, id)) {
+                            sizedArray(place.object, id) != nullptr) {
                             leftOut = true;
                             return false;
                         }
@@ -9394,7 +9427,7 @@ private:
                     n = static_cast<std::uint64_t>(std::max<std::int64_t>(count, 0));
                 } else {
                     if (!walk(context, row, index, at)) return false;
-                    leftOut = first && randomArray(at.object, row.path.back()).has_value();
+                    leftOut = first && sizedArray(at.object, row.path.back()) != nullptr;
                     if (leftOut || !sizeOf(at.object, at.identity, row.path.back(), n))
                         return false;
                 }
@@ -9485,12 +9518,12 @@ private:
                         if (!walk(context, row, index, at)) return std::nullopt;
                         const auto field = row.path.back();
                         name = {at.identity, field.declaring.index(), field.index, -2};
-                        const auto array = randomArray(at.object, field);
-                        if (first && array && roundOf(at.identity) > round) {
+                        const auto* const array = sizedArray(at.object, field);
+                        if (first && array != nullptr && roundOf(at.identity) > round) {
                             leftOut = true;
                             return std::nullopt;
                         }
-                        if (first && array && roundOf(at.identity) == round) {
+                        if (first && array != nullptr && roundOf(at.identity) == round) {
                             std::uint32_t v = 0;
                             bool have = false;
                             for (const auto& s : sized)
@@ -9527,9 +9560,14 @@ private:
                         if (!walk(context, row, index, at)) return std::nullopt;
                         const auto fieldId = row.path.back();
                         const auto& field = fieldOf(fieldId);
-                        const auto array = randomArray(at.object, fieldId);
-                        if (first && array) {
-                            leftOut = true;  // Read in the second phase.
+                        const auto* const array = randomArray(at.object, fieldId);
+                        // Read in the second phase, but for an element that is
+                        // not active of an array that keeps its size.
+                        const bool waits =
+                            array != nullptr && (array->modes.others.empty() ||
+                                                 (array->modes.array && field.dims.empty()));
+                        if (first && waits) {
+                            leftOut = true;
                             return std::nullopt;
                         }
                         std::vector<std::int64_t> indices(
@@ -9543,6 +9581,11 @@ private:
                             return std::nullopt;
                         if (!pos) {
                             outside(indices, isAssociative(field));
+                            return std::nullopt;
+                        }
+                        const bool random = array != nullptr && array->modes.of(*pos);
+                        if (first && random) {
+                            leftOut = true;
                             return std::nullopt;
                         }
                         name = {at.identity, fieldId.declaring.index(), fieldId.index,
@@ -9561,7 +9604,7 @@ private:
                                 return std::nullopt;
                             }
                         }
-                        if (array) {
+                        if (random) {
                             const auto found =
                                 variableOf.find({at.identity, fieldId.declaring.index(),
                                                  fieldId.index, static_cast<std::int64_t>(*pos)});
@@ -9883,7 +9926,7 @@ private:
                         const auto id = loop.path.back();
                         if (first &&
                             sizedArrays().named.contains({id.declaring.index(), id.index}) &&
-                            roundOf(at.identity) >= round && randomArray(at.object, id))
+                            roundOf(at.identity) >= round && sizedArray(at.object, id) != nullptr)
                             return waits = true;
                     }
                     std::vector<std::int64_t> element{0};
@@ -9931,8 +9974,11 @@ private:
                 if (first && array) continue;
                 std::uint64_t n = 1;
                 if (array && !sizeOf(domain.object, domain.identity, domain.array, n)) return false;
+                const auto* const elements =
+                    array ? randomArray(domain.object, domain.array) : nullptr;
                 std::vector<std::int64_t> indices;
                 for (std::uint64_t k = 0; k < n; ++k) {
+                    if (elements != nullptr && !elements->modes.of(k)) continue;
                     if (array && !indicesAt(domain.object, domain.array, k, indices)) return false;
                     leftOut = false;
                     const auto held =
@@ -10383,13 +10429,13 @@ private:
             if (!words(array->object, array->field, w)) return Exit::Error;
             kernel::ContainerToken token{w[0].a};
             const auto t = heapType(field);
+            const auto now = heap_.size(t, token);
+            if (!heapStatus(f, in, now.status)) return Exit::Error;
             if (field.type.kind == sir::TypeKind::DynArray) {
                 const auto made = heap_.construct(t, static_cast<std::int64_t>(n), token);
                 if (!heapStatus(f, in, made.status)) return Exit::Error;
                 token = made.value;
             } else {
-                const auto now = heap_.size(t, token);
-                if (!heapStatus(f, in, now.status)) return Exit::Error;
                 // New elements take the row's element default (SIR_SPEC.md 4.3).
                 std::vector<W4> fill(chunksOf(elementType(field)));
                 if (!elementDefault(f, in, t, fill)) return Exit::Error;
@@ -10402,6 +10448,8 @@ private:
             if (!objectStatus(f, in, property.error)) return Exit::Error;
             const W4 word{token.bits, 0};
             if (!objectStatus(f, in, property.value.write({&word, 1}))) return Exit::Error;
+            if (!resizeElementModes(f, in, array->object, array->field, std::min(now.value, n), n))
+                return Exit::Error;
         }
         std::vector<W4> w;  // The words of a value.
         for (std::size_t v = 0; v < variables.size(); ++v) {
@@ -14299,6 +14347,7 @@ private:
 #include "sdf_interpreter.inc"
 #include "vpi_interpreter.inc"
 
+#include "element_modes.inc"
 #include "object_interpreter.inc"
 #include "thread_interpreter.inc"
 

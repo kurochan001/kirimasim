@@ -1954,6 +1954,118 @@ TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
         "one entry per random variable");
 }
 
+// The modes of the elements of random arrays (18.4, 18.8; SIR_SPEC.md 5.11):
+// where they are, and the operands of the three instructions.
+TEST(ClassSir, ElementModesBelongToRandomArraysWithPositions) {
+    struct Modes : RandomFixture {
+        TypeId type(TypeEntryKind kind, Type value, std::uint32_t most = 0) {
+            TypeEntry entry;
+            entry.kind = kind;
+            entry.value = value;
+            entry.maxElements = most;
+            d.types.push_back(entry);
+            return TypeId{static_cast<std::uint32_t>(d.types.size() - 1)};
+        }
+        ClassField& field(std::uint32_t k) { return d.classes[4].fields[k]; }
+        ConstraintSet& set() { return d.constraintSets[0]; }
+        Operand object{};
+        Modes() {
+            auto& cls = d.classes[4];
+            cls.fields[1].type = u2(3);
+            cls.fields.push_back({"grid", u2(8), {{1, 0}, {-1, 1}}});
+            cls.fields.push_back({"list", dynarrayType(type(TypeEntryKind::DynArray, u2(8)))});
+            for (const auto k : {3, 4})
+                cls.fields[static_cast<std::size_t>(k)].random = true;
+            const auto marks = queueType(type(TypeEntryKind::Queue, u2(1)));
+            cls.fields.push_back({"$rand_mode.3", marks});
+            cls.fields.push_back({"$rand_mode.4", marks});
+            set().variables = {0, 3, 4};
+            set().elementModes = {kNone, 5, 6};
+            object = emit(Op::Load, classType(ClassId{4}), {Operand::slot(SlotId{2})});
+        }
+        Operand index(std::int64_t v) { return constant(s4(64), static_cast<std::uint64_t>(v)); }
+        void op(Op op, std::uint32_t field, std::vector<Operand> rest, Type result = voidType()) {
+            std::vector<Operand> ops{Operand::classField({ClassId{4}, field}), object};
+            ops.insert(ops.end(), rest.begin(), rest.end());
+            emit(op, result, std::move(ops));
+        }
+    };
+    const auto found = [](auto change) {
+        Modes m;
+        change(m);
+        return errors(m.d);
+    };
+    const auto right = [&](auto change) { EXPECT_EQ(found(change), ""); };
+    const auto broken = [&](const char* message, auto change) {
+        const auto text = found(change);
+        EXPECT_NE(text.find(message), std::string::npos) << message << "\n" << text;
+    };
+    right([](Modes& m) {
+        const auto on = m.constant(u2(1), 1);
+        m.op(Op::ObjectElementMode, 3, {m.index(0), m.index(-1)}, u2(1));
+        m.op(Op::ObjectElementMode, 4, {m.index(7)}, u2(1));
+        m.op(Op::ObjectElementModeSet, 3, {on});
+        m.op(Op::ObjectElementModeSet, 3, {on, m.index(0)});
+        m.op(Op::ObjectElementModeSet, 3, {on, m.index(0), m.index(1)});
+        m.op(Op::ObjectElementModeSet, 4, {on, m.index(1)});
+        m.op(Op::ObjectElementModeResize, 4, {m.constant(u2(64), 9), on});
+    });
+    {
+        Modes m;
+        m.op(Op::ObjectElementMode, 4, {m.index(7)}, u2(1));
+        const auto verified = verifyDesign(std::move(m.d));
+        if (!verified.verified) FAIL() << "the modes did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize the modes";
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot read back the modes";
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    // The table.
+    broken("correspond to the declared", [](Modes& m) { m.set().elementModes.pop_back(); });
+    const char* queue = "a queue of bits beside a random array";
+    broken(queue, [](Modes& m) { m.set().elementModes[0] = 5; });
+    broken(queue, [](Modes& m) { m.set().elementModes[1] = 6; });
+    broken(queue, [](Modes& m) { m.set().elementModes[1] = 99; });
+    broken(queue, [](Modes& m) { m.field(5).random = true; });
+    broken(queue, [](Modes& m) { m.field(5).type = m.field(4).type; });
+    broken(queue,
+           [](Modes& m) { m.field(5).type = queueType(m.type(TypeEntryKind::Queue, u2(1), 4)); });
+    broken(queue,
+           [](Modes& m) { m.field(5).type = queueType(m.type(TypeEntryKind::Queue, u2(2))); });
+    // The instructions.
+    const char* array = "needs a random array and a compatible receiver";
+    broken(array, [](Modes& m) { m.op(Op::ObjectElementMode, 0, {m.index(0)}, u2(1)); });
+    broken(array, [](Modes& m) { m.op(Op::ObjectElementMode, 5, {m.index(0)}, u2(1)); });
+    broken(array, [](Modes& m) {
+        m.set().elementModes.clear();
+        m.op(Op::ObjectElementMode, 4, {m.index(0)}, u2(1));
+    });
+    broken(array, [](Modes& m) {
+        m.object = m.index(0);
+        m.op(Op::ObjectElementMode, 4, {m.index(0)}, u2(1));
+    });
+    const char* element = "the mode of an element is a bit, and each index an s4<64>";
+    broken(element, [](Modes& m) { m.op(Op::ObjectElementMode, 3, {m.index(0)}, u2(1)); });
+    broken(element, [](Modes& m) { m.op(Op::ObjectElementMode, 4, {m.index(0)}, u2(2)); });
+    broken(element,
+           [](Modes& m) { m.op(Op::ObjectElementMode, 4, {m.constant(s2(64), 0)}, u2(1)); });
+    broken(element, [](Modes& m) { m.op(Op::ObjectElementModeSet, 4, {}); });
+    broken(element, [](Modes& m) { m.op(Op::ObjectElementModeSet, 4, {m.constant(u2(2), 1)}); });
+    broken(element, [](Modes& m) {
+        m.op(Op::ObjectElementModeSet, 4, {m.constant(u2(1), 1), m.index(0), m.index(0)});
+    });
+    const char* size = "the modes of a resized array need its size and whether it retains";
+    const auto on = [](Modes& m) { return m.constant(u2(1), 1); };
+    broken(size,
+           [&](Modes& m) { m.op(Op::ObjectElementModeResize, 3, {m.constant(u2(64), 9), on(m)}); });
+    broken(size, [&](Modes& m) { m.op(Op::ObjectElementModeResize, 4, {m.index(9), on(m)}); });
+    broken(size, [](Modes& m) {
+        m.op(Op::ObjectElementModeResize, 4, {m.constant(u2(64), 9), m.constant(s2(32), 1)});
+    });
+    broken(size, [](Modes& m) { m.op(Op::ObjectElementModeResize, 4, {m.constant(u2(64), 9)}); });
+}
+
 // SIR_SPEC.md 5.11, "Values of more than 64 bits": a row gives one word of a
 // wider value, in the word's own type.
 TEST(ClassSir, WordsOfWideValuesInConstraintsHaveTheirTypes) {

@@ -498,7 +498,10 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         SizeCheck sizes(*this, a.right(), sl);
         const auto value = snapshotValue(lowerExpr(a.right()), sl);
         const auto target = placeOf(a.left(), sl);
-        sizes.whenFits(sl, [&] { storePlace(target, value, a.isNonBlocking(), sl); });
+        sizes.whenFits(sl, [&] {
+            resizeElementModes(a, target, value, sl);
+            storePlace(target, value, a.isNonBlocking(), sl);
+        });
         return a.isNonBlocking() ? value : loadPlace(target, sl);
     }
     if (a.left().kind == ast::ExpressionKind::Streaming) {

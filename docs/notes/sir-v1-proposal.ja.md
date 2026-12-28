@@ -815,6 +815,9 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `DesignError` / `design.error` | エラーの文言 | なし | いいえ | いいえ | その位置での設計のエラーで実行を終える | 5.10（P5.1）; Verifier::checkInstr、[P5.1 動的なストリーミング](p5-dynamic-streaming-proposal.ja.md) |
 | `ObjectRandstate` / `object.randstate` | クラスの値 | 文字列 | いいえ | いいえ | オブジェクトの生成器の状態、16 桁の小文字の 16 進 | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
 | `ObjectRandstateSet` / `object.randstate.set` | クラスの値、文字列 | なし | いいえ | いいえ | そのような文字列から状態を設定する。ほかのものなら警告して保つ | RANDOMIZE_SPEC（P5.3）; checkClassInstr、[P5.3 ランダム化](p5-randomization-proposal.ja.md) |
+| `ObjectElementMode` / `object.elementmode` | 要素のモードを持つランダムな配列のclass field !cN.fieldK、classの値、添字... | 次元または位置ごとにs4<64>の添字1個。結果はu2<1> | いいえ | いいえ | 1つの要素のモードを読む（18.8） | 5.11「要素のモード」; elementModeIndices（src/sir/classes.cpp） |
+| `ObjectElementModeSet` / `object.elementmode.set` | class field !cN.fieldK、classの値、モード、添字... | モードはu2<1>。次元または位置ごとにs4<64>の添字を高々1個 | いいえ | いいえ | 添字の下の要素のモードを設定する。添字がなければ全要素を配列のモードにする | 5.11「要素のモード」; elementModeIndices（src/sir/classes.cpp） |
+| `ObjectElementModeResize` / `object.elementmode.resize` | 動的配列のclass field !cN.fieldK、classの値、新しい大きさ、要素が残るか | 大きさはu2<64>、フラグはu2<1> | いいえ | いいえ | `new[]` が別の大きさの配列を格納する前にモードを合わせる | 5.11「要素のモード」; elementModeIndices（src/sir/classes.cpp） |
 | `Randomize` / `randomize` | 制約の集合（`!kN` か `!k-`）、クラスの値、状態の値 | s2<32> | いいえ | いいえ | オブジェクトの動的なクラスをその場の集合とともにランダム化する。1、または変えずに 0 | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
 | `RandomizeVars` / `randomize.vars` | 変数の集合、参照、状態の値 | s2<32> | いいえ | いいえ | 参照する変数の `std::randomize` | 5.11（P5.3）; Verifier::checkInstr、[P5.3 SIR](p5-randomization-sir-proposal.ja.md) |
 | `WaitDpi` / `wait.dpi` | DPI 呼び出しの引数、続き | context タスクのシグネチャとスコープ、引数のない続き | はい | ありえる | 外部タスク、export した SV 本体、出力の書き戻し | 7.2 と RUNTIME_ABI 9.6 |

@@ -224,7 +224,8 @@ bool sameConstant(const Design& d, ConstId a, ConstId b) {
 bool isContainerOp(Op op) { return op >= Op::ContainerNew && op <= Op::AssocErase; }
 bool isObjectOp(Op op) {
     return (op >= Op::ObjectNew && op <= Op::ObjectWeakClear) || op == Op::ObjectRandstate ||
-           op == Op::ObjectRandstateSet;
+           op == Op::ObjectRandstateSet || op == Op::ObjectElementMode ||
+           op == Op::ObjectElementModeSet || op == Op::ObjectElementModeResize;
 }
 
 PostponedAccess postponedAccess(const Design& design, const Instr& in) {

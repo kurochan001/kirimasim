@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -185,6 +186,20 @@ void construction(const Design& d, ClassValidation& result, const Subroutine& su
             if (changed) work.push_back(operand.id);
         }
     }
+}
+/// How many indices select an element of the random array that the first
+/// operand names, or nothing when its elements have no modes of their own.
+std::optional<std::size_t> elementModeIndices(const Design& d, std::span<const Operand> ops) {
+    if (ops.empty() || ops[0].kind != Operand::Kind::ClassField || ops[0].id >= d.classes.size())
+        return std::nullopt;
+    const auto& cls = d.classes[ops[0].id];
+    if (cls.constraints.index() >= d.constraintSets.size() || ops[0].member >= cls.fields.size())
+        return std::nullopt;
+    const auto& set = d.constraintSets[cls.constraints.index()];
+    const auto at = std::ranges::find(set.variables, ops[0].member) - set.variables.begin();
+    const auto k = static_cast<std::size_t>(at);
+    if (k >= set.elementModes.size() || set.elementModes[k] == kNone) return std::nullopt;
+    return std::max<std::size_t>(cls.fields[ops[0].member].dims.size(), 1);
 }
 }  // namespace
 
@@ -557,7 +572,8 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
             bad("class IDs are only metadata of object.cast.check");
         if (kind == Operand::Kind::ClassField &&
             ((in.op != Op::ObjectRead && in.op != Op::ObjectWrite && in.op != Op::ObjectInit &&
-              in.op != Op::ObjectRef) ||
+              in.op != Op::ObjectRef && in.op != Op::ObjectElementMode &&
+              in.op != Op::ObjectElementModeSet && in.op != Op::ObjectElementModeResize) ||
              i != 0))
             bad("field IDs are only metadata of property operations");
         if (kind == Operand::Kind::VirtualSlot &&
@@ -631,6 +647,33 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                 types[1] != Type{TypeKind::String, 0})
                 bad("setting an object's random state needs a class value and a string");
             break;
+        case Op::ObjectElementMode:
+        case Op::ObjectElementModeSet:
+        case Op::ObjectElementModeResize: {
+            const auto indices = elementModeIndices(d, ops);
+            if (!indices || !classValue(1) ||
+                !classes.assignable(types[1].object, ClassId{ops[0].id})) {
+                bad("the mode of an element needs a random array and a compatible receiver");
+                break;
+            }
+            const auto index = [&](std::size_t i) { return raw(i) && types[i] == s4(64); };
+            if (in.op == Op::ObjectElementModeResize) {
+                if (ops.size() != 4 || !d.classes[ops[0].id].fields[ops[0].member].dims.empty() ||
+                    !raw(2) || types[2] != u2(64) || !raw(3) || types[3] != u2(1))
+                    bad("the modes of a resized array need its size and whether it retains");
+                break;
+            }
+            const std::size_t first = in.op == Op::ObjectElementMode ? 2 : 3;
+            const auto given = ops.size() < first ? 0 : ops.size() - first;
+            bool valid =
+                in.op == Op::ObjectElementMode
+                    ? in.type == u2(1) && given == *indices
+                    : ops.size() >= first && raw(2) && types[2] == u2(1) && given <= *indices;
+            for (std::size_t i = first; valid && i < ops.size(); ++i)
+                valid = index(i);
+            if (!valid) bad("the mode of an element is a bit, and each index an s4<64>");
+            break;
+        }
         case Op::ObjectRead:
         case Op::ObjectWrite:
         case Op::ObjectRef:

@@ -97,6 +97,9 @@ set_tests_properties(tools/gen_value_row_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_row_member_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_row_member_matrix.py --check)
 set_tests_properties(tools/gen_row_member_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_element_mode_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_element_mode_matrix.py --check)
+set_tests_properties(tools/gen_element_mode_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_queue_append_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_queue_append_matrix.py --check)

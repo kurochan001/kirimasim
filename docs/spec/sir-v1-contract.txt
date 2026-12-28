@@ -205,6 +205,9 @@ op MailboxNotify mailbox.notify None Next Custom Other External
 op DesignError design.error None Next Custom Other Local
 op ObjectRandstate object.randstate Required Next Custom Other Local
 op ObjectRandstateSet object.randstate.set None Next Custom Other External
+op ObjectElementMode object.elementmode Required Next Custom Other Local
+op ObjectElementModeSet object.elementmode.set None Next Custom Other External
+op ObjectElementModeResize object.elementmode.resize None Next Custom Other External
 op Randomize randomize Required Next Custom Other External
 op RandomizeVars randomize.vars Required Next Custom Other External
 op WaitDpi wait.dpi None Wait Custom Other External
@@ -279,7 +282,7 @@ record ConstraintItem constraintItem expr soft priority ?loops ?guards ?disables
 record ConstraintLoop constraintLoop path ?count
 record ConstraintBlock constraintBlock name modeBit items ?orders ?offSlot
 record ConstraintOrder constraintOrder before after
-record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes ?cycleStorage ?named ?fields
+record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes ?cycleStorage ?elementModes ?named ?fields
 record ForeignPort foreignPort name direction width index
 record ForeignAttribute foreignAttribute name value
 record ForeignUdp foreignUdp process state driver

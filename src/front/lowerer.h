@@ -942,6 +942,8 @@ public:
     void initializeModes(sir::ClassId id, slang::SourceLocation sl);
     /// v.rand_mode(...) and c.constraint_mode(...) (18.8, 18.9); nothing for other calls.
     std::optional<Val> lowerModeMethod(const ast::CallExpression& call, slang::SourceLocation sl);
+    void alignElementModes(sir::ClassId owner, std::uint32_t first, std::uint32_t count,
+                           const Val& object, const Val& on, slang::SourceLocation sl);
     /// The virtual methods that front makes, for randomization and streams
     /// (SIR_SPEC.md 5.11; lower_made_method.cpp): one slot per root of a class
     /// chain, implemented by every class of it.
@@ -1684,6 +1686,8 @@ public:
     void finishEventNba(EventNbaCapture&, const ast::TimingControl&, const Val&,
                         slang::SourceLocation);
     Val lowerEventNba(const ast::AssignmentExpression&);
+    void resizeElementModes(const ast::AssignmentExpression& a, const Place& target,
+                            const Val& made, slang::SourceLocation sl);
     void storePlace(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                     std::optional<Val> delay = std::nullopt, EventNbaCapture* event = nullptr);
     /// What a read or write of a place covers (SIR_SPEC.md 3.4).
