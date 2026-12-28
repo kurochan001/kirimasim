@@ -12967,6 +12967,11 @@ MUTANTS = [
     ("keywords: one pattern counts", "src/driver/main.cpp",
      "        rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma + 1);\n        if (all.back()",
      "        rest.remove_prefix(rest.size());\n        if (all.back()"),
+    # Where a quoted `include searches (22.4; CLI.md 2.1, #459).
+    ("includes: the working directory is not searched", "src/front/front.cpp",
+     "    if (driver.sourceManager.addUserDirectories(\".\")) return false;\n", ""),
+    ("includes: the directory of the including file comes first", "src/front/front.cpp",
+     "driver.sourceManager.setIncDirFirst(true);", "driver.sourceManager.setIncDirFirst(false);"),
     # Fixed-size arrays of any type as elements of containers (SIR_SPEC.md 5.8).
     ("array rows: a value is written in the reverse order", "src/front/lower_elements.cpp",
      "packRow(elements.subspan(at, each), item, sl)\n"

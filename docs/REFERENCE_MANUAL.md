@@ -111,9 +111,9 @@ options and runtime plusargs on the actual command line. Runtime file tasks
 also use the working directory; include paths do not redirect `$fopen` or
 `$readmemh`.
 
-**Include lookup.** The containing source file's directory is searched first,
-then user include paths in their specified order, including when `-I` and
-`+incdir+` are mixed. `-I` does not add module-library paths. Missing/empty
+**Include lookup.** The working directory is searched first (22.4), then user
+include paths in their specified order, including when `-I` and `+incdir+` are
+mixed, and last the containing source file's directory. `-I` does not add module-library paths. Missing/empty
 directory operands are input errors.
 
 **Macros.** `-DFLAG` means `-DFLAG=1`; `-DFLAG=` explicitly supplies an empty

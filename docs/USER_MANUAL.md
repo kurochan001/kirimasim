@@ -455,8 +455,9 @@ The same inputs can be given directly:
 
 `-I<dir>` and `-I <dir>` add include paths, as does the existing
 `+incdir+<dir>` form in `files.f`. Repeated paths, including paths mixed with
-`+incdir+`, retain their specified order; the directory of the file containing
-an include is searched first. Quote paths containing spaces, such as
+`+incdir+`, retain their specified order. The working directory is searched
+before them, and the directory of the file containing an include after them.
+Quote paths containing spaces, such as
 `-I "include dir"`. The common `-I`, `-D` and `-y` forms are available from
 commit `dd2c0188`; check `--version` and `--help` when using an older build.
 

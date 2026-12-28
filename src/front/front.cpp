@@ -48,6 +48,10 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
             return {};
         },
         "Set the compatibility profile", "<mode>");
+    // `include "file" searches the working directory, then those of the user
+    // (22.4), and as an extension the including file's last (CLI.md 2.1).
+    if (driver.sourceManager.addUserDirectories(".")) return false;
+    driver.sourceManager.setIncDirFirst(true);
     std::vector<const char*> argv;
     argv.push_back("kirimasim");
     argv.push_back("--std=1800-2023");  // always IEEE 1800-2023 (CLI.md 2.1)

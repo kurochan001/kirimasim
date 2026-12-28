@@ -63,7 +63,7 @@ For a simulation from source or saved SIR, `--run-args` ends simulator and front
 | --- | --- | --- |
 | `-f <file>` | Read a list of files. A path may hold `*`, `?` and `...`, here and on the command line; its files come in the order of their names on every host (amended 2026-12-28, #449) | M3a |
 | `+incdir+<dir>`, `+define+<name>[=<value>]` | Include directories and macro definitions | M3a |
-| `-I<dir>`, `-I <dir>` | Add an include search directory, in user-specified order, including when mixed with `+incdir+` | M3a |
+| `-I<dir>`, `-I <dir>` | Add an include search directory, in user-specified order, including when mixed with `+incdir+`. `` `include "file" `` searches the working directory first, then these directories, and last, as an extension, the directory of the file that includes it (22.4; UNSPECIFIED_BEHAVIOR.md N14; the order added 2026-12-28 under the maintainer's standing approval, #459) | M3a |
 | `--isystem=<dir>`, `--isystem <dir>` | A directory with files that the language standard defines (22.4): `` `include <file> `` searches only these, in the order given, and `` `include "file" `` does not search them. There is none by default, so that every `` `include <file> `` is an error (added 2026-12-28 under the maintainer's standing approval, #233) | — |
 | `--keywords=<version>[+<pattern>[,<pattern>]...]` | The set of keywords (22.14) that a file has where no `` `begin_keywords `` is in force: `1364-1995`, `1364-2001`, `1364-2001-noconfig`, `1364-2005`, `1800-2005`, `1800-2009`, `1800-2012`, `1800-2017` or `1800-2023`, the default. It changes the keywords and nothing else of the language, as the directive does. With patterns only for the files that match one: `*`, `?` and `...` as in `-f`, a name without a directory for a file anywhere, as `*.v`, and any other from the working directory. An included file goes by its own name. The option may be given several times, and the first that matches a file holds (added 2026-12-28 under the maintainer's standing approval, #233) | — |
 | `-D<name>[=<value>]`, `-D <name>[=<value>]` | Define a macro; omitted value means `1`, explicit empty value stays empty | M3a |
@@ -140,7 +140,9 @@ not remove executable SIR restrictions: conflicting source drivers hidden by
 relaxed diagnostics receive a position-bearing compile error (2); actual SIR
 verifier failures retain internal-error classification (3).
 
-`-I` preserves the existing local-include lookup policy and does not add
+The table above gives the order in which `-I` directories are searched
+(amended 2026-12-28 under the maintainer's standing approval, #459: before,
+the directory of the including file came first). `-I` does not add
 module-library search directories. `-y` / `--libdir` use slang's library
 resolver and the existing `+libext+` policy; they do not add include search
 directories. Repeated directories preserve their user-specified order.

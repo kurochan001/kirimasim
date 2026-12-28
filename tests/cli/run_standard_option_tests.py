@@ -68,6 +68,29 @@ def includes():
         yield Case(f"no_value_{len(words[0])}", {"t.sv": top}, words, (2, ["--isystem needs a"]))
 
 
+def quoted_places():
+    """A quoted name is found in the working directory, then in those of +incdir+ and -I in their
+    order, and last beside the file that includes it: every choice of the places that have it."""
+    text = '`include "m/v.svh"\nmodule top;\n  initial $display("%0d", `V);\nendmodule\n'
+    places = ("", "one/", "two/", "src/")
+    words = ["+incdir+one", "-Itwo", "src/t.sv"]
+    for chosen in range(1 << len(places)):
+        having = [n for n in range(len(places)) if chosen >> n & 1]
+        files = {f"{places[n]}m/v.svh": f"`define V {n}\n" for n in having}
+        want = f"{having[0]}\n" if having else (2, ["src/t.sv:1:10: error: 'm/v.svh'"])
+        yield Case(f"quoted_{chosen:04b}", {**files, "src/t.sv": text, "one/x": "", "two/x": ""},
+                   words, want)
+    # Beside the including file, itself an included one, and not beside the first.
+    nested = {"src/t.sv": text, "one/m/v.svh": '`include "w.svh"\n', "src/w.svh": "`define V 7\n"}
+    yield Case("quoted_beside", {**nested, "one/m/w.svh": "`define V 6\n"}, words[:1] + words[2:],
+               "6\n")
+    yield Case("quoted_beside_the_first", nested, words[:1] + words[2:],
+               (2, ["one/m/v.svh:1:10: error: 'w.svh'"]))
+    # An included file goes by its path from the working directory.
+    yield Case("quoted_name", {"src/t.sv": text, "m/v.svh": "`define V none\n"}, ["src/t.sv"],
+               (2, ["\nm/v.svh:1:11: note: expanded from macro 'V'"]))
+
+
 def keyword_sets():
     """Each version by a word that a version adds: a name before that version."""
     for version in VERSIONS:
@@ -121,7 +144,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=4)
     args = ap.parse_args()
     exe = str(Path(args.kirimasim).resolve())
-    cases = [*includes(), *keyword_sets(), *keyword_files()]
+    cases = [*includes(), *quoted_places(), *keyword_sets(), *keyword_files()]
     names = [c.name for c in cases]
     assert len(set(names)) == len(names)
     with tempfile.TemporaryDirectory() as tmp:
