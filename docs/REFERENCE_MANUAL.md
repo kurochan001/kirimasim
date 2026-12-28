@@ -83,6 +83,8 @@ time-valued syntax.
 | `-f <file>` | None | Read frontend arguments from a command file |
 | `-I<dir>`, `-I <dir>` | No added user paths | Add an include search directory |
 | `+incdir+<dir>` | No added user paths | Existing frontend spelling for include directories |
+| `--isystem=<dir>`, `--isystem <dir>` | None | Add a directory that `` `include <file> `` searches (22.4) |
+| `--keywords=<version>[+<pattern>,...]` | `1800-2023` | Default set of keywords (22.14) of all files, or of those that match, as in `--keywords=1364-2005+*.v` |
 | `-D<name>[=<value>]`, `-D <name>[=<value>]` | No added macros | Predefine a macro; omitted value is `1` |
 | `+define+<name>[=<value>]` | No added macros | Existing frontend spelling for macro definitions |
 | `-y<dir>`, `-y <dir>`, `--libdir=<dir>` | No added library paths | Search for unresolved definitions in library files |

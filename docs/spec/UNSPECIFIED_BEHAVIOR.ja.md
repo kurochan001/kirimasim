@@ -442,6 +442,8 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | R3 | 前処理の式は slang に任せる | slang の診断 | 22.6 | P1 | 仕様として有効（slang） |
 | R4 | UVM の規格外の依存：kirimasim 自身の DPI-C 関数、名前の表と `force` を通す `uvm_hdl_*`。`$psprintf` は `$sformatf` として受け付け、警告する | `kirima-nonstandard` | — | P5 | UVM 外部関数は仕様として有効で、`--uvm-dpi` で有効にする（CLI 2.2、RUNTIME_ABI 9.6）。警告は**計画**：`$psprintf` は警告なしに `$sformatf` として動き、`kirima-nonstandard` はまだ出さない |
 | R5 | 言語の版の混在は slang に任せる（`` `begin_keywords ``） | — | 22.14 | P1 | 仕様として有効（CLI.md 2.1） |
+| R6 | 既定のキーワードの集合は 1800-2023 のもの。オプションで、全部または一部のファイルにほかの集合を選べる | `--keywords` | 22.14 | P1 | 2026-12-28 に追加、メンテナの包括承認による（CLI.md 2.1、#233） |
+| R7 | `` `include <file> `` が探す場所は、オプションで指定したディレクトリ。指定がなければどこも探さない | `--isystem` | 22.4 | P1 | 2026-12-28 に追加、メンテナの包括承認による（CLI.md 2.1、#233） |
 
 `uvm_hdl_deposit` で書いた値は、`vpiNoDelay` の書き込みと同じようにプロセスを起こします（M2。仕様として有効：VPI_SPEC.md の「値、遅延モード、予定されたイベント」）。
 

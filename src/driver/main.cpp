@@ -127,6 +127,9 @@ Source input
   --libmap=<file> or --libmap <file>   Read a library map file.
   -L<library> or -L <library>          Search the libraries in this order.
   +incdir+<dir>   +define+<name>[=<value>]   --timescale=<unit>/<precision>
+  --isystem=<dir> or --isystem <dir>   Search `include <file> here.
+  --keywords=<version>[+<file pattern>,...]
+      Default keywords (22.14), such as 1364-2005, of all files or of some.
   -W<name>   -Wno-<name>   -Werror[=<name>]   -Wno-error=<name>
   --compat=default|vcs|all   --error-limit=<n>
   --max-hierarchy-depth=<n>   --max-generate-steps=<n>
@@ -318,16 +321,42 @@ bool isSlangPlusOption(std::string_view arg) {
            arg.starts_with("+libext+");
 }
 
+/// The value of slang's --map-keyword-version for one of --keywords: every
+/// file, or those that match a pattern. A pattern without a directory is the
+/// name of a file anywhere; another is taken from the working directory, as a
+/// file of the command line is, and slang compares it with the real path.
+std::string keywordFiles(std::string_view choice, const std::filesystem::path& from) {
+    const auto plus = choice.find('+');
+    if (plus == std::string_view::npos) return std::string(choice) + "+...";
+    std::string all(choice.substr(0, plus + 1));
+    for (auto rest = choice.substr(plus + 1); !rest.empty();) {
+        const auto comma = rest.find(',');
+        const auto pattern = rest.substr(0, comma);
+        rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma + 1);
+        if (all.back() != '+') all += ',';
+        if (pattern.starts_with("..."))
+            all += pattern;
+        else if (!pattern.contains('/'))
+            all += "..." + std::string(pattern);
+        else {
+            std::error_code ec;
+            const auto path = std::filesystem::weakly_canonical(from / pattern, ec);
+            all += ec ? std::string(pattern) : path.string();
+        }
+    }
+    return all;
+}
+
 /// Source inputs of CLI.md 2.1, including the common informational options.
 bool isInputArgument(std::string_view arg) {
     if (!arg.starts_with('-') && !arg.starts_with('+')) return true;
     for (const std::string_view exact :
-         {"-f", "--top", "--libmap", "--single-unit", "--help", "-h", "--version"})
+         {"-f", "--top", "--libmap", "--isystem", "--single-unit", "--help", "-h", "--version"})
         if (arg == exact) return true;
     for (const std::string_view prefix :
-         {"-I", "-D", "-G", "-y", "-L", "--libdir=", "--libmap=", "--top=", "--vpi=", "-W",
-          "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=", "--max-constexpr-depth=",
-          "--max-constexpr-steps=", "--error-limit=", "--timescale="})
+         {"-I", "-D", "-G", "-y", "-L", "--libdir=", "--libmap=", "--isystem=", "--keywords=",
+          "--top=", "--vpi=", "-W", "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=",
+          "--max-constexpr-depth=", "--max-constexpr-steps=", "--error-limit=", "--timescale="})
         if (arg.starts_with(prefix)) return true;
     return isSlangPlusOption(arg);
 }
@@ -815,7 +844,8 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             o.waveGlitches = true;
         } else if (arg.starts_with("-I") || arg.starts_with("-D") || arg.starts_with("-y") ||
                    arg.starts_with("-G") || arg.starts_with("-L") || arg.starts_with("--libdir=") ||
-                   arg.starts_with("--libmap=") || arg == "--libmap") {
+                   arg.starts_with("--libmap=") || arg == "--libmap" ||
+                   arg.starts_with("--isystem=") || arg == "--isystem") {
             const bool longName = arg.starts_with("--");
             const auto name = longName ? arg.substr(0, arg.find('=')) : arg.substr(0, 2);
             const bool separate = arg == name;
@@ -886,6 +916,17 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                    arg.starts_with("--max-constexpr-steps=")) {
             // CLI.md 2.1: slang owns elaboration limits and their diagnostics.
             o.slangArgs.emplace_back(arg);
+        } else if (arg.starts_with("--keywords=")) {
+            // CLI.md 2.1: the keywords (22.14) of all files, or of those that
+            // match a pattern.
+            const auto choice = arg.substr(std::string_view("--keywords=").size());
+            if (choice.empty() || choice.front() == '+' || choice.back() == '+' ||
+                choice.back() == ',') {
+                report.error("%s needs a version, and file patterns after a '+'", argv[i]);
+                return kExitInputError;
+            }
+            o.slangArgs.emplace_back("--map-keyword-version=" +
+                                     keywordFiles(choice, o.coveragePaths.workingDirectory));
         } else if (arg.starts_with("--error-limit=") || arg == "--single-unit") {
             // CLI.md 2.1: slang owns the number of errors it reports before
             // it stops, and how the files make compilation units (3.12.1).

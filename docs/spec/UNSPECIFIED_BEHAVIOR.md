@@ -445,6 +445,8 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | R3 | Preprocessor expressions are left to slang | slang's diagnostics | 22.6 | P1 | in force (slang) |
 | R4 | UVM's non-standard dependencies: DPI-C functions of kirimasim's own, `uvm_hdl_*` through the name table and `force`; `$psprintf` as `$sformatf`, with a warning | `kirima-nonstandard` | — | P5 | in force for the UVM foreign functions, which opt in with `--uvm-dpi` (CLI 2.2, RUNTIME_ABI 9.6); **Planned** for the warning: `$psprintf` runs as `$sformatf` without it, and `kirima-nonstandard` is not given yet |
 | R5 | Mixed language versions are left to slang (`` `begin_keywords ``) | — | 22.14 | P1 | in force (CLI.md 2.1) |
+| R6 | The default set of keywords is that of 1800-2023, and an option gives another, for all files or some | `--keywords` | 22.14 | P1 | added 2026-12-28 under the maintainer's standing approval (CLI.md 2.1, #233) |
+| R7 | The place that `` `include <file> `` searches is the directories of an option, and none without it | `--isystem` | 22.4 | P1 | added 2026-12-28 under the maintainer's standing approval (CLI.md 2.1, #233) |
 
 A value written by `uvm_hdl_deposit` wakes processes as a write by `vpiNoDelay` does (M2; in force: VPI_SPEC.md, "Values, delay modes and scheduled events").
 

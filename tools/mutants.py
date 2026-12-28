@@ -12933,6 +12933,15 @@ MUTANTS = [
     ("suspend: every race run would wait for commands", "src/driver/main.cpp",
      "    if (o.stopAction == kirimasim::kernel::StopAction::Suspend &&\n        (o.raceCount || o.raceRecord >= 0)) {",
      "    if (o.stopAction == kirimasim::kernel::StopAction::Suspend && o.raceRecord >= 0) {"),
+    # The options of 22.4 and 22.14 (CLI.md 2.1, #233).
+    ("keywords: a name is looked for in the working directory only", "src/driver/main.cpp",
+     "            all += \"...\" + std::string(pattern);", "            all += from.string() + '/' + std::string(pattern);"),
+    ("keywords: a path is compared as it is written", "src/driver/main.cpp",
+     "            all += ec ? std::string(pattern) : path.string();",
+     "            all += std::string(pattern);"),
+    ("keywords: one pattern counts", "src/driver/main.cpp",
+     "        rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma + 1);\n        if (all.back()",
+     "        rest.remove_prefix(rest.size());\n        if (all.back()"),
     # Fixed-size arrays of any type as elements of containers (SIR_SPEC.md 5.8).
     ("array rows: a value is written in the reverse order", "src/front/lower_elements.cpp",
      "packRow(elements.subspan(at, each), item, sl)\n"
