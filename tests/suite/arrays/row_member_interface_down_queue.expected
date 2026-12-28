@@ -1,0 +1,23 @@
+ p1 p2 p3 7
+ p1 p14 p3 8
+ p12 p2 p3 7
+ p1 p14 p13 9
+p13
+ p12 p11 p3 3
+ p12 p2 p3 7
+ p1 p14 p13 7
+1 0 1
+ p3 p4 p5 5
+ null null null 0
+2
+0 p12 p11 p3 3
+1 p3 p4 p5 5
+2 p1 p14 p13 9
+3 p5 p6 p7 6
+ p12 p11 p3 3
+4
+ p5 p6 p7 6
+ p1 p14 p13 9
+ p5 p6 p7 6
+ p3 p4 p5 5
+ p1 p14 p13 9

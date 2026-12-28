@@ -90,6 +90,18 @@ add_test(NAME tools/gen_override_initial_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_override_initial_matrix.py --check)
 set_tests_properties(tools/gen_override_initial_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_value_row_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_value_row_matrix.py --check)
+set_tests_properties(tools/gen_value_row_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_row_member_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_row_member_matrix.py --check)
+set_tests_properties(tools/gen_row_member_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_queue_append_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_queue_append_matrix.py --check)
+set_tests_properties(tools/gen_queue_append_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/gen_aggregate_nba_capture_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_aggregate_nba_capture_matrix.py --check)
 set_tests_properties(tools/gen_aggregate_nba_capture_matrix PROPERTIES LABELS Tools)

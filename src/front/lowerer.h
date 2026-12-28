@@ -1128,6 +1128,7 @@ public:
     /// makes a member container's type comes here.
     sir::Type wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
                          slang::SourceLocation sl);
+    [[noreturn]] void refuseMemberDefault(const Leaf& leaf, slang::SourceLocation sl);
     /// The element default of a member container of type `member` that holds
     /// `leaf`, or none: the leaf's default (7.2.2), held only where it changes
     /// what an element holds (SIR_SPEC.md 4.3).
@@ -1437,6 +1438,9 @@ public:
     /// The same of an index that has been evaluated.
     Val indexPosition(Val index, const slang::ConstantRange& r, std::uint32_t elemWidth,
                       slang::SourceLocation sl);
+    /// The position, from the left, that a select from a fixed-size array
+    /// names in the container that holds the array.
+    Val rowPosition(const ast::ElementSelectExpression& select);
     /// The bits a part-select covers: a run-time position, or a constant
     /// lsb, and the width.
     struct Part {
@@ -1569,6 +1573,15 @@ public:
         /// The tags of the tagged unions around it, which a read of it
         /// reads as well (11.9) and a write does not.
         std::vector<NotedRead> tags;
+        /// One of the single values of a fixed-size array that is an element
+        /// of a container (rowPlaces), numbered from the left: the rest names
+        /// that element. An Element place; a Bits one also has its bits.
+        struct RowPart {
+            std::uint32_t row = 0;  ///< Which call of rowPlaces made it.
+            std::uint32_t at = 0, count = 0;
+            friend bool operator==(const RowPart&, const RowPart&) = default;
+        };
+        std::optional<RowPart> part;
         bool copied = false;              ///< Of a Storage that is a copy: not a target.
         std::vector<MissedIndex> missed;  ///< As of a Storage.
         /// The frame variable, or ref argument, that an Element or Bits
@@ -2285,6 +2298,8 @@ public:
         std::optional<Val> strength;
     };
     sir::PatternId patternLayout(const ast::Type& type, slang::SourceLocation sl);
+    /// The layout of an element of a container.
+    sir::PatternId elementLayout(const ast::Type& element, slang::SourceLocation sl);
     /// The layout of a value that is text.
     sir::PatternId textLayout();
     PatternArgument capturePatternArgument(const ast::Expression& expression,
@@ -3088,18 +3103,25 @@ public:
     /// Pushes the values of an associative array in the order of its keys.
     void appendAssociative(sir::Type buffer, const Val& receiver, const ast::Type& type,
                            const Val& source, slang::SourceLocation sl);
-    /// A fixed-size array of integral elements as one element of a dynamic
-    /// array: its description and the type of the value that holds it
-    /// (SIR_SPEC.md 5.8). Nullopt for an element of another kind.
-    struct PackedRow {
-        sir::FixedRow row;
+    /// A fixed-size array as one element of a container, in one cell
+    /// (SIR_SPEC.md 5.8): the type of its value, the number of single values
+    /// in it and, when they are integral and so packed in one value, what it
+    /// holds; other values are in a container of that fixed size, one for
+    /// each dimension. Nullopt for an element of another kind.
+    struct HeldRow {
+        std::optional<sir::FixedRow> row;
         sir::Type value;
+        std::size_t count = 0;
     };
-    std::optional<PackedRow> packedRow(const ast::Type& element, slang::SourceLocation sl);
+    std::optional<HeldRow> heldRow(const ast::Type& element, slang::SourceLocation sl);
+    /// The size that every value of a container type has, or 0.
+    std::uint64_t rowSize(sir::Type type) const {
+        return sir::isContainer(type) ? design_.typeEntry(type.detail).fixedSize : 0;
+    }
     /// The same of a member of the structures in a container: nothing for one
     /// that is in a container of its own.
-    std::optional<PackedRow> memberRow(const Leaf& leaf, slang::SourceLocation sl) {
-        return leaf.levels.empty() ? packedRow(*leaf.type, sl) : std::nullopt;
+    std::optional<HeldRow> memberRow(const Leaf& leaf, slang::SourceLocation sl) {
+        return leaf.levels.empty() ? heldRow(*leaf.type, sl) : std::nullopt;
     }
     /// A constant of a type as one for each leaf: that of a container of
     /// structures as one for each member container (SIR_SPEC.md 4.2).
@@ -3115,7 +3137,7 @@ public:
     Val packRow(std::span<const Val> elements, sir::Type value, slang::SourceLocation sl);
     /// The array of a cell in a storage of its own.
     Storage unpackedRow(const Val& value, const ast::Type& type, slang::SourceLocation sl);
-    void unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
+    void unpackRow(const Val& value, const std::optional<sir::FixedRow>& row, std::vector<Val>& out,
                    slang::SourceLocation sl);
     /// One value per member container (4.2), including a fixed row as a
     /// single packed value (5.8). Aggregate expressions supply each leaf.
@@ -3130,6 +3152,18 @@ public:
     void rowPlaces(const ast::Expression& e, std::vector<Place>& out, slang::SourceLocation sl);
     void rowPlaces(const Place& whole, const ast::Type& type, std::vector<Place>& out,
                    slang::SourceLocation sl);
+    /// The element of a container that a part of it (Place::part) is in, and
+    /// the place of the part itself when the element is a container.
+    static Place rowOf(const Place& part);
+    Place rowItem(const Place& part, slang::SourceLocation sl);
+    std::uint32_t rowsPlaced_ = 0;
+    /// The element at a position of a queue or dynamic array.
+    Place containerElement(const Place& array, const Val& position, slang::SourceLocation sl);
+    /// Writes values to places, those of a whole fixed-size array in a
+    /// container as one element: at the end of a queue they add it (7.10.1).
+    void storeEach(const Stores& stores, bool nonblocking, slang::SourceLocation sl,
+                   const std::optional<Val>& delay = std::nullopt,
+                   EventNbaCapture* event = nullptr);
     /// The characters of an array of bytes, also of one that is already a
     /// value, and text put into such an array (SYSTEM_TASKS.md 3.13).
     Val bytesAsText(const ast::Expression& e, slang::SourceLocation sl);
@@ -3587,7 +3621,7 @@ private:
     // kirimasim: unordered-ok looked up by name only
     std::unordered_map<std::string, std::size_t> foreignNames_;
     std::map<const ast::Expression*, std::uint32_t> foreignSiteOf_;
-    std::map<const ast::Type*, sir::PatternId> patternLayouts_;
+    std::map<const ast::Type*, sir::PatternId> patternLayouts_, rowLayouts_;
     std::string diags_;
     /// The unsupported diagnostics already given: buffer, offset, text.
     std::set<std::tuple<std::uint32_t, std::size_t, std::string>> reported_;

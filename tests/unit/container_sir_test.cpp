@@ -217,6 +217,81 @@ TEST(ContainerSir, TheDimensionsOfARowCountItsLeaves) {
               std::string::npos);
 }
 
+// Arrays of a fixed size as elements of containers (SIR_SPEC.md 5.8).
+TypeEntry fixedSizeRow(std::uint64_t size) {
+    TypeEntry row;
+    row.kind = TypeEntryKind::DynArray;
+    row.name = "row";
+    row.value = u2(8);
+    row.fixedSize = size;
+    return row;
+}
+
+TEST(ContainerSir, OnlyDynamicArraysOfSingleValuesHaveAFixedSize) {
+    Design d;
+    d.types = {fixedSizeRow(3)};
+    EXPECT_EQ(errorsOf(d), "");
+    d.types[0].fixedRow = FixedRow{0, 1, u2(4)};
+    EXPECT_NE(errorsOf(d).find("a dynamic array of a fixed size holds single values"),
+              std::string::npos);
+    d.types = {fixedSizeRow(3)};
+    d.constants = {{u2(8), {5}, {}}};
+    d.types[0].elementDefault = ConstId{0};
+    EXPECT_NE(errorsOf(d).find("a dynamic array of a fixed size holds single values"),
+              std::string::npos);
+    for (const auto kind : {TypeEntryKind::Queue, TypeEntryKind::Assoc}) {
+        d.types = {fixedSizeRow(3)};
+        d.types[0].kind = kind;
+        if (kind == TypeEntryKind::Assoc) d.types[0].keyParts = {kUnprintedKey};
+        EXPECT_NE(errorsOf(d).find("only a dynamic array descriptor has a fixed size"),
+                  std::string::npos);
+    }
+}
+
+TEST(ContainerSir, AnArrayOfAFixedSizeIsMadeOfThatManyValues) {
+    const auto errors = [](std::uint64_t target, std::uint64_t source, std::size_t values,
+                           bool fresh) {
+        Design d;
+        d.sources = {"container.sv"};
+        d.instances = {{"top", "top", kNone}};
+        d.types = {fixedSizeRow(target), fixedSizeRow(source)};
+        const Type to = dynarrayType(TypeId{0}), from = dynarrayType(TypeId{1});
+        d.constants = {{u2(8), {7}, {}}, {s4(64), {values}, {0}}, {to, {0}, {}}};
+        d.slots = {{"top.to", to}, {"top.from", from}};
+        Process p;
+        p.name = "top.initial";
+        p.loc = {0, 1, 1};
+        p.writes = {{SlotId{0}}};
+        p.numTemps = 3;
+        p.blocks.resize(1);
+        auto& ins = p.blocks[0].instrs;
+        ins.push_back(fresh ? make(Op::ContainerNew, to, TempId{0},
+                                   {Operand::constant(ConstId{1}), Operand::constant(ConstId{2})})
+                            : make(Op::ContainerPack, to, TempId{0},
+                                   std::vector<Operand>(values, Operand::constant(ConstId{0}))));
+        ins.push_back(make(Op::Load, from, TempId{1}, {Operand::slot(SlotId{1})}));
+        ins.push_back(make(Op::ContainerCopy, to, TempId{2}, {Operand::temp(TempId{1})}));
+        ins.push_back(none(Op::Store, {Operand::slot(SlotId{0}), Operand::temp(TempId{2})}));
+        ins.push_back(none(Op::Ret));
+        d.processes.push_back(std::move(p));
+        return errorsOf(d);
+    };
+    EXPECT_EQ(errors(3, 3, 3, false), "");
+    for (const std::size_t values : {0U, 1U, 2U, 4U})
+        EXPECT_NE(errors(3, 3, values, false)
+                      .find("a dynamic array of a fixed size takes that many values"),
+                  std::string::npos)
+            << values;
+    // An array of another size, or of none, is not the same type (6.22.2).
+    EXPECT_NE(errors(3, 2, 3, false), "");
+    EXPECT_NE(errors(3, 0, 3, false), "");
+    EXPECT_NE(errors(0, 3, 3, false), "");
+    // new[] is of arrays that are sized at run time.
+    EXPECT_EQ(errors(0, 0, 3, true), "");
+    EXPECT_NE(errors(3, 3, 3, true).find("a dynamic array of a fixed size has no other size"),
+              std::string::npos);
+}
+
 TEST(ContainerSir, FixedRowsAreEquivalentByLeafAndCountWhateverTheirBounds) {
     // 6.22.2: the bounds of a fixed-size array may differ, its size may not.
     bool keyed = false;

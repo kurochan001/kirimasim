@@ -1,0 +1,23 @@
+ i1 i2 i3 i4 7
+ i1 i14 i3 i4 8
+ i12 i2 i3 i4 7
+ i1 i14 i3 i13 9
+i13
+ i12 i11 i3 i4 3
+ i12 i2 i3 i4 7
+ i1 i14 i3 i13 7
+1 0 1
+ i3 i4 i5 i6 5
+ null null null null 0
+2
+0 i12 i11 i3 i4 3
+1 i3 i4 i5 i6 5
+2 i1 i14 i3 i13 9
+3 i5 i6 i7 i8 6
+ i12 i11 i3 i4 3
+4
+ i5 i6 i7 i8 6
+ i1 i14 i3 i13 9
+ i5 i6 i7 i8 6
+ i3 i4 i5 i6 5
+ i1 i14 i3 i13 9

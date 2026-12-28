@@ -388,6 +388,8 @@ void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& forma
             ops.push_back(refTo(leafAt(*st, k), isConst, sl).op);
         return;
     }
+    if (const auto row = isRow(actual) ? heldRow(formal, sl) : std::nullopt; row && !row->row)
+        unsupported(sl, "an array in a container as the actual of a ref argument");
     ops.push_back(refOf(actual, isConst, sl).op);
 }
 
@@ -473,11 +475,21 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
                 indices.push_back(&select.selector());
                 base = &select.value();
             }
-            const auto row = packedRow(*base->type, sl);
+            const auto row = heldRow(*base->type, sl);
             if (!row) unsupported(sl, "reference to an element of this fixed-size array");
+            if (!row->row) {
+                // An element of the container that holds the array.
+                auto item = placeOf(actual, sl);
+                if (index) {
+                    const auto range = actual.type->getFixedRange();
+                    item = containerElement(
+                        item, indexPosition(*index, {range.right, range.left}, 1, sl), sl);
+                }
+                return referencePlace(item, isConst, sl);
+            }
             const auto cell = containerReference(*base, isConst, sl);
             const auto local = newFrameVar(cell.type);
-            frameVar(local).target = row->row.leaf;
+            frameVar(local).target = row->row->leaf;
             arrayElement(*base->type, frameVar(local).dims);
             emitVoid(Op::Fstore, {Operand::frame(local), cell.op}, sl);
             Storage bound{.frame = true, .var = local};
@@ -646,13 +658,17 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         sir::ClassFieldId field;
         Type queue, element;
         std::optional<sir::FixedRow> row;
+        Type leaf;  ///< A single value of the row, or the element.
     };
     std::vector<Part> parts;
     const auto addParts = [&](std::uint32_t first, std::size_t count) {
         const auto& fields = design_.classes[cls.index()].fields;
         for (auto k = first; k < first + count; ++k) {
             const auto& entry = design_.typeEntry(fields[k].type.detail);
-            parts.push_back({{cls, k}, fields[k].type, entry.value, entry.fixedRow});
+            auto leaf = entry.fixedRow ? entry.fixedRow->leaf : entry.value;
+            while (rowSize(leaf) != 0)
+                leaf = design_.typeEntry(leaf.detail).value;
+            parts.push_back({{cls, k}, fields[k].type, entry.value, entry.fixedRow, leaf});
         }
     };
     // One without a type parameter takes a message of any type, with the
@@ -750,9 +766,8 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
                             self(self, nthAt(at, i, sl));
                         return;
                     }
-                    const bool whole = !parts[k].row || !at.selects.empty();
                     refer(k, referencePlace(storagePlace(at), false, sl),
-                          whole ? parts[k].element : parts[k].row->leaf);
+                          at.selects.empty() ? parts[k].leaf : parts[k].element);
                 };
                 each(each, leafAt(*st, k));
             }
@@ -803,8 +818,8 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         };
         const auto give = [&](std::size_t k, const Val& value) {
             std::vector<Val> values;
-            if (parts[k].row && frameVar(targets[k].front()).target != parts[k].element)
-                unpackRow(value, *parts[k].row, values, sl);
+            if (frameVar(targets[k].front()).target != parts[k].element)
+                unpackRow(value, parts[k].row, values, sl);
             else
                 values.push_back(value);
             if (values.size() != targets[k].size())

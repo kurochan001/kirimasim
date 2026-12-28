@@ -517,7 +517,8 @@ Val Lowerer::stringConstant(std::string bytes) {
 }
 
 Val Lowerer::constantFrom(const slang::ConstantValue& cv, Type t, slang::SourceLocation sl) {
-    if (sir::isClass(t) && cv.isNullHandle()) return constant(t, 0);
+    if ((sir::isClass(t) || t.kind == sir::TypeKind::VirtualInterface) && cv.isNullHandle())
+        return constant(t, 0);
     if (sir::isContainer(t)) {
         if (cv.isMap()) return associativeConstant(*cv.map(), t, sl);
         const auto element = design_.types[t.detail.index()].value;

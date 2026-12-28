@@ -142,7 +142,10 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             }
             if (element && isRowElement(lhs)) {
                 p = placeOf(base, sl);
-                const auto inner = packedRow(*lhs.type, sl);
+                if (rowSize(p.type) != 0)
+                    return containerElement(p, rowPosition(lhs.as<ast::ElementSelectExpression>()),
+                                            sl);
+                const auto inner = heldRow(*lhs.type, sl);
                 const auto type = inner ? inner->value : typeOf(*lhs.type, sl);
                 const auto pos = bitPosition(lhs.as<ast::ElementSelectExpression>().selector(),
                                              base.type->getFixedRange(), type.width);
@@ -421,10 +424,11 @@ void Lowerer::assignTarget(const TargetCapture& capture, const ast::Expression& 
         assignAggregate(tempStorage(*target.type, sl), *target.type, e, stores, sl);
         std::vector<Place> places;
         targetPlaces(target, places, sl);
-        sizes.whenFits(sl, [&] {
-            for (std::size_t k = 0; k < places.size(); ++k)
-                storePlace(places[k], stores[k].second, false, sl);
-        });
+        if (places.size() != stores.size())
+            throw std::logic_error("aggregate value and target shapes differ");
+        for (std::size_t k = 0; k < places.size(); ++k)
+            stores[k].first = std::move(places[k]);
+        sizes.whenFits(sl, [&] { storeEach(stores, false, sl); });
     } else {
         // slang converts the source of an assignment to the type of its
         // target; the source of $cast has its own, which may be a fixed-size
@@ -605,6 +609,11 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
             noteRead(r);
     };
     noteTags(p.tags);
+    if (p.part && p.kind == Place::Kind::Element) {
+        std::vector<Val> values;
+        unpackRow(loadPlace(rowOf(p), sl), std::nullopt, values, sl);
+        return values[p.part->at];
+    }
     if (p.virtualMember && p.kind != Place::Kind::Concat) noteVirtual(p.frame, false, sl);
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
@@ -670,6 +679,8 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
 void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                          std::optional<Val> delay, EventNbaCapture* event) {
     if (p.copied) unsupported(sl, "a write to this part of a union");
+    if (p.part && p.kind == Place::Kind::Element)
+        return storePlace(rowItem(p, sl), v, nonblocking, sl, std::move(delay), event);
     if (p.kind == Place::Kind::Bits && isReal(p.type)) {
         // A real member of a union (SIR_SPEC.md 4.5).
         Place bits = p;
@@ -916,14 +927,15 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
             const Val all = coerce(v, p.type, sl);
             asOneWrite(nonblocking, delay, event, sl, [&] {
                 std::uint32_t lsb = p.width;
+                Stores parts;
                 for (const Place& part : p.base) {
                     const std::uint32_t w = part.type.width;
                     lsb -= w;
-                    const Val bits =
-                        emit(Op::Partsel, integral(sir::isFourState(all.type), false, w),
-                             {all.op, constant(sir::u2(32), lsb).op}, sl);
-                    storePlace(part, bits, nonblocking, sl, delay, event);
+                    parts.emplace_back(part, emit(Op::Partsel,
+                                                  integral(sir::isFourState(all.type), false, w),
+                                                  {all.op, constant(sir::u2(32), lsb).op}, sl));
                 }
+                storeEach(parts, nonblocking, sl, delay, event);
             });
             return;
         }

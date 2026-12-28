@@ -119,8 +119,10 @@ struct KeyPosition {
 struct HeapType {
     ContainerKind kind = ContainerKind::DynamicArray;
     HeapLayoutId element;
-    std::uint64_t maxElements = 0;  ///< Queue capacity; 0: unbounded. Dynamic arrays: 0.
-    bool associative = false;       ///< An unbounded queue of key-value entries (SIR 5.8).
+    /// Queue capacity, 0: unbounded. Dynamic arrays: the size of every value, whose
+    /// null one stands for that many default elements; 0: each has its own.
+    std::uint64_t maxElements = 0;
+    bool associative = false;  ///< An unbounded queue of key-value entries (SIR 5.8).
 };
 struct HeapRoot {
     enum class Kind : std::uint8_t { Container, Cell, Object };
@@ -332,6 +334,9 @@ public:
     HeapStatus storeNested(HeapLayoutId layout, CellToken cell, std::size_t word,
                            ContainerToken value) noexcept;
 
+    /// Gives a null value of a dynamic array type of a fixed size its
+    /// elements, so that one of them can be changed; any other value stays.
+    HeapStatus materialize(HeapTypeId type, ContainerToken& value) noexcept;
     /// Queue movement preserves retained cell tokens. Removed cells remain
     /// usable through rooted references until an exact collection frees them.
     HeapStatus insert(HeapTypeId type, ContainerToken& value, std::optional<std::int64_t> index,

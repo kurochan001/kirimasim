@@ -241,9 +241,10 @@ sir::ConstId Lowerer::ownElementDefault(const ast::Type& element, Type value,
                                 value, sl);
 }
 
-// The row of a queue (with its capacity, 0 for none) or a dynamic array of
-// an element type: also the member containers of a container of structures,
-// with their element default (SIR_SPEC.md 4.3).
+// The row of a queue (with its capacity, 0 for none) or a dynamic array (with
+// the size of each value where they have one, heldRow, else 0) of an element
+// type: also the member containers of a container of structures, with their
+// element default (SIR_SPEC.md 4.3).
 Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
                            std::optional<sir::FixedRow> fixed, sir::ConstId preset,
                            slang::SourceLocation sl) {
@@ -252,15 +253,16 @@ Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
     const auto kind = queue ? sir::TypeEntryKind::Queue : sir::TypeEntryKind::DynArray;
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& row = design_.types[i];
-        if (row.kind == kind && row.value == value && row.maxElements == capacity &&
-            row.fixedRow == fixed && sir::sameConstant(design_, row.elementDefault, preset))
+        if (row.kind == kind && row.value == value &&
+            (queue ? row.maxElements : row.fixedSize) == capacity && row.fixedRow == fixed &&
+            sir::sameConstant(design_, row.elementDefault, preset))
             return queue ? sir::queueType(sir::TypeId{i}) : sir::dynarrayType(sir::TypeId{i});
     }
     sir::TypeEntry row;
     row.kind = kind;
     row.name = "$container" + std::to_string(design_.types.size());
     row.value = value;
-    row.maxElements = capacity;
+    (queue ? row.maxElements : row.fixedSize) = capacity;
     row.fixedRow = std::move(fixed);
     row.elementDefault = preset;
     const sir::TypeId id{static_cast<std::uint32_t>(design_.types.size())};
@@ -280,7 +282,8 @@ Type Lowerer::unboundedContainerType(Type type, slang::SourceLocation sl) {
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& candidate = design_.types[i];
         if (candidate.kind == row.kind && candidate.value == row.value &&
-            candidate.maxElements == 0 && candidate.fixedRow == row.fixedRow &&
+            candidate.maxElements == 0 && candidate.fixedSize == row.fixedSize &&
+            candidate.fixedRow == row.fixedRow &&
             sir::sameConstant(design_, candidate.elementDefault, row.elementDefault)) {
             type.detail = sir::TypeId{i};
             return type;
@@ -324,17 +327,26 @@ std::optional<Record> recordContainer(const ast::Type& type, std::vector<Contain
     return st;
 }
 
+// A structure in a container whose member of a container type, or of an array
+// that a container holds as one, has a default of its own (SIR_SPEC.md 4.2).
+void Lowerer::refuseMemberDefault(const Leaf& leaf, slang::SourceLocation sl) {
+    unsupported(sl, isFixedArray(*leaf.type)
+                        ? "container of unpacked structures with array members of this type "
+                          "that have a default"
+                        : "container of unpacked structures with a default of a container "
+                          "member");
+}
+
 // A member's type in the containers around a structure, innermost first
 // (SIR_SPEC.md 4.2, dynamic containers of structures). The innermost row
 // holds the member's default, so every element that a member container makes
 // or reads without a value takes it, at every nesting (4.2, 4.3).
 Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
                          slang::SourceLocation sl) {
-    if (leaf.preset)
-        unsupported(sl, "container of unpacked structures with a default of a container member");
+    if (leaf.preset) refuseMemberDefault(leaf, sl);
     std::vector<sir::ArrayDim> dims = leaf.dims;
     const auto& element = arrayElement(*leaf.type, dims);
-    const auto row = packedRow(*leaf.type, sl);
+    const auto row = heldRow(*leaf.type, sl);
     if (!dims.empty() && (!row || !leaf.dims.empty()))
         unsupported(sl, "container of unpacked structures with array members of this type");
     Type t = row ? row->value : typeOf(element, sl);
@@ -427,18 +439,17 @@ sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
     if (leaf.value == nullptr && !leaf.own)
         unsupported(sl, "container of unpacked structures with a member default that is not a "
                         "constant");
+    if (sir::isContainer(member)) refuseMemberDefault(leaf, sl);
     // A fixed member occupies one integral cell (SIR_SPEC.md 4.2, 4.3).
     // The first declared element occupies the high end, as in packRow.
     const auto given =
         storedConstant(*leaf.type, leaf.own ? leaf.type->getDefaultValue() : *leaf.value, sl);
     std::optional<slang::ConstantValue> packed;
-    if (packedRow(*leaf.type, sl)) {
+    if (heldRow(*leaf.type, sl)) {
         packed = packedConstant(given, member.width);
         if (!packed) unsupported(sl, "a fixed array member default of this size or type");
     }
     const slang::ConstantValue& value = packed ? *packed : given;
-    if (sir::isContainer(member))
-        unsupported(sl, "container of unpacked structures with a default of a container member");
     if (member.kind == sir::TypeKind::String) {
         if (!value.isString())
             unsupported(sl, "container of unpacked structures with a nonconstant string default");
@@ -500,11 +511,14 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
         if (!sir::isContainer(a) || !sir::isContainer(b))
             return sir::isContainer(a) == sir::isContainer(b);
         const auto &x = design_.typeEntry(a.detail), &y = design_.typeEntry(b.detail);
-        return sir::equivalentRows(x.fixedRow, y.fixedRow) && self(self, x.value, y.value);
+        return sir::equivalentRows(x.fixedRow, y.fixedRow) && x.fixedSize == y.fixedSize &&
+               self(self, x.value, y.value);
     };
     if (alike(alike, value.type, want)) return emit(Op::ContainerCopy, want, {value.op}, sl);
     const auto from = design_.typeEntry(value.type.detail), to = design_.typeEntry(want.detail);
     const bool apart = from.fixedRow && !to.fixedRow && sir::isContainer(to.value);
+    if (to.fixedSize != 0)
+        unsupported(sl, "conversion between arrays whose elements are arrays of different kinds");
     if (!apart && (from.fixedRow || !to.fixedRow || from.value != to.value) &&
         !(sir::isContainer(from.value) && sir::isContainer(to.value)))
         unsupported(sl, "conversion between arrays whose elements are arrays of different kinds");
@@ -538,7 +552,7 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
     Val row = emit(Op::ContainerRead, from.value, {value.op, at.op}, sl);
     if (apart) {
         std::vector<Val> elements;
-        unpackRow(row, *from.fixedRow, elements, sl);
+        unpackRow(row, from.fixedRow, elements, sl);
         std::vector<Operand> operands;
         operands.reserve(elements.size());
         for (const Val& element : elements)
@@ -981,7 +995,8 @@ Val Lowerer::containerElements(const ast::Expression& e) {
             return streamValue(streamBits(*stream, sl), type, sl);
         if (isDynamicContainer(*source.type)) return coerce(lowerExpr(source), type, sl);
         // The elements of rows are joined below.
-        const bool rows = design_.typeEntry(type.detail).fixedRow.has_value();
+        const bool rows =
+            design_.typeEntry(type.detail).fixedRow.has_value() || rowSize(element) != 0;
         if (const auto array = rows ? std::nullopt : arrayTarget(source)) {
             std::vector<Place> elements;
             arrayPlaces(baseOf(*array), array->indices, elements);
@@ -1276,10 +1291,7 @@ bool Lowerer::structContainerPop(const ast::Expression& e, std::vector<Val>& out
         const auto& entry = design_.typeEntry(row.detail);
         const auto value = emit(name == "pop_front" ? Op::QueuePopFront : Op::QueuePopBack,
                                 entry.value, {Operand::typeRow(row.detail), receiver.op}, sl);
-        if (entry.fixedRow)
-            unpackRow(value, *entry.fixedRow, out, sl);
-        else
-            out.push_back(value);
+        unpackRow(value, entry.fixedRow, out, sl);
     }
     return true;
 }

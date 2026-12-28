@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `randcase` takes weights wider than 32 bits (18.16; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md), 13.3).
 - A subroutine that a sequence match item calls may have `ref` arguments, as in `(a ##1 b, note(count))` with `function automatic void note(ref int n)` (16.11).
 - `$countbits`, `$countones`, `$onehot`, `$onehot0` and `$isunknown` take queues, dynamic and associative arrays, strings, and structures that have them (20.9).
+- Queues, dynamic arrays and associative arrays may have fixed-size arrays of strings, reals, class handles, virtual interfaces and other containers as elements, as in `string names[$][3]`, `real m[string][2]` or `int q[$][2][$]` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 5.8).
 
 ### Changed
 
@@ -55,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A net whose strength shows, for example by a `%v` or a `tranif` on it, can be read, forced and released through a virtual interface. The run stopped with an internal error, `a strength net operand must be read-only` (#452).
 - VPI and `uvm_hdl_*` find a net of an unpacked structure type on both sides of a port, as `top.m.s.a` for the `s` of `module m(input wire pair_t s);`; only one of the two had an object (#455).
 - `std::randomize(a, a)`, which names a variable twice, takes it as one random variable. The variable got a value that did not meet the constraints (#453).
+- A fixed-size array written just past the end of a queue, as `q[0] = '{1, 2, 3};` with an empty `int q[$][3]`, is appended (7.10.1); it was ignored with a warning (#454).
 
 ## [0.7.5] - 2026-12-28
 

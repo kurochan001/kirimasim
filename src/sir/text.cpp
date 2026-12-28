@@ -332,6 +332,7 @@ std::string typeEntryText(const Design& d, const TypeEntry& t) {
     if (t.value.kind != TypeKind::Void) out += " : " + toString(t.value);
     if (t.kind == TypeEntryKind::Array) out += " elem=" + typeRef(t.element) + dimsText(t.dims);
     if (t.kind == TypeEntryKind::Queue) out += " capacity=" + std::to_string(t.maxElements);
+    if (t.fixedSize != 0) out += " size=" + std::to_string(t.fixedSize);
     if (t.userDefault) out += " user-default";
     if (t.elementDefault != kNone)
         out += " default=" + (t.elementDefault.index() < d.constants.size()

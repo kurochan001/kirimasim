@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <concepts>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -31,13 +32,14 @@ bool isFixedArray(const ast::Type& type) {
 
 namespace {
 
-/// Whether a container holds elements of this type as one cell each: arrays
-/// of a fixed size, of any number of dimensions, of integral values (5.8).
-bool isPackedRow(const ast::Type& type) {
+/// Whether a container holds elements of this type in one cell each: arrays
+/// of a fixed size, of any number of dimensions, of single values (5.8).
+bool isHeldRow(const ast::Type& type) {
     const ast::Type* element = &type;
     while (isFixedArray(*element))
         element = element->getArrayElementType();
-    return element != &type && element->isIntegral();
+    return element != &type && !isOverlay(*element) && !recordOf(*element) &&
+           !recordContainer(*element);
 }
 
 bool isQueueOrDynamic(const ast::Type& type) {
@@ -173,12 +175,23 @@ void Lowerer::checkSourceSize(std::vector<Val>& containers, std::int64_t length,
 
 // --- Elements that are fixed-size arrays -------------------------------------
 
-std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
-                                                     slang::SourceLocation sl) {
+std::optional<Lowerer::HeldRow> Lowerer::heldRow(const ast::Type& element,
+                                                 slang::SourceLocation sl) {
     if (!isFixedArray(element)) return std::nullopt;
     std::vector<sir::ArrayDim> dims;
     const auto& scalar = arrayElement(element, dims);
-    if (!scalar.isIntegral() && !isOverlay(scalar)) return std::nullopt;
+    if (!scalar.isIntegral() && !isOverlay(scalar)) {
+        if (!isHeldRow(element)) return std::nullopt;
+        const auto& item = *element.getArrayElementType();
+        const auto inner = heldRow(item, sl);
+        const auto value = inner ? inner->value : typeOf(item, sl);
+        const std::size_t size = element.getFixedRange().width();
+        const auto each = inner ? inner->count : 1;
+        if (each > UINT32_MAX / size) return std::nullopt;
+        return HeldRow{.row = std::nullopt,
+                       .value = containerRow(false, value, size, std::nullopt, sir::kNone, sl),
+                       .count = size * each};
+    }
     const auto leaf = typeOf(scalar, sl);
     std::uint64_t width = leaf.width;
     for (const auto& d : dims) {
@@ -195,10 +208,10 @@ std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
     const auto range = element.getFixedRange();
     const auto left = dims.size() == 1 ? range.left : 0;
     const auto right = dims.size() == 1 ? range.right : static_cast<std::int32_t>(count - 1);
-    return PackedRow{.row = {left, right, leaf},
-                     .value = {sir::isFourState(leaf)
-                                   ? sir::u4(static_cast<std::uint32_t>(width))
-                                   : sir::u2(static_cast<std::uint32_t>(width))}};
+    return HeldRow{.row = sir::FixedRow{left, right, leaf},
+                   .value = {sir::isFourState(leaf) ? sir::u4(static_cast<std::uint32_t>(width))
+                                                    : sir::u2(static_cast<std::uint32_t>(width))},
+                   .count = static_cast<std::size_t>(count)};
 }
 
 // The type of the cell of a container's element. One that is a fixed-size array
@@ -206,18 +219,31 @@ std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
 Type Lowerer::elementType(const ast::Type& element, std::optional<sir::FixedRow>& fixed,
                           slang::SourceLocation sl) {
     if (!isFixedArray(element)) return typeOf(element, sl);
-    const auto packed = isPackedRow(element) ? packedRow(element, sl) : std::nullopt;
-    if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
-    fixed = packed->row;
+    const auto held = isHeldRow(element) ? heldRow(element, sl) : std::nullopt;
+    if (!held) unsupported(sl, "fixed dynamic-array row with this size or element type");
+    fixed = held->row;
     std::vector<sir::ArrayDim> dims;
     arrayElement(element, dims);
-    if (dims.size() > 1) fixed->dims = std::move(dims);
-    return packed->value;
+    if (fixed && dims.size() > 1) fixed->dims = std::move(dims);
+    return held->value;
 }
 
-// The element at the left bound is in the most significant bits, where a
-// select from the row finds it.
+// The element at the left bound comes first in a container, and is in the most
+// significant bits of a packed value, where a select from the row finds it.
 Val Lowerer::packRow(std::span<const Val> elements, Type value, slang::SourceLocation sl) {
+    if (const auto size = rowSize(value); size != 0) {
+        const auto item = design_.typeEntry(value.detail).value;
+        if (elements.empty() || elements.size() % size != 0)
+            unsupported(sl,
+                        "conversion between arrays whose elements are arrays of different kinds");
+        const auto each = elements.size() / static_cast<std::size_t>(size);
+        std::vector<Operand> items;
+        for (std::size_t at = 0; at < elements.size(); at += each)
+            items.push_back((rowSize(item) != 0 ? packRow(elements.subspan(at, each), item, sl)
+                                                : copyValue(elements[at], item, sl))
+                                .op);
+        return emit(Op::ContainerPack, value, std::move(items), sl);
+    }
     std::vector<Operand> bits;
     bits.reserve(elements.size());
     for (const auto& element : elements) {
@@ -232,20 +258,32 @@ Val Lowerer::packRow(std::span<const Val> elements, Type value, slang::SourceLoc
     return emit(Op::Concat, value, std::move(bits), sl);
 }
 
-void Lowerer::unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
-                        slang::SourceLocation sl) {
-    const auto width = row.leaf.width;
-    const auto bits = sir::isFourState(row.leaf) ? sir::u4(width) : sir::u2(width);
+void Lowerer::unpackRow(const Val& value, const std::optional<sir::FixedRow>& row,
+                        std::vector<Val>& out, slang::SourceLocation sl) {
+    if (!row) {
+        const auto size = rowSize(value.type);
+        if (size == 0) {
+            out.push_back(value);
+            return;
+        }
+        const auto item = design_.typeEntry(value.type.detail).value;
+        for (std::uint64_t at = 0; at < size; ++at)
+            unpackRow(emit(Op::ContainerRead, item, {value.op, constant(sir::u2(64), at).op}, sl),
+                      std::nullopt, out, sl);
+        return;
+    }
+    const auto width = row->leaf.width;
+    const auto bits = sir::isFourState(row->leaf) ? sir::u4(width) : sir::u2(width);
     for (auto lsb = value.type.width; lsb != 0;) {
         lsb -= width;
         out.push_back(coerce(emit(Op::Partsel, bits, {value.op, constant(sir::u2(32), lsb).op}, sl),
-                             row.leaf, sl));
+                             row->leaf, sl));
     }
 }
 
 Lowerer::Storage Lowerer::unpackedRow(const Val& value, const ast::Type& type,
                                       slang::SourceLocation sl) {
-    const auto row = packedRow(type, sl);
+    const auto row = heldRow(type, sl);
     if (!row) unsupported(sl, "an unpacked array as a value");
     const auto storage = tempStorage(type, sl);
     std::vector<Val> values;
@@ -266,7 +304,7 @@ void Lowerer::packMemberRows(const Record& record, std::vector<Val>& values,
     members.reserve(leaves.size());
     for (const auto& leaf : leaves) {
         const auto row = memberRow(leaf, sl);
-        const auto count = row ? row->value.width / row->row.leaf.width : 1U;
+        const std::size_t count = row ? row->count : 1U;
         if (count > values.size() - first) unsupported(sl, "structure value of another shape");
         members.push_back(row ? packRow(std::span(values).subspan(first, count), row->value, sl)
                               : values[first]);
@@ -296,12 +334,12 @@ bool Lowerer::isRow(const ast::Expression& e) const {
     }
     if (e.kind == ast::ExpressionKind::Call && e.as<ast::CallExpression>().isSystemCall()) {
         const auto name = e.as<ast::CallExpression>().getSubroutineName();
-        return (name == "pop_front" || name == "pop_back") && isPackedRow(*e.type);
+        return (name == "pop_front" || name == "pop_back") && isHeldRow(*e.type);
     }
     if (e.kind != ast::ExpressionKind::ElementSelect) return false;
     const auto& from = *e.as<ast::ElementSelectExpression>().value().type;
     if (isFixedArray(from)) return isRow(e.as<ast::ElementSelectExpression>().value());
-    return (isQueueOrDynamic(from) || from.isAssociativeArray()) && isPackedRow(*e.type);
+    return (isQueueOrDynamic(from) || from.isAssociativeArray()) && isHeldRow(*e.type);
 }
 
 bool Lowerer::isRowElement(const ast::Expression& e) const {
@@ -319,7 +357,7 @@ Val Lowerer::rowValue(const ast::Expression& e, slang::SourceLocation sl) {
 }
 
 void Lowerer::rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl) {
-    const auto row = packedRow(*e.type, sl);
+    const auto row = heldRow(*e.type, sl);
     if (!row) unsupported(sl, "an unpacked array as a value");
     unpackRow(rowValue(e, sl), row->row, out, sl);
 }
@@ -331,23 +369,105 @@ void Lowerer::rowPlaces(const ast::Expression& e, std::vector<Place>& out,
 
 void Lowerer::rowPlaces(const Place& whole, const ast::Type& array, std::vector<Place>& out,
                         slang::SourceLocation sl) {
-    // The elements are parts of the packed value, from its left end.
-    const auto row = packedRow(array, sl);
+    // The elements are parts of the packed value, or elements of the container
+    // that is the value, from its left end. storeEach writes all of them as
+    // the one element of the container that they are.
+    const auto row = heldRow(array, sl);
     if (!row) unsupported(sl, "an unpacked array as a target");
-    const auto type = row->row.leaf;
+    const bool cell = whole.kind == Place::Kind::Element && whole.home == Place::Home::Heap;
+    const auto count = static_cast<std::uint32_t>(row->count);
+    ++rowsPlaced_;
+    if (!row->row) {
+        if (!cell) unsupported(sl, "an unpacked array as a target");
+        auto leaf = row->value;
+        while (rowSize(leaf) != 0)
+            leaf = design_.typeEntry(leaf.detail).value;
+        for (std::uint32_t at = 0; at < count; ++at) {
+            Place part = whole;
+            part.type = leaf;
+            part.part = {rowsPlaced_, at, count};
+            out.push_back(std::move(part));
+        }
+        return;
+    }
+    const auto type = row->row->leaf;
     const auto width = type.width;
-    for (auto lsb = whole.type.width; lsb != 0;) {
-        lsb -= width;
-        Place part = narrow(whole, lsb, width, sl);
+    for (std::uint32_t at = 0; at < count; ++at) {
+        Place part = narrow(whole, std::int64_t{count - at - 1} * width, width, sl);
         part.type = sir::isFourState(type) ? sir::u4(width) : sir::u2(width);
+        if (cell) part.part = {rowsPlaced_, at, count};
         out.push_back(std::move(part));
+    }
+}
+
+Lowerer::Place Lowerer::rowOf(const Place& part) {
+    Place whole;
+    whole.kind = Place::Kind::Element;
+    whole.home = Place::Home::Heap;
+    whole.indices = part.indices;
+    whole.type = whole.heapElement = part.heapElement;
+    whole.receiver = part.receiver;
+    whole.container = part.container;
+    return whole;
+}
+
+Lowerer::Place Lowerer::rowItem(const Place& part, slang::SourceLocation sl) {
+    if (!part.part) throw std::logic_error("a place that is no part of a row");
+    Place item = rowOf(part);
+    auto at = part.part->at, left = part.part->count;
+    while (const auto size = static_cast<std::uint32_t>(rowSize(item.type))) {
+        left /= size;
+        item = containerElement(item, constant(sir::u2(64), at / left), sl);
+        at %= left;
+    }
+    return item;
+}
+
+Lowerer::Place Lowerer::containerElement(const Place& array, const Val& position,
+                                         slang::SourceLocation sl) {
+    Place item;
+    item.kind = Place::Kind::Element;
+    item.home = Place::Home::Heap;
+    item.container = array.type;
+    item.receiver = selectedArray(array, sl);
+    item.indices = {position.op};
+    item.type = item.heapElement = design_.typeEntry(array.type.detail).value;
+    return item;
+}
+
+void Lowerer::storeEach(const Stores& stores, bool nonblocking, slang::SourceLocation sl,
+                        const std::optional<Val>& delay, EventNbaCapture* event) {
+    // The number of stores from `first` on that write a whole array, or 0.
+    const auto wholeRow = [&](std::size_t first) -> std::size_t {
+        const auto& part = stores[first].first.part;
+        if (!part || part->count > stores.size() - first) return 0;
+        for (std::uint32_t at = 0; at < part->count; ++at)
+            if (stores[first + at].first.part != Place::RowPart{part->row, at, part->count})
+                return 0;
+        return part->count;
+    };
+    for (std::size_t at = 0; at < stores.size();) {
+        const auto& [place, value] = stores[at];
+        const auto count = wholeRow(at);
+        if (count == 0) {
+            storePlace(place, value, nonblocking, sl, delay, event);
+            ++at;
+            continue;
+        }
+        std::vector<Val> values;
+        values.reserve(count);
+        for (std::size_t k = 0; k < count; ++k)
+            values.push_back(coerce(stores[at + k].second, stores[at + k].first.type, sl));
+        storePlace(rowOf(place), packRow(values, place.heapElement, sl), nonblocking, sl, delay,
+                   event);
+        at += count;
     }
 }
 
 Val Lowerer::elementValue(const ast::Expression& e, const ast::Type& element, Type value,
                           slang::SourceLocation sl) {
-    if (sir::isContainer(value)) return lowerExpr(e);
-    if (!isFixedArray(element)) return coerce(lowerExpr(e), value, sl);
+    if (!isFixedArray(element))
+        return sir::isContainer(value) ? lowerExpr(e) : coerce(lowerExpr(e), value, sl);
     std::vector<Val> values;
     Stores stores;
     assignAggregate(tempStorage(element, sl), element, e, stores, sl);
@@ -425,11 +545,8 @@ void Lowerer::sourceValues(const SourceItem& item, std::int64_t k, const ast::Ty
         const auto at = movedPosition(*item.first, k, sl);
         for (const auto& from : item.containers) {
             const auto entry = design_.typeEntry(from.type.detail);
-            const auto value = emit(Op::ContainerRead, entry.value, {from.op, at.op}, sl);
-            if (entry.fixedRow)
-                unpackRow(value, *entry.fixedRow, out, sl);
-            else
-                out.push_back(value);
+            unpackRow(emit(Op::ContainerRead, entry.value, {from.op, at.op}, sl), entry.fixedRow,
+                      out, sl);
         }
     }
 }
@@ -507,7 +624,7 @@ std::vector<Lowerer::ElementBuffer> Lowerer::elementBuffers(const std::vector<Ty
 void Lowerer::pushElement(const std::vector<ElementBuffer>& buffers, const ast::Type& element,
                           std::vector<Val> values, slang::SourceLocation sl) {
     // The values of the element's leaves, a fixed row among them packed.
-    if (packedRow(element, sl).has_value())
+    if (heldRow(element, sl).has_value())
         values = {packRow(values, design_.typeEntry(buffers.front().type.detail).value, sl)};
     else if (const auto record = recordOf(element))
         packMemberRows(*record, values, sl);
@@ -564,7 +681,7 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     const auto& element = *t.getArrayElementType();
     const bool joined = source.kind == ast::ExpressionKind::Concatenation;
     if (isRow(source)) {
-        // An element of a dynamic array, kept as one packed value.
+        // An element of a dynamic array, kept in one cell.
         std::vector<Place> places;
         std::vector<Val> values;
         storagePlaces(dst, t, places, sl);
@@ -573,7 +690,7 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
             unsupported(sl, "assignment of an unpacked array of another shape");
         for (std::size_t k = 0; k < places.size(); ++k) {
             const auto type = places[k].type;
-            out.emplace_back(std::move(places[k]), coerce(values[k], type, sl));
+            out.emplace_back(std::move(places[k]), snapshotValue(coerce(values[k], type, sl), sl));
         }
         return;
     }
@@ -625,13 +742,13 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     const auto leaves = places.size() / static_cast<std::size_t>(length);
     // The source has one container per member. The fixed destination
     // has one place per scalar, including each element of a row (7.6).
-    std::vector<std::optional<PackedRow>> rows;
+    std::vector<std::optional<HeldRow>> rows;
     if (const auto record = recordOf(element)) {
         std::vector<Leaf> members;
         structLeaves(record->type(), "", members);
         for (const auto& leaf : members)
             rows.push_back(memberRow(leaf, sl));
-    } else if (const auto row = packedRow(element, sl)) {
+    } else if (const auto row = heldRow(element, sl)) {
         rows.push_back(row);
     } else {
         rows.resize(leaves);
@@ -641,7 +758,7 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     for (const auto& row : rows) {
         if (count >= leaves) otherShape();
         types.push_back(queueOf(row ? row->value : places[count].type, sl));
-        count += row ? row->value.width / row->row.leaf.width : 1U;
+        count += row ? row->count : 1U;
     }
     if (count != leaves) otherShape();
     // One queue or dynamic array is read where it is; several items are

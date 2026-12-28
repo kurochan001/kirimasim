@@ -18,6 +18,10 @@ namespace {
 
 using detail::HeapFault;
 HeapStatus failure(HeapError error) { return {error, HeapWarning::None}; }
+/// The size of every value of a type, or 0 where each value has its own.
+std::uint64_t fixedSize(const HeapType& type) {
+    return type.kind == ContainerKind::DynamicArray ? type.maxElements : 0;
+}
 
 template <class T, class F> HeapResult<T> protectValue(F&& f) noexcept {
     try {
@@ -181,7 +185,8 @@ bool Heap::equivalentTypes(HeapTypeId a, HeapTypeId b) const noexcept {
     const HeapType* x = typeOf(a);
     const HeapType* y = typeOf(b);
     if (x && y && x->associative != y->associative) return false;
-    return x && y && x->kind == y->kind && equivalentLayouts(x->element, y->element);
+    return x && y && x->kind == y->kind && fixedSize(*x) == fixedSize(*y) &&
+           equivalentLayouts(x->element, y->element);
 }
 std::size_t Heap::words(HeapLayoutId layout) const noexcept {
     const Layout* l = layoutOf(layout);
@@ -219,7 +224,7 @@ bool Heap::matchingWords(std::span<const HeapWord> left, std::span<const HeapWor
 }
 
 bool Heap::copyableElements(const HeapType& src, const HeapType& dst) const noexcept {
-    if (src.associative != dst.associative) return false;
+    if (src.associative != dst.associative || fixedSize(src) != fixedSize(dst)) return false;
     if (equivalentLayouts(src.element, dst.element)) return true;
     // A whole associative assignment copies only existing entries. None of
     // the words is defaulted, even when the declarations differ (7.9.9).
@@ -292,7 +297,6 @@ HeapResult<HeapTypeId> Heap::addType(HeapType type) noexcept {
         if (collecting_) throw HeapFault{HeapError::InvalidType};
         if (!layoutOf(type.element) ||
             (type.kind != ContainerKind::DynamicArray && type.kind != ContainerKind::Queue) ||
-            (type.kind == ContainerKind::DynamicArray && type.maxElements != 0) ||
             (type.associative && (type.kind != ContainerKind::Queue || type.maxElements != 0)))
             throw HeapFault{HeapError::InvalidType};
         if (types_.size() >= kNone) throw std::bad_alloc{};
@@ -482,7 +486,9 @@ HeapResult<ContainerToken> Heap::construct(HeapTypeId type, std::optional<std::i
     auto result = protectValue<ContainerToken>([&] {
         const HeapType* t = typeOf(type);
         if (!t || t->kind != ContainerKind::DynamicArray) throw HeapFault{HeapError::InvalidType};
-        if (!size || *size < 0) throw HeapFault{HeapError::InvalidSize};
+        if (!size || *size < 0 ||
+            (fixedSize(*t) != 0 && static_cast<std::uint64_t>(*size) != fixedSize(*t)))
+            throw HeapFault{HeapError::InvalidSize};
         std::size_t copied = 0;
         if (initializer.bits != 0) {
             const Container* src = containers_.get(initializer.bits);
@@ -559,6 +565,7 @@ HeapResult<ContainerToken> Heap::fromValues(HeapTypeId type, std::span<const W4>
         const std::size_t n = words(t->element);
         if (values.size() % n != 0) throw HeapFault{HeapError::InvalidType};
         const std::size_t count = values.size() / n;
+        if (fixedSize(*t) != 0 && count != fixedSize(*t)) throw HeapFault{HeapError::InvalidSize};
         for (std::size_t i = 0; i < count; ++i)
             if (const HeapError e = checkData(t->element, values.subspan(i * n, n));
                 e != HeapError::None)
@@ -590,7 +597,15 @@ HeapResult<std::uint64_t> Heap::size(HeapTypeId type, ContainerToken value) cons
     if (const HeapError e = check(type, value); e != HeapError::None) return {0, failure(e)};
     const Container* c = containers_.get(value.bits);
     recordRead(HeapRoot::container(value));
-    return {c ? c->cells.size() : 0, {}};
+    return {c ? c->cells.size() : fixedSize(types_[type.index()]), {}};
+}
+HeapStatus Heap::materialize(HeapTypeId type, ContainerToken& value) noexcept {
+    if (const HeapError e = check(type, value); e != HeapError::None) return failure(e);
+    const auto size = fixedSize(types_[type.index()]);
+    if (value.bits != 0 || size == 0) return {};
+    const auto made = construct(type, static_cast<std::int64_t>(size));
+    if (made) value = made.value;
+    return made.status;
 }
 
 HeapStatus Heap::integralObservation(HeapTypeId type, ContainerToken value,
@@ -745,6 +760,7 @@ HeapStatus Heap::write(HeapTypeId type, ContainerToken& value, std::optional<std
     if (const HeapError e = check(type, value); e != HeapError::None) return failure(e);
     const HeapType& t = types_[type.index()];
     if (const HeapError e = checkData(t.element, data); e != HeapError::None) return failure(e);
+    if (const auto made = materialize(type, value); !made) return made;
     const auto count = size(type, value).value;
     if (t.kind == ContainerKind::Queue && index && *index >= 0 &&
         static_cast<std::uint64_t>(*index) == count)

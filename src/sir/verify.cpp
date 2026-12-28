@@ -905,6 +905,7 @@ private:
                    equivalentValueTypes(d_, *x, *y);
         return x && y &&
                equivalentRows(d_.typeEntry(a.detail).fixedRow, d_.typeEntry(b.detail).fixedRow) &&
+               d_.typeEntry(a.detail).fixedSize == d_.typeEntry(b.detail).fixedSize &&
                sameConstant(d_, d_.typeEntry(a.detail).elementDefault,
                             d_.typeEntry(b.detail).elementDefault) &&
                equivalentValueTypes(d_, *x, *y);
@@ -1421,6 +1422,8 @@ private:
                         error(where, "container element must be an implemented value type");
                     if (isContainer(e) && e.detail.index() >= i)
                         error(where, "nested container descriptor must precede its parent");
+                    if (t.fixedSize != 0 && (t.fixedRow || t.elementDefault != kNone))
+                        error(where, "a dynamic array of a fixed size holds single values");
                     break;
                 }
                 default: error(where, "unknown type table kind"); break;
@@ -1459,6 +1462,8 @@ private:
             error(where, "struct, array and UDP rows have no value type");
         if (t.maxElements != 0 && omitted(&TypeEntry::maxElements))
             error(where, "only a queue descriptor has a capacity");
+        if (t.fixedSize != 0 && omitted(&TypeEntry::fixedSize))
+            error(where, "only a dynamic array descriptor has a fixed size");
         if (t.elementDefault != kNone && omitted(&TypeEntry::elementDefault))
             error(where, "only a container descriptor has an element default");
         if (t.userDefault && omitted(&TypeEntry::userDefault))
@@ -3645,9 +3650,14 @@ private:
                     for (std::size_t i = 0; i < ops.size(); ++i)
                         if (!isValue(i) || !equivalentValueTypes(d_, ty(i), *element))
                             bad("packed value must have the container element type");
+                    if (const auto size = d_.typeEntry(rt.detail).fixedSize;
+                        size != 0 && size != ops.size())
+                        bad("a dynamic array of a fixed size takes that many values");
                     break;
                 }
                 const bool make = in.op == Op::ContainerNew;
+                if (make && d_.typeEntry(rt.detail).fixedSize != 0)
+                    bad("a dynamic array of a fixed size has no other size");
                 if (!nOps(make ? 2 : 1)) break;
                 const std::size_t source = make ? 1 : 0;
                 if (!isValue(source) || !matchingContainerElements(ty(source), rt))

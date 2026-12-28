@@ -242,6 +242,10 @@ struct TypeEntry {
     /// Container rows: value is the element type. Queue capacity, 0 for
     /// unbounded; dynamic arrays always use 0 (SIR_SPEC.md 4.2.1).
     std::uint64_t maxElements = 0;
+    /// Dynamic arrays: the number of elements that every value of the type has, 0 where each
+    /// has its own. It is the element of another container that is a fixed-size array, and
+    /// its null value stands for that many default elements (SIR_SPEC.md 5.8).
+    std::uint64_t fixedSize = 0;
     std::optional<FixedRow> fixedRow;
     PatternId keyLayout = kNone;
     std::vector<Type> keyParts;

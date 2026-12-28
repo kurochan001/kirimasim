@@ -6361,6 +6361,13 @@ private:
             ContainerToken current;
             if (!readReceiver(f, in, ref, current)) return false;
             if (in.op == Op::ContainerCell) {
+                // The elements of a fixed-size array that nothing has written yet.
+                if (!(isHeapRef(ref) && ref.a == 0) && current.bits == 0 &&
+                    desc.value.kind == kernel::ContainerKind::DynamicArray &&
+                    desc.value.maxElements != 0 &&
+                    (!heapStatus(f, in, heap_.materialize(t.value, current)) ||
+                     !storeReceiver(f, in, ref, current)))
+                    return false;
                 const auto cell = heap_.cell(t.value, current, indexOf(ops[2]));
                 if (!heapStatus(f, in, cell.status)) return false;
                 // A missing parent already decides the invalid target's

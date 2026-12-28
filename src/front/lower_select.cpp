@@ -68,6 +68,13 @@ Val Lowerer::bitPosition(const ast::Expression& selector, const slang::ConstantR
     return indexPosition(i, r, elemWidth, sl);
 }
 
+// The elements of a fixed-size array are numbered from its left bound in the
+// container that holds them (SIR_SPEC.md 5.8).
+Val Lowerer::rowPosition(const ast::ElementSelectExpression& select) {
+    const auto range = select.value().type->getFixedRange();
+    return bitPosition(select.selector(), {range.right, range.left}, 1);
+}
+
 Val Lowerer::indexPosition(Val i, const slang::ConstantRange& r, std::uint32_t elemWidth,
                            slang::SourceLocation sl) {
     if (r.left >= r.right && r.right == 0 && elemWidth == 1) return i;
@@ -214,7 +221,10 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
     }
     if (isRow(es.value())) {
         const auto row = rowValue(es.value(), sl);
-        const auto inner = packedRow(*e.type, sl);
+        if (rowSize(row.type) != 0)
+            return emit(Op::ContainerRead, design_.typeEntry(row.type.detail).value,
+                        {row.op, rowPosition(es).op}, sl);
+        const auto inner = heldRow(*e.type, sl);
         const auto leaf = inner ? inner->value : typeOf(*e.type, sl);
         const auto pos = bitPosition(es.selector(), vt.getFixedRange(), leaf.width);
         const auto bits = integral(sir::isFourState(leaf), false, leaf.width);

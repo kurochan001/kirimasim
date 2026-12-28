@@ -805,7 +805,7 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
         noteTags(s.tags);
         if (!s.selects.empty()) {
-            const auto row = packedRow(ct, sl);
+            const auto row = heldRow(ct, sl);
             if (!row) unsupported(sl, "array member of this type");
             unpackRow(loadStorage(s, sl), row->row, out, sl);
             return;

@@ -526,8 +526,9 @@ private:
     /// The elements of a container, when they are no packed arrays.
     std::optional<Type> rowValue(Type container) {
         const auto& row = lower_.design_.typeEntry(container.detail);
-        return row.fixedRow || row.elementDefault != sir::kNone ? std::nullopt
-                                                                : std::optional(row.value);
+        return row.fixedRow || row.elementDefault != sir::kNone || lower_.rowSize(row.value) != 0
+                   ? std::nullopt
+                   : std::optional(row.value);
     }
     Val size(std::uint64_t value) { return lower_.constant(kSize, value); }
 

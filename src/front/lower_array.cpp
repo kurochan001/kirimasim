@@ -136,7 +136,7 @@ Lowerer::ArrayItem Lowerer::ArrayWalk::item(Lowerer& lower, const Val& position,
     auto operands = select(lower, position, sl);
     operands.insert(operands.begin(), container.op);
     auto value = lower.emit(Op::ContainerRead, element, std::move(operands), sl);
-    if (!row) return value;
+    if (!isFixedArray(held)) return value;
     // A fixed-size array in one cell (SIR_SPEC.md 5.8): the clause selects
     // from an array of its own.
     return lower.unpackedRow(value, held, sl);
@@ -411,7 +411,7 @@ private:
             values.push_back(lower_.loadPlace(place, sl_));
         if (const auto record = recordOf(type)) lower_.packMemberRows(*record, values, sl_);
         if (!isFixedArray(type)) return values;
-        const auto row = lower_.packedRow(type, sl_);
+        const auto row = lower_.heldRow(type, sl_);
         if (!row) lower_.unsupported(sl_, "elements of this type found by an array method");
         return {lower_.packRow(values, row->value, sl_)};
     }

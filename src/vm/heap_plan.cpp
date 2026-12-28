@@ -151,7 +151,9 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
             const auto added = heap.addType(
                 {type.kind != sir::TypeEntryKind::DynArray ? kernel::ContainerKind::Queue
                                                            : kernel::ContainerKind::DynamicArray,
-                 layout.value, type.maxElements, type.kind == sir::TypeEntryKind::Assoc});
+                 layout.value,
+                 type.kind == sir::TypeEntryKind::DynArray ? type.fixedSize : type.maxElements,
+                 type.kind == sir::TypeEntryKind::Assoc});
             if (!added) return {{}, added.status};
             plan.containers_[i] = added.value;
         }

@@ -166,6 +166,50 @@ TEST(Heap, NestedConversionRejectsDifferentElementShapesAndKinds) {
     }
 }
 
+TEST(Heap, AnArrayOfAFixedSizeHasThatManyElementsAlways) {
+    // SIR_SPEC.md 5.8: a fixed-size array as the element of another container.
+    Heap h;
+    const std::array<HeapWord, 1> scalar{{{0xff, false, {9, 0}, kNone}}};
+    const auto leaf = layout(h, scalar);
+    const auto row = type(h, ContainerKind::DynamicArray, leaf, 3);
+    const auto other = type(h, ContainerKind::DynamicArray, leaf, 2);
+    const auto free = type(h, ContainerKind::DynamicArray, leaf);
+    // A null value stands for the default elements, and gets them when one of
+    // them is to change; an array sized at run time is empty and stays so.
+    EXPECT_EQ(length(h, row, {}), 3U);
+    EXPECT_EQ(length(h, free, {}), 0U);
+    ContainerToken value;
+    ASSERT_TRUE(h.materialize(free, value));
+    EXPECT_EQ(value.bits, 0U);
+    ASSERT_TRUE(h.materialize(row, value));
+    ASSERT_NE(value.bits, 0U);
+    EXPECT_EQ(length(h, row, value), 3U);
+    std::array<W4, 1> word{};
+    ASSERT_TRUE(h.read(row, value, 2, word));
+    EXPECT_EQ(word[0].a, 9U);
+    const auto made = value.bits;
+    ASSERT_TRUE(h.materialize(row, value));
+    EXPECT_EQ(value.bits, made);
+    // No other size, however the value is made.
+    for (const std::int64_t size : {0, 1, 2, 4})
+        EXPECT_EQ(h.construct(row, size).status.error, HeapError::InvalidSize) << size;
+    EXPECT_TRUE(h.construct(row, 3));
+    const std::array<W4, 4> values{{{1, 0}, {2, 0}, {3, 0}, {4, 0}}};
+    for (const std::size_t size : {0U, 1U, 2U, 4U})
+        EXPECT_EQ(h.fromValues(row, std::span(values).first(size)).status.error,
+                  HeapError::InvalidSize)
+            << size;
+    EXPECT_TRUE(h.fromValues(row, std::span(values).first(3)));
+    // Arrays of two sizes are two types (6.22.2), also inside other containers.
+    EXPECT_EQ(h.copy(other, value).status.error, HeapError::InvalidHandle);
+    const auto rows = type(h, ContainerKind::Queue, nestedLayout(h, row));
+    const auto others = type(h, ContainerKind::Queue, nestedLayout(h, other));
+    const auto held = h.fromValues(rows, std::array<W4, 1>{{{value.bits, 0}}});
+    ASSERT_TRUE(held);
+    EXPECT_TRUE(h.copy(rows, held.value));
+    EXPECT_EQ(h.copy(others, held.value).status.error, HeapError::InvalidHandle);
+}
+
 struct Conversion {
     HeapLayoutId targetLayout;
     HeapTypeId sourceInner, targetInner, sourceOuter, targetOuter;

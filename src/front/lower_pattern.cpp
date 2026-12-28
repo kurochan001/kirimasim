@@ -84,8 +84,9 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         for (const auto& leaf : leaves) {
             std::vector<sir::ArrayDim> dims = leaf.dims;
             arrayElement(*leaf.type, dims);
-            if (!dims.empty() && (!leaf.dims.empty() || !packedRow(*leaf.type, sl)))
-                unsupported(sl, "assignment-pattern formatting of this type");
+            if (dims.empty()) continue;
+            const auto held = leaf.dims.empty() ? heldRow(*leaf.type, sl) : std::nullopt;
+            if (!held || !held->row) unsupported(sl, "assignment-pattern formatting of this type");
         }
         row.kind = Kind::Container;
         row.value = leafStorage(leaves.front(), sl).type;
@@ -96,7 +97,7 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         // array all of its own elements, from its one cell (SIR_SPEC.md 5.9).
         row.kind = Kind::Container;
         row.value = typeOf(t, sl);
-        row.element = patternLayout(*t.getArrayElementType(), sl);
+        row.element = elementLayout(*t.getArrayElementType(), sl);
     } else {
         row.value = typeOf(t, sl);
         if (t.isEnum()) {
@@ -122,6 +123,22 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
     const sir::PatternId id{static_cast<std::uint32_t>(design_.patterns.size())};
     design_.patterns.push_back(std::move(row));
     patternLayouts_.emplace(&t, id);
+    return id;
+}
+
+// An array that is a container in its cell (heldRow) shows as that container.
+sir::PatternId Lowerer::elementLayout(const ast::Type& element, slang::SourceLocation sl) {
+    const auto held = heldRow(element, sl);
+    if (!held || held->row) return patternLayout(element, sl);
+    const auto& t = element.getCanonicalType();
+    if (const auto found = rowLayouts_.find(&t); found != rowLayouts_.end()) return found->second;
+    sir::PatternLayout row;
+    row.kind = sir::PatternLayout::Kind::Container;
+    row.value = held->value;
+    row.element = elementLayout(*t.getArrayElementType(), sl);
+    const sir::PatternId id{static_cast<std::uint32_t>(design_.patterns.size())};
+    design_.patterns.push_back(std::move(row));
+    rowLayouts_.emplace(&t, id);
     return id;
 }
 

@@ -397,10 +397,10 @@ Val Lowerer::lowerAggregateAssignment(const ast::AssignmentExpression& a,
     targetPlaces(a.left(), targets, sl);
     if (targets.size() != values.size())
         throw std::logic_error("aggregate capture and target shapes differ");
+    for (std::size_t i = 0; i < targets.size(); ++i)
+        values[i].first = std::move(targets[i]);
     sizes.whenFits(sl, [&] {
-        for (std::size_t i = 0; i < targets.size(); ++i)
-            storePlace(targets[i], values[i].second, a.isNonBlocking(), sl, ticks,
-                       event ? &capture : nullptr);
+        storeEach(values, a.isNonBlocking(), sl, ticks, event ? &capture : nullptr);
         if (event != nullptr && count.has_value()) finishEventNba(capture, *event, *count, sl);
     });
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
@@ -606,10 +606,7 @@ void Lowerer::flushStores(const Stores& stores, bool nonblocking, slang::SourceL
     // side (VALUE_SEMANTICS.md 3.13). A net of a user-defined nettype
     // changes whole after its delay (6.6.7, 10.3.3).
     if (writesNettype(stores)) return driveWhole(stores, sl);
-    const auto writes = [&] {
-        for (const auto& [place, value] : stores)
-            storePlace(place, value, nonblocking, sl, delay, event);
-    };
+    const auto writes = [&] { storeEach(stores, nonblocking, sl, delay, event); };
     if (stores.size() < 2) return writes();
     asOneWrite(nonblocking, delay, event, sl, writes);
 }
