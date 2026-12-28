@@ -26,17 +26,19 @@ function automatic bit seen();return ready.triggered;endfunction
 function automatic bit nested();return seen();endfunction
 function automatic bit recursive(input int n);if(n>0)return recursive(n-1);return seen();endfunction
 {kind} x={call};
-initial begin #1;->ready;#1;end endmodule
+initial begin #1;$write("%b",x);->ready;#1;$write("%b",x);#1;$display("%b",x);end endmodule
 '''
                 path.write_text(source)
                 result = subprocess.run([binary, path.name], cwd=folder, capture_output=True,
                                         text=True, timeout=15, check=False)
-                assert result.returncode == 2 and not result.stdout, result.stdout+result.stderr
-                assert 'implicit sensitivity to named-event triggered values' in result.stderr, result.stderr
-                assert re.search(r'probe\.sv:5:\d+: error:', result.stderr), result.stderr
-                assert 'internal error' not in result.stderr, result.stderr
+                # always_comb and always_latch look into the functions that
+                # they call, @* and assignments do not (9.2.2.2.1, 9.2.2.2.2).
+                seen = int(kind in ('always_comb', 'always_latch'))
+                assert result.returncode == 0, source + result.stderr
+                assert result.stdout == f'0{seen}{seen}\n', source + result.stdout
+                assert ': error:' not in result.stderr, result.stderr
                 checked += 1
-    print(f'{checked} positioned implicit function-read boundaries checked')
+    print(f'{checked} implicit reads through functions checked')
     return 0
 
 

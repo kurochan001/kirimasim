@@ -31,7 +31,7 @@ endmodule
 # Declarations, the property, the text on the line diagnosed, and the
 # diagnostic.
 CASES = [
-    ("  property p;\n    real r;\n    (a, r = 1.0) |-> b;\n  endproperty",
+    ("  property p;\n    string r;\n    (a, r = \"x\") |-> b;\n  endproperty",
      "p", "(posedge clk) p", "an assertion local variable of this type"),
     ("  sequence e;\n    bit [3:0] x;\n    @(posedge clk) (a, x = v, note(x)) ##1 b;\n"
      "  endsequence", "b |-> e.triggered", "note(x)",

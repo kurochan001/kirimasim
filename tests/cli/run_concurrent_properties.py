@@ -159,7 +159,7 @@ endmodule
     assert "Preponed sampled input" in result.stderr, result.stderr
 
     bad = work / "unsupported.sv"
-    bad.write_text(error.read_text().replace("@(posedge clk) ok", "@(posedge clk) real'(ok) > 0"))
+    bad.write_text(error.read_text().replace("@(posedge clk) ok", "@(posedge clk) $sformatf(\"%b\", ok) == \"1\""))
     result = run("--dump-sir=1", bad, code=2)
     assert bad.name + ":3:" in result.stderr and "nonintegral sampled operand" in result.stderr, result.stderr
 
@@ -246,6 +246,9 @@ endmodule
     bad.write_text(sir.replace(load[0], time + "," + load[0], 1))
     result = run("--load-sir=" + str(bad), code=2)
     assert "with the time of its step reads no future samples" in result.stderr, result.stderr
+    bad.write_text(sir.replace(load[0], time.replace("$time", "$random") + "," + load[0], 1))
+    result = run("--load-sir=" + str(bad), code=2)
+    assert "guard must be a pure expression" in result.stderr, result.stderr
     clock = "$future_gclk(b)"
     for old, new, diagnostic in [
             ("assert property (@(posedge c) a |-> $future_gclk(b))",

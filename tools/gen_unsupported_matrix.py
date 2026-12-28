@@ -41,7 +41,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "cli"
 NAME = "unsupported_matrix"
 # The version of the source-generation rules below. Raise it when sources change.
-VERSION = 26
+VERSION = 27
 # Historical inputs retained after their mechanisms become implemented.
 # Acceptance, stdout and diagnostics are checked by the CLI runner.
 ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_types", "alias_apart", "associative_display_p", "stream_with", "display_p", "port_inout_part", "net_port_meet_width_top", "net_port_meet_width_generate", "net_port_meet_width_instance", "net_port_meet_wired_top", "net_port_meet_wired_generate", "net_port_meet_wired_instance", "net_port_meet_tri0_top", "net_port_meet_tri0_generate", "net_port_meet_tri0_instance", "net_port_meet_array_top", "net_port_meet_array_generate", "net_port_meet_array_instance", "always_ff_expression", "disable_fork_block", "nonblocking_delay_index", "member_run_time_bit", "event_named_iff", "intra_delay_array", "fork_declaration",
@@ -77,6 +77,10 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "mailbox_array", "mailbox_struct_array", "mailbox_container_array",
             # ->> after an event control (15.5.1).
             "trigger_event_control",
+            # Triggered states under an implicit sensitivity (SCHEDULER_SPEC.md 9.5).
+            "sequence_triggered_implicit",
+            # Kept values of real types (ASSERTION_COVERAGE_SPEC.md).
+            "property_captured_real",
             # Functions that return containers of structures (13.4.1, SIR_SPEC.md 8).
             "structures_returned"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
@@ -300,9 +304,9 @@ ITEMS = [
      "  check: assert property (@(posedge ck) «»f(a) < 2);",
      "a sampled function that may keep a value between calls"),
     ("sampled_call_imported",
-     "bit ck, a;\n  import \"DPI-C\" pure function int f(input int x);\n"
+     "bit ck, a;\n  import \"DPI-C\" function int f(input int x);\n"
      "  check: assert property (@(posedge ck) «»f(a) == 0);",
-     "a sampled call of a method or an imported function"),
+     "a sampled call of an imported function that is not pure"),
     # Clocks of concurrent properties (ASSERTION_COVERAGE_SPEC.md, "Clocks of
     # concurrent properties").
     ("property_clock_assigned_event",
@@ -321,6 +325,10 @@ ITEMS = [
      "bit ck;\n  initial begin\n    automatic real r = 1;\n"
      "    check: assert property (@(posedge ck) «»r > 0);\n  end",
      "a value of this type kept by a procedural assertion"),
+    ("property_captured_string",
+     "bit ck;\n  initial begin\n    automatic string r = \"x\";\n"
+     "    check: assert property (@(posedge ck) «»r == \"x\");\n  end",
+     "a value of this type kept by a procedural assertion"),
     ("property_captured_disable",
      "bit ck;\n  initial begin\n    automatic bit off = 0;\n"
      "    check: assert property (@(posedge ck) disable iff («»off) 1);\n  end",
@@ -334,6 +342,10 @@ ITEMS = [
      "bit ck, a;\n  logic y;\n  sequence done; @(posedge ck) a; endsequence\n"
      "  always_comb y = «»done.triggered;",
      "triggered in a function or under an implicit sensitivity"),
+    ("object_triggered_implicit",
+     "class box; event ready; endclass\n  box b;\n  logic y;\n"
+     "  always_comb y = «»b.ready.triggered;",
+     "triggered of an event that an argument or an object holds, under an implicit sensitivity"),
     # A built-in class has no place in the source; the report names the
     # variable.
     ("process_variable", "process «»pv;", "type 'std::process'"),

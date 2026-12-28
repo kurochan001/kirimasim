@@ -4,6 +4,7 @@
 
 """Test sampled operands, clock history and the serialized bindings (16.5.1, 16.9.3)."""
 import argparse
+import itertools
 from pathlib import Path
 import sys
 import tempfile
@@ -144,10 +145,21 @@ endmodule""", None
     yield 'predicate_real_local', """
 module top;
   bit clk, d;
+  int n;
   function automatic bit half(bit value); real r = value; return r > 0.5; endfunction
   function automatic bit wrap(bit value); return half(value); endfunction
+  assert property (@(posedge clk) wrap(d) == $sampled(d)) n++; else $fatal(1, "real local");
+  always @(posedge clk) d <= !d;
+  initial begin repeat (4) begin #1 clk=1; #1 clk=0; end
+    if (n!=4) $fatal(1,"attempts"); $display("ok"); end
+endmodule""", None
+    yield 'predicate_string_local', """
+module top;
+  bit clk, d;
+  function automatic bit half(bit value); string s = "x"; return s.len() == value; endfunction
+  function automatic bit wrap(bit value); return half(value); endfunction
   assert property (@(posedge clk) wrap(d));
-endmodule""", 'sampled function outside the pure integral subset'
+endmodule""", 'sampled function outside the pure subset'
 
 
 def sampled_index_cases():
@@ -343,10 +355,10 @@ endmodule""", None
     for name, dims, expr, reason in (
             ("dynamic", "[]", "r[0].flag", "a sampled container of this type"),
             ("whole", "", "r === s", "nonintegral sampled operand"),
-            ("real", "", "r.weight > 0", "nonintegral sampled operand")):
+            ("string", "", "r.tag == \"a\"", "nonintegral sampled operand")):
         yield f"member_refuse_{name}", f"""
 module top;
-  typedef struct {{ bit flag; real weight; }} rec_t;
+  typedef struct {{ bit flag; string tag; }} rec_t;
   rec_t r{dims}, s;
   bit clk;
   assert property (@(posedge clk) {expr});
@@ -467,13 +479,19 @@ interface iface; int d=11; task automatic check_old(); if ($sampled(d)!=11) $fat
 module top; iface link(); initial begin #1; p::a=32; link.d=13; fork link.check_old(); join
   if (p::read_sample()!=23) $fatal; $display("ok"); end endmodule""", None
     for body, reason in [
-        ("static real a=5; $display($sampled(a > 1));", "nonintegral sampled operand"),
+        ("static string a=\"x\"; $display($sampled(a == \"x\"));", "nonintegral sampled operand"),
         ("static string s[$]; $display($sampled(s.size()));", "a sampled container of this type"),
         ("$display($sampled(d++));", "effectful sampled operand"),
         ("$display($past(d, 1025, , @(posedge clk)));", "$past of this number of clock ticks"),
     ]:
         yield "unsupported", ("module top; int d,idx; bit clk,gate; initial begin "
                               + body + " end endmodule"), reason
+    # 16.9.3: $rose and $fell ask for the least significant bit, which a real
+    # does not have (6.12).
+    for name, kind in itertools.product(("$rose", "$fell"), ("real", "realtime", "shortreal")):
+        yield "edge_of_a_real", (f"module top; bit clk; {kind} r;\n"
+                                 f"assert property (@(posedge clk) {name}(r)); endmodule"
+                                 ), f"error: {name} does not take a real operand"
 
 
 def main():
@@ -487,7 +505,8 @@ def main():
             path.write_text(source, encoding="utf-8")
             result = bounded_run.run([args.kirimasim, str(path)], timeout=15)
             if reason:
-                ok = (result.returncode == 2 and "error: unsupported:" in result.stderr
+                stop = reason if reason.startswith("error: ") else "error: unsupported:"
+                ok = (result.returncode == 2 and stop in result.stderr
                       and reason in result.stderr and not result.stdout)
             else:
                 ok = result.returncode == 0 and result.stdout == "ok\n"

@@ -143,11 +143,15 @@ TEST(PropertyFunction, ReadsIntegralVariablesAndContainers) {
     queue.kind = s::TypeKind::Queue;
     s::Type real;
     real.kind = s::TypeKind::Real;
+    s::Type text;
+    text.kind = s::TypeKind::String;
     for (const auto reading : {s::Op::Load, s::Op::LoadElem}) {
         op.op = reading;
         op.type = s::s2(32);
         EXPECT_TRUE(s::propertyFunction(d, root));
         op.type = real;
+        EXPECT_TRUE(s::propertyFunction(d, root));
+        op.type = text;
         EXPECT_FALSE(s::propertyFunction(d, root));
     }
     op.op = s::Op::Load;
@@ -158,6 +162,8 @@ TEST(PropertyFunction, ReadsIntegralVariablesAndContainers) {
     op.type = s::s2(32);
     EXPECT_TRUE(s::propertyFunction(d, root));
     op.type = real;
+    EXPECT_TRUE(s::propertyFunction(d, root));
+    op.type = text;
     EXPECT_FALSE(s::propertyFunction(d, root));
     op.op = s::Op::ContainerClear;
     op.type = queue;
