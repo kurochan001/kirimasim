@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 MAC = platform.system() == "Darwin"
 SHARED = ".dylib" if MAC else ".so"
@@ -114,6 +115,16 @@ HOST2_LINES = [line.replace("t=0 state=0 now=0 after=3", "t=0 state=0 now=0 afte
 failures = []
 
 
+def run(command, **options):
+    """Run a command, and print how long it took: a test that runs into its limit
+    says only what it has printed (the nightly of 2026-12-27)."""
+    print("+", " ".join(Path(word).name for word in map(str, command[:3])), flush=True)
+    start = time.monotonic()
+    done = subprocess.run(command, **options)
+    print(f"  {time.monotonic() - start:.1f} s", flush=True)
+    return done
+
+
 def check(ok, what):
     if not ok:
         failures.append(what)
@@ -121,8 +132,8 @@ def check(ok, what):
 
 
 def lib_create(kirimasim, args, cwd):
-    return subprocess.run([kirimasim, "lib-create", *args], cwd=cwd, capture_output=True,
-                          text=True, timeout=600)
+    return run([kirimasim, "lib-create", *args], cwd=cwd, capture_output=True,
+               text=True, timeout=600)
 
 
 def defined_globals(path):
@@ -133,7 +144,7 @@ def defined_globals(path):
         command = ["nm", "-D", "--defined-only", str(path)]
     else:
         command = ["nm", "-g", "--defined-only", str(path)]
-    out = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+    out = run(command, capture_output=True, text=True, check=True).stdout
     names = set()
     for line in out.splitlines():
         fields = line.split()
@@ -160,8 +171,8 @@ def static_link_archive(library, work, tier):
     if MAC or objcopy is None:
         return library
     stripped = work / f"libcounter-{tier}-stripped.a"
-    result = subprocess.run([objcopy, "--strip-debug", str(library), str(stripped)],
-                            capture_output=True, text=True)
+    result = run([objcopy, "--strip-debug", str(library), str(stripped)],
+                 capture_output=True, text=True)
     if result.returncode != 0:
         check(False, f"objcopy --strip-debug {library}: {result.stderr}")
         return library
@@ -215,14 +226,14 @@ def main():
                       f"--tier={tier} {library} shows {sorted(names ^ entries)} beside the entries")
 
             common = [f"-I{args.include}", f"-I{out}", *sanitizers]
-            shared = subprocess.run(
+            shared = run(
                 [args.cc, "-std=c11", *common, "host.c", f"-L{out}", "-lcounter",
                  f"-Wl,-rpath,{out}", "-o", f"host_shared_{tier}"],
                 cwd=work, capture_output=True, text=True)
             check(shared.returncode == 0, f"--tier={tier} host with the shared library: "
                                           f"{shared.stderr}")
             static_archive = static_link_archive(out / "libcounter.a", work, tier)
-            static = subprocess.run(
+            static = run(
                 [args.cxx, *runtime, *common, "-x", "c", "host.c", "-x", "none",
                  str(static_archive), "-lz", "-lbz2",
                  *([] if MAC else ["-lpthread", "-ldl"]), "-o", f"host_static_{tier}"],
@@ -232,8 +243,8 @@ def main():
             for host in (f"host_shared_{tier}", f"host_static_{tier}"):
                 if not (work / host).exists():
                     continue
-                ran = subprocess.run([str(work / host)], cwd=work, capture_output=True,
-                                     text=True, timeout=120)
+                ran = run([str(work / host)], cwd=work, capture_output=True,
+                          text=True, timeout=120)
                 check(ran.returncode == 0 and ran.stdout.splitlines() == HOST_LINES,
                       f"{host}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
 
@@ -268,14 +279,14 @@ def main():
                   f"--state=2 --tier={tier}: exit {made.returncode}, stderr {made.stderr!r}")
             if made.returncode != 0:
                 continue
-            built = subprocess.run(
+            built = run(
                 [args.cc, "-std=c11", f"-I{args.include}", f"-I{two}", *sanitizers, "host2.c",
                  f"-L{two}", "-lcounter", f"-Wl,-rpath,{two}", "-o", f"host2_{tier}"],
                 cwd=work, capture_output=True, text=True)
             check(built.returncode == 0, f"--state=2 --tier={tier} host: {built.stderr}")
             if built.returncode == 0:
-                ran = subprocess.run([str(work / f"host2_{tier}")], cwd=work,
-                                     capture_output=True, text=True, timeout=120)
+                ran = run([str(work / f"host2_{tier}")], cwd=work,
+                          capture_output=True, text=True, timeout=120)
                 check(ran.returncode == 0 and ran.stdout.splitlines() == HOST2_LINES,
                       f"--state=2 --tier={tier}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
 
