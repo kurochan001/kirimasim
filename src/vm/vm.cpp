@@ -3652,7 +3652,7 @@ private:
                 triggers = &options_.islands[member++].triggers;
             if (!process.implicitContainers.empty() || !process.strengthTriggers.empty() ||
                 std::ranges::any_of(*triggers, [](const sir::Trigger& t) {
-                    return t.watch != sir::kNone || t.guard != sir::kNone;
+                    return t.watch != sir::kNone || t.guard != sir::kNone || t.triggered;
                 }))
                 continue;
             items.clear();
@@ -3694,6 +3694,7 @@ private:
         }
         items_.clear();
         monitors_.clear();
+        namedItems_.clear();
         f.iffs.reserve(proc.triggers.size());  // the kernel keeps pointers into it
         f.watches.reserve(proc.triggers.size());
         if (!proc.implicitContainers.empty()) {
@@ -3719,6 +3720,13 @@ private:
             auto item = triggerItem(t);
             if (t.guard != sir::kNone) withIff(f, item, t.guard);
             items_.push_back(item);
+            if (t.triggered) noteEvents(t.range);
+        }
+        if (!namedItems_.empty()) {
+            const auto status = sched_.waitAnyValues(f.kernelId, items_, monitors_, namedItems_);
+            sir::Instr at;
+            at.loc = proc.loc;
+            return eventStatus(f, at, status) && triggerWaitReady(proc);
         }
         if (proc.strengthTriggers.empty()) {
             if (monitors_.empty())
@@ -3738,6 +3746,20 @@ private:
         else
             sched_.fail("invalid strength sensitivity");
         return false;
+    }
+
+    /// Waits for a trigger of each event that the elements of a range hold.
+    void noteEvents(const sir::SlotRange& range) {
+        auto element = Operand::slot(range.slot);
+        element.numElems = 1;
+        const auto count = range.numElems != 0 ? std::uint64_t{range.numElems}
+                                               : sir::elementCount(d_.slot(range.slot));
+        for (std::uint64_t k = 0; k < count; ++k) {
+            element.firstElem = range.firstElem + static_cast<std::uint32_t>(k);
+            // A null event has no triggers, and here no one waits for it.
+            if (const auto event = eventValue(element); event != kernel::EventValue{})
+                namedItems_.push_back({event});
+        }
     }
 
     /// Gives an item, a subscription or a monitor record, its iff guard,

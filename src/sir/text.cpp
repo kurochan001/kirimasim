@@ -974,7 +974,7 @@ std::string toText(const Design& d) {
                 out += std::string(edgeName(t.edge)) + "(";
                 out += t.watch == kNone ? slotRef(t.range)
                                         : "watch @" + std::to_string(t.watch.index());
-                out += t.twoState ? " two-state)" : ")";
+                out += t.twoState ? " two-state)" : t.triggered ? " triggered)" : ")";
                 if (t.guard != kNone) out += " iff @" + std::to_string(t.guard.index());
             }
         }

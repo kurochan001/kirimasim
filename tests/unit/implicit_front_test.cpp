@@ -147,11 +147,11 @@ endmodule
     EXPECT_EQ(output.text(), "3\n");
 }
 
-TEST(ImplicitFront, WildcardEventFunctionBoundariesRemainDiagnosed) {
+TEST(ImplicitFront, AFunctionThatReadsTriggeredOfItsArgumentIsDiagnosed) {
     for (const auto source :
          {"module top;event pulse;bit observed;"
-          "function bit sample();return pulse.triggered;endfunction "
-          "always @* observed=sample();endmodule",
+          "function bit sample(input event value);return value.triggered;endfunction "
+          "always_comb observed=sample(pulse);endmodule",
           "module top;event pulse;bit observed;"
           "function bit sample(input event value);return value.triggered;endfunction "
           "always @* observed=sample(pulse);endmodule"}) {
@@ -161,6 +161,44 @@ TEST(ImplicitFront, WildcardEventFunctionBoundariesRemainDiagnosed) {
                   std::string::npos)
             << compiled.diagnostics;
     }
+}
+
+TEST(ImplicitFront, TriggeredStatesAreInTheSensitivity) {
+    // A read of the variable alone, and one of its state, which counts for
+    // both; @* does not look into the function (9.2.2.2.2).
+    auto compiled = compile(R"(
+module top;
+event a, b[2]; int k; bit x[6]; wire w = (a == b[0]) && a.triggered;
+function bit seen(); return a.triggered; endfunction
+function bit both(); return a == b[0] || seen(); endfunction
+always_comb x[0] = (a == b[0]) && a.triggered;
+always_latch x[1] = b[1].triggered;
+always @* x[2] = b[1].triggered;
+always_comb x[3] = b[k].triggered || seen();
+always @* x[4] = seen();
+always_comb x[5] = both();
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    std::vector<std::string> found;
+    for (const auto& process : compiled.design().processes) {
+        if (process.kind == s::ProcessKind::StaticInit) continue;
+        std::string text;
+        for (const auto& t : process.triggers)
+            text += compiled.design().slot(t.range.slot).name + "[" +
+                    std::to_string(t.range.firstElem) + "+" + std::to_string(t.range.numElems) +
+                    (t.triggered ? "]!" : "]");
+        found.push_back(text);
+    }
+    std::ranges::sort(found);
+    const std::vector<std::string> expected{"",
+                                            "top.a[0+0]top.b[0+1]top.a[0+0]!",
+                                            "top.a[0+0]top.b[0+1]top.a[0+0]!",
+                                            "top.a[0+0]top.b[0+1]top.a[0+0]!",
+                                            "top.b[0+0]!",
+                                            "top.b[1+1]!",
+                                            "top.k[0+0]top.b[0+0]!top.a[0+0]!"};
+    EXPECT_EQ(found, expected);
 }
 
 TEST(ImplicitFront, ActualImplicitContainerReadsRemainDiagnosed) {

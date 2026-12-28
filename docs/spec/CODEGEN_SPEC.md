@@ -36,7 +36,7 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 
 | Code | The process is left out because |
 | --- | --- |
-| `kind` | its kind is ineligible, or a `comb-at` does not meet the conditions above |
+| `kind` | its kind is ineligible, a `comb-at` does not meet the conditions above, or its sensitivity has the triggers of an event (SIR_SPEC.md 7.1; added 2026-12-28 under the maintainer's standing approval) |
 | `delay` | it has a delay |
 | `mid-event-control` | it has an event control other than at its start |
 | `side-effect-call` | it calls a subroutine with side effects. An output or inout argument that an automatic subroutine copies back to a local of its caller is not one (changed 2026-12-26) |

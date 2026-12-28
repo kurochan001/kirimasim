@@ -2235,6 +2235,26 @@ bool namesOuterAutomatic(const ast::Statement& s) {
 }
 }  // namespace
 
+Operand Lowerer::anotherEvent(sir::BlockId wait, const Operand& variable,
+                              slang::SourceLocation sl) {
+    const Type event{sir::TypeKind::Event, 0};
+    const auto held = newFrameVar(event);
+    const auto block = std::exchange(b_.block, wait);
+    const bool dead = std::exchange(b_.dead, false);
+    const Val now = emit(Op::Load, event, {variable}, sl);
+    emitVoid(Op::Fstore, {Operand::frame(held), now.op}, sl);
+    b_.block = block;
+    b_.dead = dead;
+    auto item = Operand::subroutine(
+        waiterWith(sir::SubroutineKind::Watch, sir::u2(1), "event", sl, false, [&] {
+            const Val then = emit(Op::Fload, event, {Operand::frame(held)}, sl);
+            return emit(Op::Ne, sir::u2(1), {emit(Op::Load, event, {variable}, sl).op, then.op},
+                        sl);
+        }));
+    item.edge = sir::Edge::Any;
+    return item;
+}
+
 void Lowerer::lowerImplicitWait(const ast::TimedStatement& s) {
     // What the statement reads is known once it is lowered, so the wait is
     // written then, into the block before it (9.4.2.2).
@@ -2253,8 +2273,27 @@ void Lowerer::lowerImplicitWait(const ast::TimedStatement& s) {
         virtualSensitivityError(b_.virtualReads[i], "@*", sl);
     std::vector<Operand> ops;
     std::set<sir::SlotId> known;
+    std::set<sir::SlotId> triggered;
     for (std::size_t i = reads; i < b_.reads.size(); ++i) {
         const auto slot = b_.reads[i].slot;
+        if (design_.slot(slot).type.kind == sir::TypeKind::Event) {
+            // An operand that is an event waits for its trigger, which only
+            // `triggered` depends on; an assignment to the variable counts
+            // for every read (15.5.3, 15.5.5).
+            const bool array = !design_.slot(slot).dims.empty();
+            const auto count = sir::elementCount(design_.slot(slot));
+            const bool assignments = known.insert(slot).second;
+            const bool triggers = b_.reads[i].triggered && triggered.insert(slot).second;
+            for (std::uint64_t k = 0; k < count; ++k) {
+                Operand element = Operand::slot(slot);
+                element.firstElem = static_cast<std::uint32_t>(k);
+                element.numElems = array ? 1 : 0;
+                element.edge = sir::Edge::Any;
+                if (assignments) ops.push_back(anotherEvent(wait, element, sl));
+                if (triggers) ops.push_back(element);
+            }
+            continue;
+        }
         if (!known.insert(slot).second) continue;
         if (sir::isContainer(design_.slot(slot).type))
             unsupported(sl, "@* of a statement that waits and reads a dynamic array, a queue or "

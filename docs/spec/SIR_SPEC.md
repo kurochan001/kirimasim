@@ -907,6 +907,15 @@ a change of what is read wakes the process (SCHEDULER_SPEC.md 6.3). The trigger
 has no edge, guard or watch. Format 0 prints `any(%s0[3:0] two-state)`. Format 1
 writes the field only when it is set, so that other designs keep their text.
 
+**Triggered states (added 2026-12-28 under the maintainer's standing approval; #463):** a
+trigger of a `comb`, `latch`, `comb-at` or `cont` process may carry `triggered`.
+Its range is then of an event variable, or of elements of an array of events,
+whose `triggered` the process reads (15.5.3). An assignment to the range wakes the
+process, as without the field, and so does each trigger of an event that the range
+holds when the process begins to wait. A null event has none. The trigger has no
+edge, guard or watch, and the process no strength triggers. Format 0 prints
+`any(%s0 triggered)`. Format 1 writes the field only when it is set.
+
 ### 7.2 Wait instructions and basic blocks
 
 - A sequence of procedural statements becomes a sequence of basic blocks cut at the points of waits. A wait instruction ends a basic block and points to the basic block that continues after the wait (the continuation block). Continuation blocks have no arguments (5.1).

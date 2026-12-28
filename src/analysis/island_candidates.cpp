@@ -322,6 +322,8 @@ std::vector<IslandCandidate> islandCandidates(const sir::Design& d, bool dynamic
         if (p.netResolver) reason(row, Reason::NetResolver);
         if (sir::isReactive(d.instance(p.instance).kind)) reason(row, Reason::Program);
         if (!p.implicitContainers.empty()) reason(row, Reason::HeapValue);
+        // A trigger of an event is no write that an edge of the graph shows.
+        if (std::ranges::any_of(p.triggers, &sir::Trigger::triggered)) reason(row, Reason::Kind);
         for (auto r : p.writes)
             if (overrideTargets[sir::physicalSlot(d, r.slot).index()])
                 reason(row, Reason::OverrideTarget);

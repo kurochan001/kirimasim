@@ -2157,7 +2157,17 @@ private:
                           !isFourState(d_.slot(t.range.slot).type)))
                     error(where, "two-state trigger needs comb or latch and a four-state slot",
                           p.loc);
+                else if (t.triggered &&
+                         ((p.kind != ProcessKind::Comb && p.kind != ProcessKind::Latch &&
+                           p.kind != ProcessKind::CombAt && p.kind != ProcessKind::Cont) ||
+                          t.edge != Edge::Any || t.guard != kNone || !p.strengthTriggers.empty() ||
+                          d_.slot(t.range.slot).type.kind != TypeKind::Event))
+                    error(where,
+                          "a triggered state needs an implicit sensitivity and an event slot",
+                          p.loc);
             } else {
+                if (t.triggered)
+                    error(where, "expression trigger is marked as a triggered state", p.loc);
                 if (t.twoState) error(where, "expression trigger is marked two-state", p.loc);
                 if (p.kind != ProcessKind::Ff && p.kind != ProcessKind::FfPlain)
                     error(where, "expression trigger needs ff or ff-plain", p.loc);

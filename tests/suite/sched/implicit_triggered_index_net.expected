@@ -1,0 +1,15 @@
+trigger: 1
+later: 1
+input: 0
+input after the trigger: 1
+nonblocking: 1
+another element: 0
+another index: 1
+the index back: 0
+assignment: 0
+the event before: 0
+the event now: 1
+a triggered event: 1
+null: 0
+a trigger of null: 0
+an event again: 1

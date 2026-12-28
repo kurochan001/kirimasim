@@ -1544,9 +1544,11 @@ public:
                     slang::SourceLocation sl);
     /// The state of the procedure being lowered.
     /// What a read adds to an implicit sensitivity, and whether it is a part
-    /// of two states in a value of four, whose x and z read as 0 (7.2.1).
+    /// of two states in a value of four, whose x and z read as 0 (7.2.1), or
+    /// the triggered state of the event that the slot holds (15.5.3).
     struct ReadRange : sir::SlotRange {
         bool twoState = false;
+        bool triggered = false;
     };
     /// A read, and whether a virtual interface leads to it: the variable is
     /// then one of any instance's (SIR_SPEC.md 3.4).
@@ -3377,7 +3379,7 @@ public:
     std::string sourceText(slang::SourceRange r) const;
 
     void noteWrite(const sir::SlotRange& r);
-    void noteRead(const sir::SlotRange& r, bool twoState = false);
+    void noteRead(const sir::SlotRange& r, bool twoState = false, bool triggered = false);
     void noteTags(const std::vector<NotedRead>& tags);
     /// While it lives, the body lowers a timing control: what is read then is
     /// in no implicit sensitivity (9.2.2.2.1, 9.4.2.2).
@@ -4775,6 +4777,11 @@ private:
     /// `@* statement` as a wait of its own, for a statement that may wait too
     /// or is no whole procedure (9.4.2.2, SIR_SPEC.md 7.2).
     void lowerImplicitWait(const slang::ast::TimedStatement& s);
+    /// An item of an event control that occurs when an event variable, a
+    /// slot or an element of one, no longer holds what it held at the end of
+    /// `wait`, the block that is to have the control.
+    sir::Operand anotherEvent(sir::BlockId wait, const sir::Operand& variable,
+                              slang::SourceLocation sl);
     /// The next process name for a kind of process in a scope.
     std::string processName(const std::string& prefix, const std::string& kind);
     /// Drops the processes from number `first` on, after an unsupported

@@ -838,17 +838,36 @@ Operand Lowerer::eventOperand(const ast::Expression& e, slang::SourceLocation sl
 }
 
 Val Lowerer::lowerTriggered(const ast::Expression& ev, Type rt, slang::SourceLocation sl) {
-    // A trigger changes no slot, so an implicit sensitivity (always_comb,
-    // always_latch, always @*, a continuous assignment, and the functions
-    // they may call) would not see it.
-    const bool implicit =
-        (b_.implicitWaits != 0 && b_.timingControls == 0) ||
-        (!b_.isSub &&
-         (proc().kind == sir::ProcessKind::Comb || proc().kind == sir::ProcessKind::Latch ||
-          proc().kind == sir::ProcessKind::CombAt || proc().kind == sir::ProcessKind::Cont));
-    if (implicit) unsupported(sl, "triggered in a function or under an implicit sensitivity");
-    if (b_.isSub) triggeredReaders_.insert(b_.sub);
+    // An implicit sensitivity (always_comb, always_latch, always @*, a
+    // continuous assignment, and the functions that they may call) has the
+    // triggers of the events that a variable holds (15.5.3). It has none of
+    // an event that an argument or an object holds.
+    const bool noted = b_.timingControls == 0 && b_.actions == 0 && b_.classReferenceDepth == 0;
+    const bool waits = b_.implicitWaits != 0 && b_.timingControls == 0;
+    const auto before = b_.reads.size();
     const Operand o = eventOperand(ev, sl);
+    if (o.kind == Operand::Kind::Slot)
+        noteRead({o.asSlot(), o.firstElem, o.numElems, 0, 0}, false, true);
+    // Reading the event has noted the variables that it may come from. One
+    // that a function declares is not in the sensitivity of who calls it
+    // (9.2.2.2.1).
+    bool variable = !noted;
+    for (auto& read : std::span(b_.reads).subspan(before)) {
+        const auto& slot = design_.slot(read.slot);
+        if (slot.type.kind != sir::TypeKind::Event || (slot.subroutine != sir::kNone && !waits))
+            continue;
+        read.triggered = true;
+        variable = true;
+    }
+    const bool implicit =
+        !variable && (waits || (!b_.isSub && (proc().kind == sir::ProcessKind::Comb ||
+                                              proc().kind == sir::ProcessKind::Latch ||
+                                              proc().kind == sir::ProcessKind::CombAt ||
+                                              proc().kind == sir::ProcessKind::Cont)));
+    if (implicit)
+        unsupported(sl, "triggered of an event that an argument or an object holds, under an "
+                        "implicit sensitivity");
+    if (b_.isSub && !variable) triggeredReaders_.insert(b_.sub);
     const Type event{sir::TypeKind::Event, 0};
     const Val h = o.kind == Operand::Kind::Slot ? emit(Op::Load, event, {o}, sl) : Val{o, event};
     return coerce(emit(Op::Builtin, sir::u2(1), {Operand::str("triggered"), h.op}, sl), rt, sl);

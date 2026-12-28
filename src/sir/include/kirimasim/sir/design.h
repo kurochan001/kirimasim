@@ -1149,6 +1149,10 @@ struct Trigger {
     /// and z bits read as 0 (7.2.1): only a change of what is read then
     /// counts. Of the implicit sensitivity of comb and latch processes.
     bool twoState = false;
+    /// The range is of an event variable whose `triggered` the process reads
+    /// (15.5.3): a trigger of the event that it holds counts, besides an
+    /// assignment to it. Of an implicit sensitivity.
+    bool triggered = false;
 };
 
 /// One static whole-container dependency, distinct from token-word triggers.

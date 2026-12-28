@@ -1310,11 +1310,11 @@ void Lowerer::noteWrite(const sir::SlotRange& logical) {
     writes.push_back(r);
 }
 
-void Lowerer::noteRead(const sir::SlotRange& r, bool twoState) {
+void Lowerer::noteRead(const sir::SlotRange& r, bool twoState, bool triggered) {
     if (b_.timingControls != 0) return;
     if (b_.actions == 0 && b_.classReferenceDepth == 0)
         b_.reads.push_back({{sir::physicalRange(design_, r),
-                             twoState && sir::isFourState(design_.slot(r.slot).type)},
+                             twoState && sir::isFourState(design_.slot(r.slot).type), triggered},
                             b_.throughHandle});
 }
 
@@ -1324,6 +1324,7 @@ void Lowerer::noteTags(const std::vector<NotedRead>& tags) {
 
 bool Lowerer::wakesFor(const ReadRange& outer, const ReadRange& inner) const {
     return outer.slot == inner.slot && (inner.twoState || !outer.twoState) &&
+           (outer.triggered || !inner.triggered) &&
            sir::covers(design_.slot(outer.slot), outer, inner);
 }
 
@@ -1633,7 +1634,7 @@ void Lowerer::finishDesign() {
         // order it would have without the numbers, and the common case, a
         // range held already, costs one mark (P7 W4).
         using RangeKey = std::tuple<std::size_t, std::uint32_t, std::uint32_t, std::uint32_t,
-                                    std::uint32_t, bool>;
+                                    std::uint32_t, bool, bool>;
         std::map<RangeKey, std::uint32_t> numbers;
         List numbered;
         std::map<sir::SubroutineId, std::vector<std::uint32_t>> numbersOf;
@@ -1641,8 +1642,9 @@ void Lowerer::finishDesign() {
             auto [it, fresh] = numbersOf.try_emplace(sub);
             if (fresh)
                 for (const auto& r : ranges[sub]) {
-                    const RangeKey key{r.slot.index(), r.firstElem, r.numElems,
-                                       r.lsb,          r.width,     readRange(r).twoState};
+                    const auto read = readRange(r);
+                    const RangeKey key{r.slot.index(), r.firstElem,   r.numElems,    r.lsb,
+                                       r.width,        read.twoState, read.triggered};
                     const auto [at, added] =
                         numbers.try_emplace(key, static_cast<std::uint32_t>(numbered.size()));
                     if (added) numbered.push_back(r);
@@ -1690,6 +1692,7 @@ void Lowerer::finishDesign() {
             const auto elements = elementCounts[r.slot.index()];
             for (auto i = heads[r.slot.index()]; i != noRange; i = links[i])
                 if ((readRange(r).twoState || !readRange(set[i]).twoState) &&
+                    (readRange(set[i]).triggered || !readRange(r).triggered) &&
                     sir::covers(elements, slot.type.width, set[i], r))
                     return false;
             indexRange(r.slot);
@@ -1832,8 +1835,10 @@ void Lowerer::finishDesign() {
                 if (comb && objectReference(design_.slot(r.slot).type)) continue;
                 bool skip = excluded(r, throughHandle);
                 for (const sir::Trigger& t : proc.triggers)
-                    skip = skip || wakesFor({t.range, t.twoState}, r);
-                if (!skip) proc.triggers.push_back({.range = r, .twoState = comb && r.twoState});
+                    skip = skip || wakesFor({t.range, t.twoState, t.triggered}, r);
+                if (!skip)
+                    proc.triggers.push_back(
+                        {.range = r, .twoState = comb && r.twoState, .triggered = r.triggered});
             }
         };
         subscribe(procReads, false);
@@ -1904,8 +1909,7 @@ void Lowerer::finishDesign() {
                 process.implicitContainers.push_back({trigger.range.slot, slot.type.detail});
             return true;
         });
-        // @* excludes ordinary function-body container reads (6.3). Keep
-        // the separate named-event boundary until its observer forms exist.
+        // @* excludes ordinary function-body container reads (6.3).
         if (!wildcard && !comb) {
             for (const auto sub : called)
                 for (auto* summary : {&reads, &handleReads})
@@ -1916,6 +1920,7 @@ void Lowerer::finishDesign() {
                     }
         }
         if (heapRead) report(at, "implicit sensitivity to dynamic container values");
+        // A function that reads `triggered` of an event that it is given.
         if (std::ranges::any_of(called,
                                 [&](const auto sub) { return triggeredReaders_.contains(sub); }))
             report(at, "implicit sensitivity to named-event triggered values");
@@ -4387,16 +4392,16 @@ void Lowerer::triggerOnReads(slang::SourceLocation sl) {
     if (proc().kind == sir::ProcessKind::CombAt)
         for (const VirtualRead& v : b_.virtualReads)
             virtualSensitivityError(v, "always @*", sl);
-    for (sir::SlotRange r : b_.reads) {
+    for (ReadRange r : b_.reads) {
         // @* is sensitive to each identifier, unlike the longest static
         // prefix used by always_comb and always_latch (9.4.2.2).
-        if (proc().kind == sir::ProcessKind::CombAt) r = {r.slot, 0, 0, 0, 0};
+        if (proc().kind == sir::ProcessKind::CombAt) r = {{r.slot, 0, 0, 0, 0}, false, r.triggered};
         const sir::Slot& s = design_.slot(r.slot);
         if (s.subroutine != sir::kNone && !sir::isContainer(s.type)) continue;
         bool dup = false;
         for (const sir::Trigger& t : proc().triggers)
-            dup = dup || sir::covers(s, t.range, r);
-        if (!dup) proc().triggers.push_back({r, sir::Edge::Any});
+            dup = dup || (sir::covers(s, t.range, r) && (t.triggered || !r.triggered));
+        if (!dup) proc().triggers.push_back({.range = r, .triggered = r.triggered});
     }
 }
 

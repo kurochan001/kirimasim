@@ -1,0 +1,9 @@
+start: 0000, runs 0 0 0 0
+trigger: 0000, runs 0 0 0 0
+equal: 1111, runs 1 1 1 1
+the same again: 1111, runs 0 0 0 0
+trigger of both: 1111, runs 0 0 0 0
+the element: 1101, runs 0 0 1 0
+trigger of another element: 1101, runs 0 0 0 0
+triggered: 1100, runs 0 0 0 1
+different: 0000, runs 1 1 0 1

@@ -583,6 +583,43 @@ std::vector<Case> cases() {
              p.blocks = {{{}, {none(Op::Ret, {})}}};
              d.processes.push_back(p);
          }},
+        {"triggered state of an initial", "a triggered state needs an implicit sensitivity",
+         [](Design& d) {
+             d.processes[0].triggers = {{.range = {SlotId{sE}, 0, 0, 0, 0}, .triggered = true}};
+         }},
+        {"triggered state of a vector", "a triggered state needs an implicit sensitivity",
+         [](Design& d) {
+             Process p;
+             p.name = "comb";
+             p.kind = ProcessKind::Comb;
+             p.loc = at(1);
+             p.triggers = {{.range = {SlotId{sA}, 0, 0, 0, 0}, .triggered = true}};
+             p.blocks = {{{}, {none(Op::Ret, {})}}};
+             d.processes.push_back(p);
+         }},
+        {"triggered state of an edge", "a triggered state needs an implicit sensitivity",
+         [](Design& d) {
+             Process p;
+             p.name = "comb";
+             p.kind = ProcessKind::Comb;
+             p.loc = at(1);
+             p.triggers = {
+                 {.range = {SlotId{sE}, 0, 0, 0, 0}, .edge = Edge::Pos, .triggered = true}};
+             p.blocks = {{{}, {none(Op::Ret, {})}}};
+             d.processes.push_back(p);
+         }},
+        {"triggered state of an expression", "expression trigger is marked as a triggered state",
+         [](Design& d) {
+             Process p;
+             p.name = "ff";
+             p.kind = ProcessKind::Ff;
+             p.loc = at(1);
+             p.triggers = {{.range = {SlotId{kNone}, 0, 0, 0, 0},
+                            .watch = SubroutineId{0},
+                            .triggered = true}};
+             p.blocks = {{{}, {none(Op::Ret, {})}}};
+             d.processes.push_back(p);
+         }},
         {"forked process kind", "a forked process must be of kind general",
          [](Design& d) {
              Process p;

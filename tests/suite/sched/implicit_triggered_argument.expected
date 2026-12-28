@@ -1,0 +1,8 @@
+start: 0, runs 0
+trigger: 1, runs 1
+trigger of another: 1, runs 0
+off: 0, runs 1
+on: 0, runs 1
+assignment: 0, runs 1
+the event before: 0, runs 0
+the event now: 1, runs 1

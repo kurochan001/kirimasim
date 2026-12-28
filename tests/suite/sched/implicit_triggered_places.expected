@@ -1,0 +1,8 @@
+start: 00 0 00 00
+sequence: 11 0 00 00
+interface: 11 1 00 00
+one instance: 11 1 10 00
+one block: 11 1 10 01
+off: 00 0 00 00
+on: 00 0 00 00
+the others: 00 0 01 10

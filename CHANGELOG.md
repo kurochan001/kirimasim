@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queues, dynamic arrays and associative arrays may have fixed-size arrays of strings, reals, class handles, virtual interfaces and other containers as elements, as in `string names[$][3]`, `real m[string][2]` or `int q[$][2][$]` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 5.8).
 - `rand_mode` takes one element of a random array, as in `p.data[3].rand_mode(0)`: the element keeps its value while the others are randomized (18.8, #461; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - Static properties may be `rand` or `randc`: one variable, one mode and one permutation for all objects of the class, and `randomize(s)` takes a static property (18.4.2, 18.6.3, 18.8, 18.11; #462; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
+- `e.triggered`, of an event or of a sequence, may be read in a continuous assignment, in the actual of an input port, in `always_comb` and `always_latch` with the functions that they call, and under `@*` (9.2.2.2, 15.5.3, 16.13.6; #463; [SCHEDULER_SPEC](docs/spec/SCHEDULER_SPEC.md) 9.5).
 
 ### Changed
 
@@ -64,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A fixed-size array written just past the end of a queue, as `q[0] = '{1, 2, 3};` with an empty `int q[$][3]`, is appended (7.10.1); it was ignored with a warning (#454).
 - `` `include "file" `` searches the working directory first, then the directories of `+incdir+` and `-I`, as 22.4 says, and last the directory of the file that includes it. The working directory was not searched, and the last was searched first (#459; [CLI](docs/spec/CLI.md), 2.1).
 - A design with a DPI-C `context` import no longer stops with an internal error when a method reads an array `localparam` of its class at a variable index, and VPI and `uvm_hdl_deposit` no longer change such constants (#460).
+- `@*` before a statement that waits, as in `always @* begin #1 same = (e == f); end`, sees an assignment to an event variable that the statement reads. It waited for a trigger of the event instead (9.4.2.2, 15.5.5; #464).
 
 ## [0.7.5] - 2026-12-28
 
