@@ -664,7 +664,10 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
         const auto marker = std::string_view(ops[at++].text);
         bool ok = true;
         if (marker == "declared bins") {
-            ok = !out.declared && parseDeclaredBins(ops, at, u32, guard, out.declared.emplace());
+            // Clang 19 with libstdc++ 13 finds no default constructor here.
+            ok = !out.declared &&
+                 parseDeclaredBins(ops, at, u32, guard,
+                                   out.declared.emplace(CoverageItemGroups::Declared{}));
         } else if (marker == "transition set") {
             ok = ranges(out.sets.emplace_back(), false);
         } else if (marker == "value bin" || marker == "illegal bin") {
