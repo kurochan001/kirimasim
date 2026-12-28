@@ -77,5 +77,6 @@ stream_with
 structures_returned
 switch_bidirectional
 switch_mos
+system_function
 trigger_event_control
 unpack_into_string

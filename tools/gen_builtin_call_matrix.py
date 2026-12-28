@@ -16,8 +16,10 @@ kirimasim does not implement yet is reported as one, "system task $x"
 or "system function $x", and kirimasim ends with exit code 2 before
 anything runs (CLI.md 5).
 
-The axes: the call (system functions and tasks whose first argument is
-a string literal, a string variable and a concatenation of strings) and
+The axes: the call (a system task whose first argument is a string
+literal, a string variable and a concatenation of strings; no system
+function that takes a string is left unsupported, $system having been the
+last, whose calls tests/cli/run_system_command_tests.py checks) and
 the container (an initial procedure, an automatic task, a function and a
 branch of a fork; the subroutines are called from initial procedures of
 their own). tests/cli/run_cli_tests.py runs the file and checks the exit
@@ -33,13 +35,10 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "cli"
 NAME = "builtin_call_matrix"
 # The version of the rules below. Raise it whenever they change.
-VERSION = 5
+VERSION = 6
 
 # (the statement, with ERR at the call, what it is)
 CALLS = [
-    ('fd = ERR$system("x");', "system function $system"),
-    ("fd = ERR$system(name);", "system function $system"),
-    ('fd = ERR$system({name, " y"});', "system function $system"),
     ('ERR$save("x.vcd");', "system task $save"),
     ("ERR$save(name);", "system task $save"),
     ('ERR$save({name, ".vcd"});', "system task $save"),

@@ -634,6 +634,8 @@ endmodule''')
             accepted.remove(sv.stem)
             continue
         flags = ["-sv_lib", str(args.dpi_library.resolve().with_suffix(""))] if dpi else []
+        if sv.stem == "system_function":
+            flags = ["--allow-system"]  # SYSTEM_TASKS.md 10.5
         proc = bounded_run.run([args.kirimasim, *flags, rel], cwd=HERE)
         diagnostics = [line for line in proc.stderr.splitlines() if not line.startswith("kirimasim: info:")]
         implemented = sv.stem in accepted
