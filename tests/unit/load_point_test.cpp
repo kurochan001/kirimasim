@@ -168,24 +168,17 @@ TEST(LoadPointRows, AUwireOutsideKeepsThePortCollapsed) {
     }
 }
 
-// A load port with a driver inside joins its net as a collapsed port does,
-// and a force on that net is not supported, as on one (lowerHeldTargets);
-// with no driver inside, the port is a load point and the force is.
-TEST(LoadPointRows, AForceOnAJoinedLoadPortsNetIsNotSupported) {
+// A load port with a driver inside joins its net as a collapsed port does;
+// with no driver inside, the port is a load point. A force on the net outside
+// is supported in both (tests/cli/run_load_point_kind_tests.py checks values).
+TEST(LoadPointRows, AForceOnTheNetOfALoadPortIsSupported) {
     for (const bool driven : {true, false}) {
         SCOPED_TRACE(driven);
         std::string text =
             "module kd(input a);\n" + std::string(driven ? "  assign a = 1'bz;\n" : "") +
             "endmodule\nmodule top;\n  wire n;\n  kd v(n);\n"
             "  initial force n = 1'b0;\n  initial $sdf_annotate(\"t.sdf\");\nendmodule\n";
-        Source source(text);
-        const std::vector<std::string> args{(source.directory / "design.sv").string()};
-        const auto result = f::compile(args, {});
-        EXPECT_EQ(result.success, !driven) << result.diagnostics;
-        EXPECT_EQ(result.diagnostics.find("unsupported: assign or force of a net connected "
-                                          "through a port") != std::string::npos,
-                  driven)
-            << result.diagnostics;
+        EXPECT_EQ(lowered(text).loadPoints.size(), driven ? 0U : 1U);
     }
 }
 
