@@ -13,22 +13,22 @@
     "context": 28,
     "cli": 317
   },
-  "suite_tests": 28844,
-  "generators": 551,
+  "suite_tests": 28919,
+  "generators": 553,
   "svtests": {
     "total": 344,
     "icarus_build": "14.0 devel, 04cc493",
     "linux": {
-      "kirimasim": 276,
+      "kirimasim": 313,
       "icarus": 211
     },
     "macos": {
-      "kirimasim": 276,
+      "kirimasim": 313,
       "icarus": 210
     },
     "measured": {
-      "linux": "2026-12-26",
-      "macos": "2026-12-25"
+      "linux": "2026-12-28",
+      "macos": "2026-12-28"
     }
   },
   "population": {

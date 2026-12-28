@@ -418,7 +418,7 @@ P1判定は`p1_required_gaps`、`p1_out_of_scope`（名前・ソースhash・理
 - **含めないもの：** `generators/` が submodule の外部のリポジトリから作るテスト（コアの RTL、UVM の例、Icarus のリポジトリの ivtest など）。外部のリポジトリの取得が要ることと、ivtest が Icarus のリポジトリの一部で、クリーンルームの決まり（Icarus のソースを読まない）との境目をはっきりさせるためである。sv-tests の公開の結果の一覧はこれらを含むので、本数は一覧と一致しない。
 - **判定：** sv-tests の `tools/runner` と同じ規則にする（2026-10-16 に固定したコミットで確認）。終了コードが 126 以上なら失敗（クラッシュ）。`:should_fail_because:` があるテストは終了コードが 0 でなければ合格、無いテストは 0 なら合格。`simulation` のテストは、さらに、標準出力と標準エラーを合わせた出力に、偽になる `:assert:` の行が無いこと。時間の制限は `:timeout:` の秒（既定 30 秒）で、超えたら失敗。
 - **kirimasim だけに足す条件：** 失敗を期待するテストで、kirimasim が未対応の構文（`unsupported` の診断）で失敗したものは、合格に数えない。意図した理由で失敗したとは言えないためである。
-- **起動：** kirimasim は `kirimasim [+incdir+<dir>]... [+define+<名前>]... [--top=<名前>] <ファイル>...`。Icarus は sv-tests の Icarus の runner と同じく `iverilog -g2012 -o <出力> ...` の後に実行する。
+- **起動：** kirimasim は `kirimasim [+incdir+<dir>]... [+define+<名前>]... [--top=<名前>] <ファイル>...`。Icarus は sv-tests の Icarus の runner と同じく `iverilog -g2012 -o <出力> ...` の後に実行する。kirimasim には `+define+UVM_NO_DPI` も渡す。sv-tests の Verilator の runner もこのマクロを渡す。UVM ライブラリがこのマクロを C の関数なしで使うために定義していて、sv-tests には、その関数を定義する C ファイルを挙げるところがないため（2026-12-28 に追加、メンテナの包括承認による。`tools/svtests.py`）。
 - **Icarus の実行ファイル：** 「比べる相手」の表の開発版のコミットから、`tools/build_icarus.sh` でビルドしたものを使う（ソースは取得してビルドするだけで、読まない）。ビルドに使う autoconf、bison、flex、gperf は、手元の macOS に入っているもので足りることを確かめた（2026-10-16）。CI でも同じ手順でビルドし、結果をキャッシュする。
 - **合格：** 母集団の全体で、CI が走る OS のそれぞれ、Linux（`ubuntu-24.04`）と macOS（`macos-26`）で、そこで同じ手順で作った Icarus 以上に kirimasim が通ること（2026-10-21 に改定、承認済み。人が決めた）。テストには C ライブラリに依るものがあるので、2 つの OS で数が違うことがある（例：書き込むために開いたファイルへの `$ungetc`。SYSTEM_TASKS.md の 6.3 節）。章（`:tags:` の最初の数）ごとの数も表にして報告するが、合否には使わない。
 - 道具は `tools/svtests.py`（母集団を選び、両方を実行して表を作る）。

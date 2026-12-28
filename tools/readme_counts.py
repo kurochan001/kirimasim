@@ -121,6 +121,11 @@ def render_evidence(c, lang):
             "that day. The nightly run measures sv-tests and the population again, and fails "
             "when they differ from these.",
             "",
+            "Since 2026-12-28 kirimasim is given the macro `UVM_NO_DPI` in sv-tests, as Verilator "
+            "is by the runner of sv-tests ([TEST_SUITE](spec/TEST_SUITE.md)). Without it, the UVM "
+            "tests stop at functions of the UVM library that no C file of sv-tests defines, and "
+            "276 tests passed on both systems (2026-12-26).",
+            "",
             "| Test set | Tests | kirimasim | Icarus Verilog | Verilator |",
             "| --- | --- | --- | --- | --- |",
             f"| This repository's tests (CTest, dev configuration) | {n(c['ctest']['total'])} | "
@@ -172,6 +177,11 @@ def render_evidence(c, lang):
             "右の 2 列の Icarus Verilog と "
             f"Verilator の数は {o['measured']} に、その日の main からビルドして測ったものです。"
             "nightly の実行が sv-tests と母集団を測り直し、これと違えば失敗します。",
+            "",
+            "2026-12-28 から、sv-tests では kirimasim にマクロ `UVM_NO_DPI` を渡します。sv-tests の "
+            "runner が Verilator に渡すのと同じです（[TEST_SUITE](spec/TEST_SUITE.ja.md)）。渡さないと、"
+            "UVM のテストは、sv-tests のどの C ファイルも定義していない UVM ライブラリの関数で止まり、"
+            "合格は両方の OS で 276 件でした（2026-12-26）。",
             "",
             "| テスト群 | テスト数 | kirimasim | Icarus Verilog | Verilator |",
             "| --- | --- | --- | --- | --- |",
