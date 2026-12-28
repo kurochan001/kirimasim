@@ -2453,6 +2453,14 @@ private:
     /// Publish the load points of a strength component just resolved,
     /// forced or deposited (Scheduler::configureLoadPoints).
     void publishLoadPoints(std::uint32_t component) noexcept;
+    void publishLoadPoint(std::uint32_t point) noexcept;
+    /// Publish the load points inside that of a strength node, which show a
+    /// force on it.
+    void publishLoadPointsInside(std::uint32_t point) noexcept;
+    /// The load point that publishes on each strength node, and whether a
+    /// force has been on one with load points inside.
+    std::pmr::vector<std::uint32_t> loadPointOfNode_;
+    bool loadPointForced_ = false;
     std::pmr::vector<PathSpan> loadPointChildren_;
     std::pmr::vector<std::uint32_t> loadPointChildOrder_;
     std::pmr::vector<std::uint8_t> loadPointPassing_;

@@ -1,0 +1,12 @@
+start: u.o We0 Pu1, p We0, q Pu1, s.i Pu1 We0, z We0
+  v.o We0 Pu1, r HiZ We0 Pu1 HiZ, t.i We0 Pu1
+force: u.o We0 Pu1, p We0, q St0, s.i St0 We0, z We0
+  v.o We0 Pu1, r HiZ We0 Pu1 HiZ, t.i We0 St0
+change: u.o Pu1 We0, p Pu1, q St0, s.i St0 Pu1, z Pu1
+  v.o Pu1 We0, r HiZ Pu1 We0 HiZ, t.i Pu1 St0
+release: u.o Pu1 We0, p Pu1, q We0, s.i We0 Pu1, z Pu1
+  v.o Pu1 We0, r HiZ Pu1 We0 HiZ, t.i Pu1 We0
+force z: u.o Pu1 We0, p Pu1, q We0, s.i We0 Pu1, z Pu1
+  v.o Pu1 We0, r HiZ HiZ We0 HiZ, t.i HiZ We0
+release: u.o Pu1 We0, p Pu1, q We0, s.i We0 Pu1, z Pu1
+  v.o Pu1 We0, r HiZ Pu1 We0 HiZ, t.i Pu1 We0

@@ -334,6 +334,13 @@ Scheduler::setStrengthForces(std::span<const StrengthForceUpdate> updates) noexc
                 commitStrengthCharges(component);
                 publishLoadPoints(component);
             }
+        for (const auto& update : updates) {
+            if (update.node >= loadPointOfNode_.size()) break;  // no load points
+            const auto point = loadPointOfNode_[update.node];
+            if (point == UINT32_MAX || loadPointsInside(point).empty()) continue;
+            loadPointForced_ = true;
+            publishLoadPointsInside(point);
+        }
     }
     return publication;
 }

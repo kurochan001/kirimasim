@@ -197,6 +197,13 @@ void Lowerer::finishStrengthNets() {
         if (relayed.contains(at.inside))
             for (auto& bit : start)
                 if (bit == unwritten) bit = {-6, 6};
+        if (!at.bits.empty()) {
+            const auto& target = design_.slot(at.target);
+            std::vector<Range> placed(sir::elementCount(target) * target.type.width);
+            for (const auto& [from, to] : at.bits)
+                placed[to] = start[from];
+            start = std::move(placed);
+        }
         relayTargets[at.target].push_back(start);
         relayStart[relay] = std::move(start);
     }
@@ -344,13 +351,14 @@ void Lowerer::finishStrengthNets() {
     for (const auto& [id, at] : pathRelays_) {
         const auto& start = relayStart.at(id);
         const auto width = design_.slot(at.target).type.width;
-        std::uint32_t bit = 0;
+        std::uint32_t next = 0;
         for (auto& block : design_.process(id).blocks)
             for (auto& in : block.instrs)
                 if (in.op == sir::Op::StrengthDrive) {
+                    const auto bit = at.bits.empty() ? next : at.bits[next].second;
                     in.operands[0] =
                         origin(id, {at.target, bit / width, 1, bit % width, 1}, start[bit], at.loc);
-                    ++bit;
+                    ++next;
                 }
     }
     // P6 M6: a load origin for each bit of a load port's net, which the

@@ -190,27 +190,6 @@ TopModule topModule(const ast::InstanceSymbol& top) {
     return m;
 }
 
-/// The SIR kind of a net (SIR_SPEC.md 3.1), or nullopt for the kinds not
-/// supported yet: interconnect.
-std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n) {
-    switch (n.netType.netKind) {
-        case ast::NetType::Wire: return sir::SlotKind::Wire;
-        case ast::NetType::Tri: return sir::SlotKind::Tri;
-        case ast::NetType::WAnd: return sir::SlotKind::Wand;
-        case ast::NetType::TriAnd: return sir::SlotKind::Triand;
-        case ast::NetType::WOr: return sir::SlotKind::Wor;
-        case ast::NetType::TriOr: return sir::SlotKind::Trior;
-        case ast::NetType::Tri0: return sir::SlotKind::Tri0;
-        case ast::NetType::Tri1: return sir::SlotKind::Tri1;
-        case ast::NetType::Supply0: return sir::SlotKind::Supply0;
-        case ast::NetType::Supply1: return sir::SlotKind::Supply1;
-        case ast::NetType::UWire: return sir::SlotKind::Uwire;
-        case ast::NetType::TriReg: return sir::SlotKind::Trireg;
-        case ast::NetType::UserDefined: return sir::SlotKind::Nettype;
-        default: return std::nullopt;
-    }
-}
-
 /// The charge strength of a trireg net on the scale of VALUE_SEMANTICS.md
 /// 5.2: small 1, medium 2 (the default) and large 4 (6.6.4, 28.15.2).
 std::uint8_t triregCharge(const ast::NetSymbol& n) {
@@ -315,6 +294,25 @@ bool hasNetConversion(const ast::Expression& expression) {
 }
 
 }  // namespace
+
+std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n) {
+    switch (n.netType.netKind) {
+        case ast::NetType::Wire: return sir::SlotKind::Wire;
+        case ast::NetType::Tri: return sir::SlotKind::Tri;
+        case ast::NetType::WAnd: return sir::SlotKind::Wand;
+        case ast::NetType::TriAnd: return sir::SlotKind::Triand;
+        case ast::NetType::WOr: return sir::SlotKind::Wor;
+        case ast::NetType::TriOr: return sir::SlotKind::Trior;
+        case ast::NetType::Tri0: return sir::SlotKind::Tri0;
+        case ast::NetType::Tri1: return sir::SlotKind::Tri1;
+        case ast::NetType::Supply0: return sir::SlotKind::Supply0;
+        case ast::NetType::Supply1: return sir::SlotKind::Supply1;
+        case ast::NetType::UWire: return sir::SlotKind::Uwire;
+        case ast::NetType::TriReg: return sir::SlotKind::Trireg;
+        case ast::NetType::UserDefined: return sir::SlotKind::Nettype;
+        default: return std::nullopt;
+    }
+}
 
 /// The kind of the net that a port connection merges (table 23-1): the
 /// internal or the external kind.
@@ -1418,6 +1416,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     if (std::ranges::contains(codeKinds_, std::string_view{"expression"}) && !numErrors_)
         beginCodeCoverage();
     collapseDelays(root);
+    separateForcedPorts(root);
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
@@ -2620,7 +2619,8 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             if (recordElement(inner.getType()).has_value()) {
                 // Each member of a structure is merged with its own.
                 if (structSlots_.contains(&inner) ||
-                    !inner.getType().isMatching(os->as<ast::NetSymbol>().getType()))
+                    !inner.getType().isMatching(os->as<ast::NetSymbol>().getType()) ||
+                    separatePorts_.contains(conn))
                     continue;
                 const sir::SlotId first = structSlots(os->as<ast::ValueSymbol>(), sl);
                 std::vector<Leaf> leaves;
@@ -2656,11 +2656,12 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             if (!sameShape) continue;
             // Arrays with a delay stay joined (O16).
             if (delayed && (!dims.empty() || !actual.dims.empty())) continue;
-            if (!delayed &&
+            if (!delayed && !joinedPorts_.contains(conn) &&
                 loadPoint(ps, *innerKind, root, !dims.empty() || !actual.dims.empty())) {
                 loadPorts_.insert(conn);
                 continue;
             }
+            if (separatePorts_.contains(conn)) continue;
             merge(root);
             sir::SlotId view = s;
             if (!sameBounds) {
@@ -3364,6 +3365,7 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                 netPorts_.insert(id);
                 netPortCandidates_.push_back(
                     {id, sir::SlotId{sir::kNone}, nullptr, &connected, loc(sl), nullptr, part});
+                netPortCandidates_.back().output = ps.direction == ast::ArgumentDirection::Out;
             }
             continue;
         }
@@ -3447,6 +3449,7 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                     candidate.load = &ps;
                     candidate.instance = instanceIds_.at(&child);
                 }
+                candidate.output = ps.direction == ast::ArgumentDirection::Out;
                 netPortCandidates_.push_back(candidate);
             }
         }

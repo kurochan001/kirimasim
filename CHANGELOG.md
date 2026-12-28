@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The size of a random array follows a constraint that reads an element of an array that is not random, as `p.size() == lens[1];`. It was chosen without this constraint, so `randomize()` could return 0 though a solution existed (#446).
 - An automatic associative array, alone or in a structure or an array, can be used by the branches of a `fork`; the compilation ended with an internal error (#447).
 - The files of a wildcard in a command file come in the order of their names. They came in the order of the directory, so that one command could work on one host and fail on another (3.12.1, #449).
+- `force` works on nets that ports connect, as `force dut.u_core.rst_n = 0;`. A force of the net behind an input port, or of the net that an output port drives, shows there and after it, and not on the net before the port; it was refused, and on an element of an array of nets it changed the net before the port too. In a design whose ports take delays (`$sdf_annotate`, `--vpi-delays`), a port inside the forced one now shows the force too, and an `inout` port shows it on both sides (#450).
 - A net whose strength shows, for example by a `%v` or a `tranif` on it, can be read, forced and released through a virtual interface. The run stopped with an internal error, `a strength net operand must be read-only` (#452).
 
 ## [0.7.5] - 2026-12-28

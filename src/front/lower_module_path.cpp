@@ -7,8 +7,10 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -1092,25 +1094,12 @@ void Lowerer::checkModulePathDrivers() {
             relay.strengthTriggers.push_back({privateNet, 0, 0, 0, 0});
             // One publication per bit, from the least significant; their
             // origins follow one another (finishStrengthNets).
-            auto& code = relay.blocks[0].instrs;
-            for (std::uint32_t bit = 0; bit < design_.slot(net).type.width; ++bit) {
-                const auto value = sir::TempId{relay.numTemps++};
-                code.push_back({sir::Op::StrengthLoad,
-                                sir::strengthType(1),
-                                value,
-                                {sir::Operand::slot(privateNet, bit, 1)},
-                                where});
-                code.push_back(
-                    {sir::Op::StrengthDrive,
-                     sir::voidType(),
-                     sir::kNone,
-                     {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
-                     where});
-            }
-            code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
+            std::vector<std::uint32_t> bits(design_.slot(net).type.width);
+            std::iota(bits.begin(), bits.end(), 0U);
+            publishBits(relay, privateNet, bits, where);
             const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
             design_.processes.push_back(std::move(relay));
-            pathRelays_[id] = {privateNet, net, where};
+            pathRelays_[id] = {privateNet, net, where, false, {}};
             relaysOf[net].push_back(id);
             strengthNets_.try_emplace(privateNet, where);
             strengthNets_.try_emplace(net, where);
@@ -1124,6 +1113,27 @@ void Lowerer::checkModulePathDrivers() {
             continue;
         }
     }
+}
+
+void Lowerer::publishBits(sir::Process& relay, sir::SlotId inside,
+                          std::span<const std::uint32_t> bits, sir::SourceLoc where) {
+    auto& code = relay.blocks[0].instrs;
+    const auto& net = design_.slot(inside);
+    for (const auto bit : bits) {
+        const auto value = sir::TempId{relay.numTemps++};
+        auto source = sir::Operand::slot(inside, bit % net.type.width, 1);
+        if (!net.dims.empty()) {
+            source.firstElem = bit / net.type.width;
+            source.numElems = 1;
+        }
+        code.push_back({sir::Op::StrengthLoad, sir::strengthType(1), value, {source}, where});
+        code.push_back({sir::Op::StrengthDrive,
+                        sir::voidType(),
+                        sir::kNone,
+                        {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
+                        where});
+    }
+    code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
 }
 
 void Lowerer::delayNets() {
@@ -1252,28 +1262,13 @@ void Lowerer::delayNets() {
             relay.strengthTriggers.push_back({undelayed, 0, 0, 0, 0});
             // One publication per bit, from the least significant; their
             // origins follow one another (finishStrengthNets).
-            auto& code = relay.blocks[0].instrs;
-            const auto width = design_.slot(net).type.width;
-            for (std::uint32_t bit = 0; bit < sir::elementCount(design_.slot(net)) * width; ++bit) {
-                const auto value = sir::TempId{relay.numTemps++};
-                auto source = sir::Operand::slot(undelayed, bit % width, 1);
-                if (!design_.slot(net).dims.empty()) {
-                    source.firstElem = bit / width;
-                    source.numElems = 1;
-                }
-                code.push_back(
-                    {sir::Op::StrengthLoad, sir::strengthType(1), value, {source}, where});
-                code.push_back(
-                    {sir::Op::StrengthDrive,
-                     sir::voidType(),
-                     sir::kNone,
-                     {sir::Operand::strengthOrigin(sir::kNone), sir::Operand::temp(value)},
-                     where});
-            }
-            code.push_back({sir::Op::Ret, sir::voidType(), sir::kNone, {}, where});
+            std::vector<std::uint32_t> bits(sir::elementCount(design_.slot(net)) *
+                                            design_.slot(net).type.width);
+            std::iota(bits.begin(), bits.end(), 0U);
+            publishBits(relay, undelayed, bits, where);
             const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
             design_.processes.push_back(std::move(relay));
-            pathRelays_[id] = {undelayed, net, where};
+            pathRelays_[id] = {undelayed, net, where, false, {}};
             strengthNets_.try_emplace(undelayed, where);
             strengthNets_.try_emplace(net, where);
             design_.netDelays.push_back({net, undelayed, sir::kNone, id, delays, where});
@@ -1380,7 +1375,7 @@ void Lowerer::delayVariablePort(sir::InstanceId cell, sir::SlotId variable,
         for (auto& trigger : process.triggers)
             if (trigger.range.slot == variable) trigger.range.slot = privateNet;
     }
-    pathRelays_[id] = {variable, privateNet, where, true};
+    pathRelays_[id] = {variable, privateNet, where, true, {}};
     strengthNets_.try_emplace(privateNet, where);
     for (const auto i : members) {
         auto& row = modulePaths_[i].row;

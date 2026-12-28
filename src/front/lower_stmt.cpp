@@ -1208,6 +1208,10 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
             noteBlockEvents(group);
             v.visitDefault(group);
         },
+        [&](auto& v, const ast::ProceduralAssignStatement& s) {
+            noteForce(s);  // before a port is one net
+            v.visitDefault(s);
+        },
         [&](auto& v, const ast::DisableStatement& d) {
             if (d.target.kind == ast::ExpressionKind::ArbitrarySymbol) {
                 const ast::Symbol* sym = d.target.as<ast::ArbitrarySymbolExpression>().symbol.get();
@@ -1493,7 +1497,7 @@ std::vector<Lowerer::HeldTarget> Lowerer::heldTargets(const Place& place,
         const auto physical = sir::physicalSlot(design_, p.slot);
         const bool pathOutput = std::ranges::any_of(
             modulePaths_, [&](const auto& path) { return path.row.destination.slot == physical; });
-        if (slot.dims.empty() && mergedSlots_.contains(physical) && !pathOutput)
+        if (mergedSlots_.contains(physical) && !pathOutput && !forceNoted(physical))
             unsupported(sl, "assign or force of a net connected through a port");
         Operand o = Operand::slot(p.slot);
         std::uint32_t w = slot.type.width;

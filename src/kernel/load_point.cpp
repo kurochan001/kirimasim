@@ -34,6 +34,7 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
         // The nodes joined to a load point's root, marked with its index.
         std::pmr::vector<std::uint32_t> joined(bank.nodes_.size(), UINT32_MAX, memory);
         std::pmr::vector<std::uint32_t> pending(memory);
+        std::pmr::vector<std::uint32_t> ofNode(bank.nodes_.size(), UINT32_MAX, memory);
         staged.reserve(points.size());
         for (std::uint32_t i = 0; i < points.size(); ++i) {
             const auto& point = points[i];
@@ -49,6 +50,7 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
                 bank.origins_[row.origin].node == point.root)
                 return false;
             passing[row.origin] = 1;
+            ofNode[bank.origins_[row.origin].node] = i;
             // Its drivers are origins of the node it reads, or of the nodes
             // that identity edges join to it at any distance, all of wire or
             // tri nets with no other edge (ports not collapsed and aliases:
@@ -118,6 +120,7 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
         loadPointChildren_.swap(children);
         loadPointChildOrder_.swap(order);
         loadPointPassing_.swap(passing);
+        loadPointOfNode_.swap(ofNode);
         return true;
     } catch (const std::bad_alloc&) {
         return false;
@@ -128,45 +131,65 @@ bool Scheduler::configureLoadPoints(std::span<const LoadPointSpec> points) noexc
 
 void Scheduler::publishLoadPoints(std::uint32_t component) noexcept {
     if (component >= componentLoadPoints_.size()) return;
-    auto& bank = ctx_.strengthDrivers();
     const auto span = componentLoadPoints_[component];
-    for (std::uint32_t k = 0; k < span.count; ++k) {
-        auto& point = loadPoints_[componentLoadOrder_[span.first + k]];
-        const auto root = point.spec.root;
-        // A force or a deposit on the node reaches every source's load.
-        const auto& forced = bank.forces_[root];
-        const auto& deposited = bank.deposits_[root];
-        StrengthRange value;
-        if (forced) {
-            value = *forced;
-        } else if (deposited) {
-            value = *deposited;
-        } else if (point.spec.whole) {
-            value = bank.values_[root];
-        } else {
-            auto states = detail::stateBit(0, 1);
-            for (std::uint32_t d = 0; d < point.drivers.count; ++d) {
-                const auto& range =
-                    bank.origins_[loadPointDrivers_[point.drivers.first + d]].state.committed;
-                states = detail::addRange(states, range.lo, range.hi);
-            }
-            value = detail::finishRange(bank.nodes_[root].spec.kind, states);
-        }
-        if (point.published == value) continue;
-        point.published = value;
-        // A row's delays count from its own change (32.4.4; O17: each
-        // source's contribution reaches the load after its own delays), not
-        // from the root's last one, which a row of a source need not follow:
-        // its drivers may change while the net keeps its value. A load
-        // point's path has no edge (configureLoadPoints).
-        auto& path = modulePaths_[modulePathPlace_[point.spec.path]];
-        path.time = time_;
-        path.eligible = true;
-        const auto origin = path.spec.origin;
-        const auto error = driveStrength(origin, value);
-        if (error != StrengthError::None && error != StrengthError::ResourceLimit)
-            requestEnd(EndReason::Internal, 1);
+    for (std::uint32_t k = 0; k < span.count; ++k)
+        publishLoadPoint(componentLoadOrder_[span.first + k]);
+}
+
+void Scheduler::publishLoadPointsInside(std::uint32_t point) noexcept {
+    for (const auto inside : loadPointsInside(point)) {
+        publishLoadPoint(inside);
+        publishLoadPointsInside(inside);
     }
+}
+
+void Scheduler::publishLoadPoint(std::uint32_t index) noexcept {
+    const auto& bank = ctx_.strengthDrivers();
+    auto& point = loadPoints_[index];
+    const auto root = point.spec.root;
+    // A force on the net of a load point around this one stands between it
+    // and the net outside them all (SCHEDULER_SPEC.md 14.4).
+    const std::optional<StrengthRange>* around = nullptr;
+    if (loadPointForced_)
+        for (auto up = point.spec.parent; up != kNoParentLoadPoint && around == nullptr;
+             up = loadPoints_[up].spec.parent) {
+            const auto origin =
+                modulePaths_[modulePathPlace_[loadPoints_[up].spec.path]].spec.origin;
+            if (const auto& held = bank.forces_[bank.origins_[origin].node]) around = &held;
+        }
+    // A force or a deposit on the node reaches every source's load.
+    const auto& forced = around != nullptr ? *around : bank.forces_[root];
+    const auto& deposited = bank.deposits_[root];
+    StrengthRange value;
+    if (forced) {
+        value = *forced;
+    } else if (deposited) {
+        value = *deposited;
+    } else if (point.spec.whole) {
+        value = bank.values_[root];
+    } else {
+        auto states = detail::stateBit(0, 1);
+        for (std::uint32_t d = 0; d < point.drivers.count; ++d) {
+            const auto& range =
+                bank.origins_[loadPointDrivers_[point.drivers.first + d]].state.committed;
+            states = detail::addRange(states, range.lo, range.hi);
+        }
+        value = detail::finishRange(bank.nodes_[root].spec.kind, states);
+    }
+    if (point.published == value) return;
+    point.published = value;
+    // A row's delays count from its own change (32.4.4; O17: each
+    // source's contribution reaches the load after its own delays), not
+    // from the root's last one, which a row of a source need not follow:
+    // its drivers may change while the net keeps its value. A load
+    // point's path has no edge (configureLoadPoints).
+    auto& path = modulePaths_[modulePathPlace_[point.spec.path]];
+    path.time = time_;
+    path.eligible = true;
+    const auto origin = path.spec.origin;
+    const auto error = driveStrength(origin, value);
+    if (error != StrengthError::None && error != StrengthError::ResourceLimit)
+        requestEnd(EndReason::Internal, 1);
 }
 
 std::optional<std::uint32_t> Scheduler::loadPointPath(std::uint32_t point) const noexcept {

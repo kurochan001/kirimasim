@@ -328,6 +328,7 @@ void Lowerer::connectPartialNetPorts() {
         std::vector<std::pair<sir::SlotRange, sir::SlotRange>> pairs;
         bool active = false;
         bool driven = false;  ///< A load port with a driver inside.
+        bool relay = false;   ///< A directed port that a force keeps apart.
     };
     // P6 M6 step 4: the bits that something drives besides a load port's
     // own carrier: a continuous assignment, a gate or pull, a port out of an
@@ -365,6 +366,29 @@ void Lowerer::connectPartialNetPorts() {
         drive({relay.target, 0, 0, 0, 0});
     const auto isDriven = [&](const sir::SlotRange& bit) {
         return driven.contains({sir::physicalSlot(design_, bit.slot), 0, bit.lsb});
+    };
+    // Whether something else than a port's carrier drives a bit that the
+    // port carries a value to: the port is then one of both directions
+    // (23.3.3.1).
+    std::set<sir::SlotId> connected;
+    for (const auto& [process, output] : mosOutputs_)
+        connected.insert(sir::physicalSlot(design_, output.target.slot));
+    for (const auto& connection : passiveConnections_)
+        for (const auto& end : {connection.first, connection.second})
+            connected.insert(sir::physicalSlot(design_, end.slot));
+    for (const auto& [process, relay] : pathRelays_)
+        connected.insert(sir::physicalSlot(design_, relay.target));
+    const auto drivenBeside = [&](const sir::SlotRange& bit, sir::ProcessId carrier) {
+        if (connected.contains(bit.slot)) return true;
+        const auto found = writes.find(bit.slot);
+        if (found == writes.end()) return false;
+        const auto& net = design_.slot(bit.slot);
+        return std::ranges::any_of(found->second, [&](const auto& write) {
+            const auto& range = write.second;
+            return write.first != carrier && range.firstElem <= bit.firstElem &&
+                   bit.firstElem < range.endElem(sir::elementCount(net)) && range.lsb <= bit.lsb &&
+                   bit.lsb < range.endBit(net.type.width);
+        });
     };
     std::vector<Candidate> candidates;
     for (const auto& port : netPortCandidates_) {
@@ -405,15 +429,13 @@ void Lowerer::connectPartialNetPorts() {
         // of a switch do. A directed port to or from a net with a delay of
         // its own is a continuous assignment (O13); an inout connection
         // joins the net's private net (delayNets, O16).
-        // Uwire root-count legality and the force-observable views of
-        // directed ports keep their existing boundaries. Other kinds share
-        // the per-bit merge rule. A load port's net inside is a net of its
-        // own (makeLoadPoints), forced or not.
+        // Uwire root-count legality keeps its existing boundary. Other kinds
+        // share the per-bit merge rule. A load port's net inside is a net of
+        // its own (makeLoadPoints), forced or not.
         const auto refused = [&](const sir::SlotRange& at) {
             const auto& slot = design_.slot(at.slot);
             return !eligibleKind(slot.kind) || !sir::isFourState(slot.type) ||
-                   (!inout && ((port.load == nullptr && forced.contains(at.slot)) ||
-                               delayed.contains(at.slot)));
+                   (!inout && delayed.contains(at.slot));
         };
         auto bits = staticNetBits(*outerExpr);
         if (!bits || (!inout && bits->size() != innerBits.size()) ||
@@ -428,6 +450,19 @@ void Lowerer::connectPartialNetPorts() {
         candidate.pairs.reserve(paired);
         for (std::size_t bit = 0; bit < paired; ++bit)
             candidate.pairs.emplace_back(innerBits[bit], (*bits)[bit]);
+        // A force on a net of another directed port shows after the port and
+        // not before it (SCHEDULER_SPEC.md 14.4): the port carries the value
+        // and its strength one way, and joins nothing.
+        candidate.relay =
+            !inout && port.load == nullptr &&
+            std::ranges::any_of(candidate.pairs,
+                                [&](auto& pair) {
+                                    return forced.contains(pair.first.slot) ||
+                                           forced.contains(pair.second.slot);
+                                }) &&
+            std::ranges::none_of(candidate.pairs, [&](const auto& pair) {
+                return drivenBeside(port.output ? pair.second : pair.first, port.carrier);
+            });
         candidates.push_back(std::move(candidate));
     }
     // Nor is a load port a load point where the net inside has become a net
@@ -460,14 +495,6 @@ void Lowerer::connectPartialNetPorts() {
             if (load) grew = true;
         }
     }
-    // A load port that joins is a port collapsed as any (23.3.3.7), and a
-    // force on its net is not supported, as on a collapsed port's.
-    for (const auto& candidate : candidates)
-        if (candidate.driven && std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
-                return forced.contains(pair.first.slot) || forced.contains(pair.second.slot);
-            }))
-            report(candidate.port->load->location,
-                   "assign or force of a net connected through a port");
     bool changed;
     do {
         changed = false;
@@ -534,7 +561,7 @@ void Lowerer::connectPartialNetPorts() {
     };
     std::set<sir::ProcessId> carriers;
     for (const auto& candidate : candidates) {
-        if (!candidate.active) continue;
+        if (!candidate.active || candidate.relay) continue;
         if (candidate.port->carrier != sir::kNone) carriers.insert(candidate.port->carrier);
         for (const auto& [inner, outer] : candidate.pairs)
             unite({inner.slot, inner.firstElem, inner.lsb},
@@ -588,6 +615,15 @@ void Lowerer::connectPartialNetPorts() {
     for (const auto& candidate : candidates) {
         if (!candidate.active) continue;
         const auto& port = *candidate.port;
+        if (candidate.relay) {
+            // Pairs of the net that gives the value and the one that takes it.
+            auto bits = candidate.pairs;
+            if (!port.output)
+                for (auto& [inner, outer] : bits)
+                    std::swap(inner, outer);
+            relayPort(port.carrier, bits, port.loc);
+            continue;
+        }
         if (port.carrier != sir::kNone) {
             auto& carrier = design_.process(port.carrier);
             carrier.numTemps = 0;

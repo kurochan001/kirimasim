@@ -258,6 +258,10 @@ struct ArrayAccess {
 };
 std::optional<ArrayAccess> arrayAccess(const ast::Expression& e);
 
+/// The SIR kind of a net (SIR_SPEC.md 3.1), or nullopt for the kinds not
+/// supported yet: interconnect.
+std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n);
+
 /// Table 23-1, shared by whole-net collapse and partial identity components.
 sir::SlotKind mergeNetKinds(sir::SlotKind internal, sir::SlotKind external);
 
@@ -3676,6 +3680,7 @@ private:
         /// point, of `instance`.
         const ast::PortSymbol* load = nullptr;
         sir::InstanceId instance{0};
+        bool output = false;  ///< The carrier carries the value out.
     };
     std::vector<NetPortCandidate> netPortCandidates_;
     /// P6 M6 step 4 (32.4.4): the input ports that mergePorts leaves to be
@@ -3948,8 +3953,20 @@ private:
         sir::SlotId target;
         sir::SourceLoc loc;
         bool variable = false;
+        /// The bit of `inside` and that of `target` of each publication, in
+        /// order; every bit of two nets of one shape when empty.
+        std::vector<std::pair<std::uint32_t, std::uint32_t>> bits;
     };
     std::map<sir::ProcessId, PathRelay> pathRelays_;
+    /// The code of a relay: the strength of each of these bits of a net, one
+    /// publication after the other.
+    void publishBits(sir::Process& relay, sir::SlotId inside, std::span<const std::uint32_t> bits,
+                     sir::SourceLoc where);
+    /// Makes the carrier of a port that a force keeps apart carry strengths
+    /// (connectPartialNetPorts).
+    void relayPort(sir::ProcessId carrier,
+                   const std::vector<std::pair<sir::SlotRange, sir::SlotRange>>& bits,
+                   sir::SourceLoc where);
     std::map<sir::SlotId, sir::SourceLoc> strengthNets_;
     std::map<sir::SlotId, sir::ProcessId> netResolvers_;
     std::set<sir::SlotId> newlyResolvedStrengthNets_;
@@ -4022,6 +4039,23 @@ private:
     /// has a slot, as what a port becomes depends on it.
     std::map<const ast::NetSymbol*, const ast::NetSymbol*> collapsedDelays_;
     void collapseDelays(const ast::RootSymbol& root);
+
+    /// The nets that force statements name, a member of a virtual interface
+    /// as that net of each instance (scanDisables, separateForcedPorts).
+    std::set<const ast::NetSymbol*> forcedNets_;
+    /// The directed ports between whole nets that stay continuous
+    /// assignments, as a force would otherwise show on the net that gives
+    /// the value (SCHEDULER_SPEC.md 14.4).
+    std::set<const ast::PortConnection*> separatePorts_;
+    /// The ports whose two nets are one net that a force names. The force
+    /// overrides it under every name, so none of them is a load point.
+    std::set<const ast::PortConnection*> joinedPorts_;
+    std::optional<std::set<sir::SlotId>> forcedSlots_;
+    void noteForce(const ast::ProceduralAssignStatement& force);
+    void separateForcedPorts(const ast::RootSymbol& root);
+    /// Whether the net of a slot is one of forcedNets_, so that its ports
+    /// have been looked at.
+    bool forceNoted(sir::SlotId physical);
     /// The net whose delay a net has, its own or that of the net that it is
     /// collapsed with, or null.
     const ast::NetSymbol* delayOf(const ast::NetSymbol& net) const;
