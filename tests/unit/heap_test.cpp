@@ -378,7 +378,10 @@ TEST(Heap, DescriptorAndHandleValidation) {
     bad[0] = {~std::uint64_t{0}, false, {0, 0}, HeapTypeId{10}};
     EXPECT_EQ(h.addLayout(bad).status.error, HeapError::InvalidType);
     const HeapLayoutId l = scalar(h);
-    EXPECT_EQ(h.addType({ContainerKind::DynamicArray, l, 4}).status.error, HeapError::InvalidType);
+    // A dynamic array type may have one size for every value (SIR_SPEC.md 5.8).
+    const auto four = h.addType({ContainerKind::DynamicArray, l, 4});
+    ASSERT_TRUE(four);
+    EXPECT_EQ(h.construct(four.value, 3).status.error, HeapError::InvalidSize);
     EXPECT_EQ(h.addType({ContainerKind::Queue, HeapLayoutId{20}, 0}).status.error,
               HeapError::InvalidType);
     const HeapTypeId a = arrayType(h, l), q = queueType(h, l);
