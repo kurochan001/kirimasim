@@ -4,6 +4,7 @@
 #include "query_checks.h"
 #include "compilation_order.h"
 #include "constructor_checks.h"
+#include "extern_methods.h"
 #include "first_diagnostic.h"
 #include "randsequence.h"
 #include "subroutine_effects.h"
@@ -138,6 +139,8 @@ class QueryVisitor : public ast::ASTVisitor<QueryVisitor, ast::VisitFlags::AllGo
 public:
     std::set<slang::SourceLocation> errors;
     std::set<slang::SourceLocation> invalidDpiOutputs;
+    // Modports that import by its name alone a subroutine that a module defines.
+    std::map<slang::SourceLocation, std::string_view> namedImports;
     // Deduplicate declarations elaborated in several instances and retain source order.
     std::map<slang::SourceLocation, std::pair<std::string_view, std::string_view>> dpiVersions;
 
@@ -150,6 +153,14 @@ public:
                 dpiVersions.try_emplace(decl.specString.location(), id,
                                         decl.specString.valueText());
             }
+        }
+        if constexpr (std::same_as<Symbol, ast::MethodPrototypeSymbol>) {
+            const auto* written = symbol.getSyntax();
+            const auto* method = symbol.getSubroutine();
+            if (symbol.flags.has(ast::MethodFlags::ModportImport) && written != nullptr &&
+                written->kind == syntax::SyntaxKind::ModportNamedPort && method != nullptr &&
+                isExternMethod(*method))
+                namedImports.try_emplace(symbol.location, symbol.name);
         }
         const auto* declared = base.getDeclaredType();
         if (declared != nullptr && symbol.getParentScope() != nullptr) {
@@ -339,6 +350,10 @@ QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     for (const auto at : visitor.invalidDpiOutputs)
         report(at, "an unsized DPI output cannot take a dynamic array or queue "
                    "(IEEE 1800-2023 7.7)");
+    for (const auto& [at, name] : visitor.namedImports)
+        report(at, "the modport imports '" + std::string(name) +
+                       "', which a module defines, by its name; such an import needs the full "
+                       "prototype (IEEE 1800-2023 25.7)");
     for (const auto& item : compilation.getDPIExports()) {
         const auto version = item.syntax->specString;
         visitor.dpiVersions.try_emplace(version.location(), item.cIdentifier, version.valueText());

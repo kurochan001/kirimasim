@@ -787,8 +787,8 @@ add_test(NAME cli/vpi_type_relations
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_type_relations PROPERTIES LABELS Cli TIMEOUT 180)
 
-# IEEE 1800-2023 19.5: where a constructor sets the constants that the bins of a
-# covergroup read.
+# IEEE 1800-2023 19.5, 25.7: where a constructor sets the constants of a
+# covergroup's bins, and how a modport imports a method of another module.
 add_test(NAME cli/declaration_places
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_declaration_place_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

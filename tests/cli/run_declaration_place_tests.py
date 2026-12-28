@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""A check of declarations that `kirimasim parse` and a run both make.
+"""Two checks of declarations that `kirimasim parse` and a run both make.
 
 constants   the place in a class constructor of the instance constants that the bins of an
             embedded covergroup read (IEEE 1800-2023 19.5, 8.19)
+imports     a modport that imports by its name a subroutine of another module (25.7)
 
 A design has `/*!*/` before each place that an error names, and no error elsewhere."""
 import argparse
@@ -131,6 +132,44 @@ endmodule
     return designs
 
 
+def imports():
+    """`by` is how the modport imports the method, `made` what gives it."""
+    designs = {}
+    for kind, prototype, call in (("task", "task go(input int n)", "bus.go(7);"),
+                                  ("function", "function int go(input int n)",
+                                   "$display(\"%0d\", bus.go(7));")):
+        body = (f'{prototype}; $display("got %0d", n);'
+                f"{' return n;' if kind == 'function' else ''} end{kind}")
+        for made in ("own", "extern", "export"):
+            for by in ("name", "prototype", "list"):
+                inside = {"own": body, "extern": f"extern {prototype};", "export": ""}[made]
+                given = "modport give(export go);" if made == "extern" else \
+                    f"modport give(export {prototype});" if made == "export" else ""
+                mark = "" if made == "own" else "/*!*/"
+                taken = {"name": f"import {mark}go", "prototype": f"import {prototype}",
+                         "list": f"input d, import {mark}go, more"}[by]
+                giver = "" if made == "own" else \
+                    f"module giver(link.give bus); {body.replace(' go(', ' bus.go(')} endmodule"
+                designs[f"{kind} {made} {by}"] = (f"""interface link; logic d; {inside}
+task more; endtask {given}
+modport take({taken}); endinterface
+{giver}
+module taker(link.take bus); initial {call} endmodule
+module top; link l(); {'' if made == 'own' else 'giver g(l);'} taker t(l); endmodule
+""", "25.7", "got 7" if kind == "task" else "got 7\n7")
+    designs["forkjoin"] = ("""interface link; extern forkjoin task go();
+modport give(export go); modport take(import /*!*/go); endinterface
+module giver(link.give bus); task bus.go(); endtask endmodule
+module top; link l(); giver a(l), b(l); initial l.go(); endmodule
+""", "25.7", "")
+    designs["array"] = ("""interface link; extern task go(int n); modport give(export go);
+modport take(import /*!*/go); endinterface
+module giver(link.give bus); task bus.go(int n); endtask endmodule
+module top; link l[2](); giver g[2](l); endmodule
+""", "25.7", "")
+    return designs
+
+
 def wanted(text):
     """The text without its marks, and the places of these as `line:column`."""
     places = []
@@ -148,7 +187,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=2)
     args = parser.parse_args()
     exe = str(args.kirimasim.resolve())
-    designs = constants()
+    designs = {**constants(), **imports()}
     with tempfile.TemporaryDirectory(prefix="declaration places ") as tmp:
 
         def judge(item):
