@@ -567,6 +567,8 @@ public:
         sir::TypeId declType{sir::kNone};
     };
     LeafStorage leafStorage(const Leaf& leaf, slang::SourceLocation sl);
+    /// A class of the source, one of std that the runtime has, or a made one.
+    bool supportedClass(const ast::ClassType& type) const;
     // Canonical class discovery precedes executable lowering.
     // A class without a place in the source is reported at `use`.
     sir::ClassId classOf(const ast::Type& type, slang::SourceLocation use = {});
@@ -685,7 +687,9 @@ public:
         /// class's blocks and in `randomize() with` inside its methods, not
         /// in `obj.randomize() with`, whose object is named through thisVar.
         bool implicitThis = true;
-        std::vector<const ast::Symbol*> variables;  ///< Variables: std::randomize's.
+        std::vector<const ast::Symbol*> variables;  ///< Those of std::randomize.
+        /// Inline: the properties of the object that stand for them, if one does.
+        std::vector<const ast::ClassPropertySymbol*> members;
         enum class ArgumentKind : std::uint8_t { State, Handle, Aggregate };
         struct Argument {
             const ast::Expression* expr;
@@ -916,6 +920,18 @@ public:
     /// obj.randomize(), randomize() with {...} and std::randomize(v...)
     /// (18.6, 18.7, 18.12); nothing for other calls.
     std::optional<Val> lowerRandomize(const ast::CallExpression& call, slang::SourceLocation sl);
+    void whenMet(const Val& result, slang::function_ref<void()> then, slang::SourceLocation sl);
+    Val randomizeObject(const Val& object, sir::ConstraintSet set,
+                        const ast::Constraint* constraints, ConstraintScope scope,
+                        slang::function_ref<void()> then, slang::SourceLocation sl);
+    // std::randomize, in lower_scope_random.cpp.
+    Val lowerScopeRandomize(const ast::CallExpression& call, const ast::Constraint* constraints,
+                            slang::SourceLocation sl);
+    Val randomizeVariables(const ast::CallExpression& call,
+                           std::span<const ast::Expression* const> targets,
+                           const ast::Constraint* constraints, ConstraintScope scope,
+                           slang::SourceLocation sl);
+    const ast::ClassType& classOfVariables(const ast::CallExpression& call, ConstraintScope& scope);
     /// The class's constraint set and hidden mode fields, after its own fields.
     void declareRandomization(const ast::ClassType& type, sir::ClassId id);
     /// The modes' initial all-ones values, last in a constructor's own stage.
@@ -3583,6 +3599,7 @@ private:
     };
     Line line_;
     std::map<const ast::ClassType*, sir::ClassId> classIds_;
+    std::set<const ast::ClassType*> madeClasses_;  ///< Those of classOfVariables.
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;
     /// Where a built-in class is first used (declaredAt).

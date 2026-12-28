@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The terminals of a timing check may be variables, as in a module with `input var logic d` or `input var bit d`, also with `--negative-timing-checks=on`; `vpi_handle` gives the path and timing check terminals of a variable (31.2, 37.17; #274; [SIR_SPEC](docs/spec/SIR_SPEC.md), [VPI_SPEC](docs/spec/VPI_SPEC.md)).
 - `--libmap=<file>` reads library map files, which put source files into named libraries, and `-L <library>` gives an order in which to search them (33.3, 33.8.1; #231; [CLI](docs/spec/CLI.md) 2.1).
 - `$system` runs a command of the host when the run has `--allow-system`; without the option a call ends the run with an error (20.17.1; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md) 10.5).
+- `std::randomize` takes arrays, queues, unpacked structures and class handles, as in `std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }` ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 
 ### Changed
 
@@ -49,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `force` works on nets that ports connect, as `force dut.u_core.rst_n = 0;`. A force of the net behind an input port, or of the net that an output port drives, shows there and after it, and not on the net before the port; it was refused, and on an element of an array of nets it changed the net before the port too. In a design whose ports take delays (`$sdf_annotate`, `--vpi-delays`), a port inside the forced one now shows the force too, and an `inout` port shows it on both sides (#450).
 - A net whose strength shows, for example by a `%v` or a `tranif` on it, can be read, forced and released through a virtual interface. The run stopped with an internal error, `a strength net operand must be read-only` (#452).
 - VPI and `uvm_hdl_*` find a net of an unpacked structure type on both sides of a port, as `top.m.s.a` for the `s` of `module m(input wire pair_t s);`; only one of the two had an object (#455).
+- `std::randomize(a, a)`, which names a variable twice, takes it as one random variable. The variable got a value that did not meet the constraints (#453).
 
 ## [0.7.5] - 2026-12-28
 

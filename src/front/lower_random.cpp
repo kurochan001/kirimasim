@@ -2105,6 +2105,57 @@ void Lowerer::callHooks(bool pre, const Val& object, const sir::ConstraintSet& s
     if (pre) callMadeMethod(MadeMethod::CaptureState, object, {}, sl);
 }
 
+// What follows a call that has met the constraints (18.6.2).
+void Lowerer::whenMet(const Val& result, slang::function_ref<void()> then,
+                      slang::SourceLocation sl) {
+    const auto ok = emit(Op::Ne, sir::u2(1), {result.op, constant(sir::s2(32), 0).op}, sl);
+    const auto met = newBlock(), done = newBlock();
+    terminate(Op::BrIf, {ok.op, Operand::block(met), Operand::block(done)}, sl);
+    setBlock(met);
+    then();
+    terminate(Op::Br, {Operand::block(done)}, sl);
+    setBlock(done);
+}
+
+// The hooks, the state and the choice for an object (18.6.2, 18.7). `scope` is
+// that of the inline constraints; `then` follows a success.
+Val Lowerer::randomizeObject(const Val& object, sir::ConstraintSet set,
+                             const ast::Constraint* constraints, ConstraintScope scope,
+                             slang::function_ref<void()> then, slang::SourceLocation sl) {
+    callHooks(true, object, set, sl);
+    std::vector<Operand> ops{Operand::constraintSet(sir::ConstraintSetId{sir::kNone}), object.op};
+    const auto place = [&] {
+        ops[0] = Operand::constraintSet(
+            sir::ConstraintSetId{static_cast<std::uint32_t>(design_.constraintSets.size())});
+        design_.constraintSets.push_back(set);
+    };
+    if (constraints != nullptr) {
+        scope.object = object;
+        scope.named = set.fields;
+        std::vector<sir::ConstraintItem> items;
+        lowerConstraintBlock(*constraints, scope, items);
+        set.blocks = {{"", 0, std::move(items)}};
+        set.orders = std::move(scope.orders);
+        place();
+        for (const auto& state : scope.inlineStates)
+            captureLoopState(state, scope.owner, object, sl);
+        // The caller's values and handle matches, taken after pre_randomize
+        // (18.6.2, 18.7).
+        captureArguments(scope, object, ops, sl);
+    } else if (set.named) {
+        place();
+    }
+    const auto result = emit(Op::Randomize, sir::s2(32), std::move(ops), sl);
+    whenMet(
+        result,
+        [&] {
+            then();
+            callHooks(false, object, set, sl);
+        },
+        sl);
+    return result;
+}
+
 std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
                                            slang::SourceLocation sl) {
     if (!call.isSystemCall()) return {};
@@ -2116,131 +2167,30 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
     const ast::Constraint* constraints = extra ? extra->inlineConstraints : nullptr;
     const auto args = call.arguments();
     const auto rt = typeOf(*call.type, sl);
-    auto& d = rows_;
-    if (method) {
-        // obj.randomize() or randomize() in a method: the object's own
-        // class chain (18.5, 18.6). The first argument is the object when a
-        // handle is given; the others name its random variables (18.11).
-        const bool handle = !args.empty() && args[0]->kind != ast::ExpressionKind::Assignment &&
-                            args[0]->type->isClass();
-        const auto names = args.subspan(handle ? 1 : 0);
-        const auto object = handle ? lowerExpr(*args[0]) : classReceiver(sl);
-        const auto owner = object.type.object;
-        // The object is bound once (RandomizeCallInfo): the names of the
-        // inline constraints that are its members are read through it.
-        if (extra != nullptr && extra->thisVar != nullptr) {
-            const auto bound = newFrameVar(object.type);
-            emitVoid(Op::Fstore, {Operand::frame(bound), object.op}, sl);
-            b_.frameVars[extra->thisVar] = bound;
-        }
-        sir::ConstraintSet set;
-        if (!names.empty()) nameVariables(names, owner, set);
-        callHooks(true, object, set, sl);
-        std::vector<Operand> ops{Operand::constraintSet(sir::ConstraintSetId{sir::kNone}),
-                                 object.op};
-        const auto place = [&] {
-            ops[0] = Operand::constraintSet(
-                sir::ConstraintSetId{static_cast<std::uint32_t>(design_.constraintSets.size())});
-            design_.constraintSets.push_back(set);
-        };
-        if (constraints != nullptr) {
-            ConstraintScope scope;
-            scope.kind = ConstraintScope::Kind::Inline;
-            scope.owner = owner;
-            scope.thisVar = extra->thisVar;
-            scope.implicitThis = extra->thisVar == nullptr;
-            scope.object = object;
-            scope.named = set.fields;
-            std::vector<sir::ConstraintItem> items;
-            lowerConstraintBlock(*constraints, scope, items);
-            set.blocks = {{"", 0, std::move(items)}};
-            set.orders = std::move(scope.orders);
-            place();
-            for (const auto& state : scope.inlineStates)
-                captureLoopState(state, owner, object, sl);
-            // The caller's values and handle matches, taken after pre_randomize
-            // (18.6.2, 18.7).
-            captureArguments(scope, object, ops, sl);
-        }
-        if (constraints == nullptr && set.named) place();
-        const auto result = emit(Op::Randomize, sir::s2(32), std::move(ops), sl);
-        // post_randomize only after a success (18.6.2).
-        const auto ok = emit(Op::Ne, sir::u2(1), {result.op, constant(sir::s2(32), 0).op}, sl);
-        const auto post = newBlock(), done = newBlock();
-        terminate(Op::BrIf, {ok.op, Operand::block(post), Operand::block(done)}, sl);
-        setBlock(post);
-        callHooks(false, object, set, sl);
-        terminate(Op::Br, {Operand::block(done)}, sl);
-        setBlock(done);
-        return coerce(result, rt, sl);
+    if (!method) return coerce(lowerScopeRandomize(call, constraints, sl), rt, sl);
+    // obj.randomize() or randomize() in a method: the object's own class chain
+    // (18.5, 18.6). The first argument is the object when a handle is given;
+    // the others name its random variables (18.11).
+    const bool handle = !args.empty() && args[0]->kind != ast::ExpressionKind::Assignment &&
+                        args[0]->type->isClass();
+    const auto names = args.subspan(handle ? 1 : 0);
+    const auto object = handle ? lowerExpr(*args[0]) : classReceiver(sl);
+    // The object is bound once (RandomizeCallInfo): the names of the inline
+    // constraints that are its members are read through it.
+    if (extra != nullptr && extra->thisVar != nullptr) {
+        const auto bound = newFrameVar(object.type);
+        emitVoid(Op::Fstore, {Operand::frame(bound), object.op}, sl);
+        b_.frameVars[extra->thisVar] = bound;
     }
-    // std::randomize(v...) with {...} (18.12): the variables are the random
-    // ones; there is no object and no pre_randomize or post_randomize.
     ConstraintScope scope;
-    scope.kind = ConstraintScope::Kind::Variables;
-    std::vector<Operand> refs;
-    std::vector<sir::Type> types;
-    std::vector<const ast::Type*> declared;
-    std::vector<std::pair<Place, Place>> wide;  // Each with where it is chosen.
-    for (const auto* arg : args) {
-        const ast::Expression* target = arg;
-        if (arg->kind == ast::ExpressionKind::Assignment)
-            target = &arg->as<ast::AssignmentExpression>().left();
-        const auto* symbol = ownSymbol(*target);
-        const auto type = typeOf(*target->type, sl);
-        if (symbol == nullptr || !sir::isIntegral(type) || type.width == 0)
-            constraintUnsupported(target->sourceRange.start(),
-                                  "std::randomize of a variable of this kind");
-        scope.variables.push_back(symbol);
-        types.push_back(type);
-        declared.push_back(target->type);
-        auto place = placeOf(*target, sl);
-        if (type.width > 64) {
-            // Chosen in a variable of the body, and assigned after the call.
-            Place own;
-            own.kind = Place::Kind::Frame;
-            own.home = Place::Home::Frame;
-            own.frame = newFrameVar(type);
-            own.type = type;
-            wide.emplace_back(std::exchange(place, own), own);
-        }
-        refs.push_back(referencePlace(place, false, sl).op);
-    }
-    std::vector<sir::ConstraintItem> items;
-    if (constraints != nullptr) lowerConstraintBlock(*constraints, scope, items);
+    scope.kind = ConstraintScope::Kind::Inline;
+    scope.owner = object.type.object;
+    scope.thisVar = extra != nullptr ? extra->thisVar : nullptr;
+    scope.implicitThis = scope.thisVar == nullptr;
     sir::ConstraintSet set;
-    set.references = static_cast<std::uint32_t>(refs.size());
-    set.variableTypes = types;
-    bool any = false;
-    std::vector<sir::ConstraintExprId> domains;
-    for (std::uint32_t k = 0; k < types.size(); ++k) {
-        sir::ConstraintExpr variable;
-        variable.kind = RowKind::Random;
-        variable.type = types[k];
-        variable.index = k;
-        const auto domain = enumDomain(*declared[k], addRow(d, std::move(variable)), sl);
-        any = any || domain != sir::kNone;
-        domains.push_back(domain);
-    }
-    if (any) set.domains = std::move(domains);
-    if (constraints != nullptr) set.blocks = {{"", 0, std::move(items)}};
-    set.orders = std::move(scope.orders);
-    const sir::ConstraintSetId setId{static_cast<std::uint32_t>(design_.constraintSets.size())};
-    design_.constraintSets.push_back(std::move(set));
-    std::vector<Operand> ops{Operand::constraintSet(setId)};
-    ops.insert(ops.end(), refs.begin(), refs.end());
-    captureArguments(scope, std::nullopt, ops, sl);
-    const auto result = emit(Op::RandomizeVars, sir::s2(32), std::move(ops), sl);
-    if (wide.empty()) return coerce(result, rt, sl);
-    const auto met = emit(Op::Ne, sir::u2(1), {result.op, constant(sir::s2(32), 0).op}, sl);
-    const auto write = newBlock(), done = newBlock();
-    terminate(Op::BrIf, {met.op, Operand::block(write), Operand::block(done)}, sl);
-    setBlock(write);
-    for (const auto& [to, chosen] : wide)
-        storePlace(to, loadPlace(chosen, sl), false, sl);
-    terminate(Op::Br, {Operand::block(done)}, sl);
-    setBlock(done);
-    return coerce(result, rt, sl);
+    if (!names.empty()) nameVariables(names, scope.owner, set);
+    return coerce(
+        randomizeObject(object, std::move(set), constraints, std::move(scope), [] {}, sl), rt, sl);
 }
 
 }  // namespace kirimasim::front

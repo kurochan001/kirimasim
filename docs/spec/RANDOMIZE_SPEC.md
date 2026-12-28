@@ -115,6 +115,14 @@ The index of an array in a constraint, and the position of a select in a packed 
 - **x and z.** An element of the state with such bits is the run-time error `kirima-constraint-unknown`, also when another element could be chosen.
 - **Limits.** The random indexes of a call select from 1,048,576 elements at most, all together: every select counts the elements of its array, and once more in each iteration of a loop around it. The size of an array that a random index selects, a loop or a reduction over one, and one in the list of an `inside` are not supported, and `solve ... before` and `disable soft` take no element at such an index. All of these are reported as unsupported (K4), some of them only when the call meets them, as `rand_mode(0)` makes a random variable a value of the state.
 
+## `std::randomize` of arrays, structures and handles (18.12; approved 2026-12-28 under the maintainer's standing approval)
+
+- **The variables.** An argument of `std::randomize` can be a variable of any type that a `rand` property can have here ("Random arrays of any shape and structures" and the sections before it): fixed-size, dynamic and associative arrays, queues, unpacked structures, and class handles, beside the integral types. Its constraints can say what those of `randomize() with` can: `foreach`, sizes, reductions, `unique`, `inside`, `solve ... before`, `soft` and random indexes.
+- **The same rules (18.12).** The function behaves as the `randomize` method of a class, on the variables of the scope. So a container that no constraint gives a size keeps it, the keys of an associative array stay, of a structure only the members declared `rand` are random, and a handle's object is randomized with its own constraints and its hooks (18.4, 18.6.2). When the call returns 0, no variable changes.
+- **How.** When a variable of a call is not of an integral type, `front` makes a class with one `rand` property for each variable. The call makes an object of it, copies the variables in, randomizes the object as `randomize() with` does, and copies the properties back after a success and before the hooks `post_randomize`. The values then come from the generator of that object, which the generator of the process seeds as it does at any `new` (18.14); those of a call with integral variables alone come from the generator of the process.
+- **Names.** In the constraints, a name of such a variable is the random one and every other name is of the state (18.12.1). A variable named twice is one random variable (#453).
+- **Not supported.** A structure with a `randc` member: its cycle would have to outlive the call.
+
 ## More forms of constraints (approved 2026-12-25)
 
 The [proposal](../notes/constraint-forms-proposal.md) has the grounds and the choices.

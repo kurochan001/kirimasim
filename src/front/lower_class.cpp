@@ -132,6 +132,10 @@ std::size_t Lowerer::messageKind(sir::ClassId mailbox, const ast::Type& type,
     return kind;
 }
 
+bool Lowerer::supportedClass(const ast::ClassType& type) const {
+    return type.getSyntax() != nullptr || isRuntimeClass(type) || madeClasses_.contains(&type);
+}
+
 sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) {
     const auto& canonical = type.getCanonicalType().as<ast::ClassType>();
     if (auto it = classIds_.find(&canonical); it != classIds_.end()) {
@@ -142,7 +146,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
         return it->second;
     }
     checkStack(canonical.location);
-    if (!canonical.getSyntax() && !isRuntimeClass(canonical))
+    if (!supportedClass(canonical))
         unsupported(canonical.location, "type '" + canonical.toString() + "'");
     if (isRuntimeClass(canonical) && !runtimeClassUse_.valid() && use.valid() &&
         !sm_.getFileName(use).empty())
@@ -278,7 +282,7 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
         const auto& t = type.getCanonicalType();
         if (t.isClass()) {
             try {
-                if (!t.as<ast::ClassType>().getSyntax() && !isRuntimeClass(t)) {
+                if (!supportedClass(t.as<ast::ClassType>())) {
                     if (!sl.valid() || sm_.getFileName(sl).empty()) return;
                     unsupported(sl, "type '" + t.toString() + "'");
                 }

@@ -833,8 +833,7 @@ sir::Type Lowerer::typeOf(const ast::Type& type, slang::SourceLocation sl) {
     if (t.isClass()) {
         // A built-in class (process, mailbox, semaphore) has no place in
         // the source: the report names the place that uses it.
-        if (!t.as<ast::ClassType>().getSyntax() && !isRuntimeClass(t))
-            unsupported(sl, "type '" + t.toString() + "'");
+        if (!supportedClass(t.as<ast::ClassType>())) unsupported(sl, "type '" + t.toString() + "'");
         return sir::classType(classOf(t, sl));
     }
     if (t.isAssociativeArray()) return associativeType(t, sl);

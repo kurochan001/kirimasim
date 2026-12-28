@@ -22,6 +22,7 @@
 - タイミングチェックの端子に変数を使えます。例：`input var logic d` や `input var bit d` を持つモジュール。`--negative-timing-checks=on` でも使えます。`vpi_handle` は、変数から、それを名指すパスとタイミングチェックの端子を返します（31.2、37.17、#274、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md)、[VPI_SPEC](docs/spec/VPI_SPEC.ja.md)）。
 - `--libmap=<file>` で、ソースファイルを名前の付いたライブラリに分けるライブラリマップを読めます。`-L <ライブラリ>` で、探す順を指定できます（33.3、33.8.1、#231、[CLI](docs/spec/CLI.ja.md) 2.1）。
 - `--allow-system` を付けた実行で、`$system` がホストのコマンドを実行します。付けずに呼び出すと、エラーで実行を終えます（20.17.1、[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 10.5）。
+- `std::randomize` に、配列、キュー、unpacked 構造体、クラスのハンドルを渡せます。例：`std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }`（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 
 ### 変更
 
@@ -49,6 +50,7 @@
 - `force dut.u_core.rst_n = 0;` のように、ポートでつながったネットを `force` できます。入力ポートの内側のネットや、出力ポートが駆動するネットへの `force` は、そこから先に見え、ポートの手前のネットには見えません。以前は未対応のエラーになり、ネットの配列の要素ではポートの手前のネットまで変わりました。ポートに遅延を持たせた設計（`$sdf_annotate`、`--vpi-delays`）でも、force したポートのさらに内側のポートに force が見え、`inout` のポートでは両側に見えます（#450）。
 - `%v` での表示や `tranif` の接続などで強度が見えるネットを、仮想インターフェースから読み、`force` し、`release` できます。以前は内部エラー（`a strength net operand must be read-only`）で実行が止まりました（#452）。
 - アンパック構造体型のネットを、ポートの両側で VPI と `uvm_hdl_*` から見つけられます。たとえば `module m(input wire pair_t s);` の `s` は `top.m.s.a` です。以前は片側にしかオブジェクトがありませんでした（#455）。
+- `std::randomize(a, a)` のように 2 度書いた変数を、1 つのランダムな変数として扱います。以前は、制約を満たさない値が変数に入りました（#453）。
 
 ## [0.7.5] - 2026-12-28
 

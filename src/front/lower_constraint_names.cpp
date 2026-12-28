@@ -114,6 +114,11 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
         describe(name, to.getType(), scope);
         return name;
     };
+    if (!scope.members.empty()) {
+        const auto at = std::ranges::find(scope.variables, ownSymbol(e));
+        if (at != scope.variables.end())
+            return step({}, *scope.members[static_cast<std::size_t>(at - scope.variables.begin())]);
+    }
     if (e.kind == ast::ExpressionKind::NamedValue) {
         const auto& symbol = e.as<ast::NamedValueExpression>().symbol;
         const auto item =
