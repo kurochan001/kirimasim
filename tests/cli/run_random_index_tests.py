@@ -366,6 +366,9 @@ for name, statement, want, code in (
         ('an index in an argument of a function', """
     $display("%0d", o.randomize() with { x == same(list[i]); i > 3; });""",
          ['0', '6', 'error: a constraint reads through a null class handle or an invalid index'], 0),
+        ('an index that a function makes of an argument', """
+    $display("%0d", o.randomize() with { x == list[same(i)]; i > 3; });""",
+         ['0', '6', 'error: a constraint reads through a null class handle or an invalid index'], 0),
         ('an unknown element', "void'(o.randomize() with { unknown[i] == 1; });",
          ['error: a value of the state in a constraint has x or z bits (18.3)'], 2),
         ('too many elements', "void'(o.randomize() with { big[j][k] == 0; });",
