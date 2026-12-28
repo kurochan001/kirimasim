@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """--error-limit=<n> sets how many errors are reported before "too many errors", and --single-unit
 makes the files of the command line one compilation unit (CLI.md 2.1). Both apply to a run and to
-parse."""
+parse. The files of a wildcard in a command file come in the order of their names."""
 import argparse
 import subprocess
 import sys
@@ -101,11 +101,30 @@ def main() -> int:
         valued = run("--single-unit=1", "unit.sv", "user.sv")
         if valued.returncode != 2 or "unknown option" not in valued.stderr:
             failures.append(f"--single-unit=1: not rejected (exit {valued.returncode})")
+        # Each of these files uses a constant of the one before, so any other order is an error.
+        # They are written in another order, which some file systems keep in their directories.
+        chain = 16
+        for number in sorted(range(chain), key=lambda n: (n * 7) % chain):
+            before = f"UNIT_{number - 1:02} + 1" if number else "0"
+            text = f"localparam int UNIT_{number:02} = {before};\n"
+            for path in (f"flat/u{number:02}.sv", f"deep/d{number:02}/u.sv"):
+                (tmp / path).parent.mkdir(parents=True, exist_ok=True)
+                (tmp / path).write_text(text)
+        (tmp / "last.sv").write_text(f"module top; initial $display(UNIT_{chain - 1:02}); endmodule\n")
+        for pattern in ("flat/*.sv", "flat/u??.sv", "flat/", "deep/d*/u.sv", "deep/.../u.sv",
+                        "deep/.../*.sv"):
+            (tmp / "wild.f").write_text(f"--single-unit\n{pattern}\nlast.sv\n")
+            for command in ((), ("parse",)):
+                result = run(*command, "-f", "wild.f")
+                if result.returncode != 0 or (not command and result.stdout.strip() != str(chain - 1)):
+                    failures.append(f"{' '.join(command)} {pattern}: exit {result.returncode}, "
+                                    f"output {result.stdout[:80]!r}, {result.stderr[:200]!r}")
     for failure in failures:
         print("FAIL: " + failure, file=sys.stderr)
     if failures:
         return 1
-    print("front options: --error-limit sets the number of errors, --single-unit joins the files")
+    print("front options: --error-limit sets the number of errors, --single-unit joins the files, "
+          "wildcards give the order of the names")
     return 0
 
 

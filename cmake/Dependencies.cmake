@@ -22,8 +22,8 @@ option(KIRIMASIM_WITH_Z3 "Build solver_adapter with Z3 (P5.3)" ON)
 # upstream. docs/notes/slang-patches.md lists every patch. With no patch, the
 # repository is upstream's and the pin equals the upstream base.
 #
-# Upstream master of 2026-12-17 (93c005b9) plus 86 patches. The maintainer
-# holds 83 reports and keeps patches 4 and 48 after upstream declined them.
+# Upstream master of 2026-12-17 (93c005b9) plus 88 patches. The maintainer
+# holds 85 reports and keeps patches 4 and 48 after upstream declined them.
 # Patch 49 now covers only clocking block access through virtual interface
 # expressions. See docs/notes/slang-patches.md for the history of each patch.
 # The nightly job slang-main tests the upstream default branch.
@@ -38,11 +38,11 @@ set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
 set(KIRIMASIM_SLANG_REPOSITORY https://github.com/kurochan001/slang.git)
 # The upstream commit that the pin is, or that its patches sit on.
 set(KIRIMASIM_SLANG_UPSTREAM_BASE 93c005b97e2b1b1898c65fb9f6259ca58bbbde87)
-set(KIRIMASIM_SLANG_PIN 03ba71723e28c2addb445f2fe2e202a8455275a1)
+set(KIRIMASIM_SLANG_PIN 9ab65473c609d8795d266ed3d085b7756dca42c5)
 FetchContent_Declare(
     slang
     GIT_REPOSITORY ${KIRIMASIM_SLANG_REPOSITORY}
-    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-93c005b9-14
+    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-93c005b9-15
 )
 # A build directory keeps the local copy that it was once given: say so when
 # that copy is no longer the pin.

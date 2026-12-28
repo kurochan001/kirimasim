@@ -61,7 +61,7 @@ For a simulation from source or saved SIR, `--run-args` ends simulator and front
 
 | Option | Meaning | Stage |
 | --- | --- | --- |
-| `-f <file>` | Read a list of files | M3a |
+| `-f <file>` | Read a list of files. A path may hold `*`, `?` and `...`, here and on the command line; its files come in the order of their names on every host (amended 2026-12-28, #449) | M3a |
 | `+incdir+<dir>`, `+define+<name>[=<value>]` | Include directories and macro definitions | M3a |
 | `-I<dir>`, `-I <dir>` | Add an include search directory, in user-specified order, including when mixed with `+incdir+` | M3a |
 | `-D<name>[=<value>]`, `-D <name>[=<value>]` | Define a macro; omitted value means `1`, explicit empty value stays empty | M3a |

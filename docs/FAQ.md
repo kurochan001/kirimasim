@@ -271,7 +271,7 @@ perform another supported write. See the [scope and checks](notes/vpi-net-write-
 
 ### Is slang modified?
 
-Yes. The fork carries 86 bug fixes that wait for upstream.
+Yes. The fork carries 88 bug fixes that wait for upstream.
 The [ledger](notes/slang-patches.md) gives the ground, the test and the upstream report of each.
 The [fork policy](notes/slang-fork-proposal.md) sets the conditions for removing a patch. A frontend source-processing
 limit is distinct from a kernel execution limit; use `parse` when narrowing

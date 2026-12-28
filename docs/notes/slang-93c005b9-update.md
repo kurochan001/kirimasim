@@ -103,3 +103,7 @@ The upstream base stays at `93c005b9`. [Patches 80 to 83](slang-patches.md) move
 ## Tag kirimasim-93c005b9-14 (2026-12-27)
 
 The upstream base stays at `93c005b9`. [Patches 84 to 86](slang-patches.md) move the pin to [`03ba7172`](https://github.com/kurochan001/slang/commit/03ba71723e28c2addb445f2fe2e202a8455275a1). Patch 84 is on the targets of sequence match items (16.10), and patches 85 and 86 are on the size of objects in streams and casts (11.4.14.1, 11.4.14.4). The three reports are held. No expected result of slang's unit tests changes, and all 3,208 cases pass, 3 of them new.
+
+## Tag kirimasim-93c005b9-15 (2026-12-28)
+
+The upstream base stays at `93c005b9`. [Patches 87 and 88](slang-patches.md) move the pin to [`9ab65473`](https://github.com/kurochan001/slang/commit/9ab65473c609d8795d266ed3d085b7756dca42c5). Both are on the files that patterns name: patch 87 gives the files of a wildcard in the order of their names on every host, and patch 88 lets one library name a file more than once (33.3.1). The two reports are held. No expected result of slang's unit tests changes, and all 3,210 cases pass, 2 of them new.
