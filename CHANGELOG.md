@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$load_coverage_db` adds the covergroup counts of a coverage file, which an earlier run of the same design has written, to those of the run ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
 - A message of a mailbox may be a fixed-size array or a structure with such arrays as members, as in `mailbox #(struct {int n; byte data[4];})` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 7.8).
 - The terminals of a timing check may be variables, as in a module with `input var logic d` or `input var bit d`, also with `--negative-timing-checks=on`; `vpi_handle` gives the path and timing check terminals of a variable (31.2, 37.17; #274; [SIR_SPEC](docs/spec/SIR_SPEC.md), [VPI_SPEC](docs/spec/VPI_SPEC.md)).
+- `--libmap=<file>` reads library map files, which put source files into named libraries, and `-L <library>` gives an order in which to search them (33.3, 33.8.1; #231; [CLI](docs/spec/CLI.md) 2.1).
 
 ### Changed
 

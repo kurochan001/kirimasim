@@ -68,6 +68,8 @@ For a simulation from source or saved SIR, `--run-args` ends simulator and front
 | `-G<name>=<value>`, `-G <name>=<value>` | Override a parameter of every top module that has it. The value is a constant expression; a string keeps its quotes. A name that no top module has, a `localparam`, a type parameter, a path or a repeated name is an error (exit 2) (approved 2026-12-24, [proposal](../notes/parameter-override-proposal.md)) | — |
 | `--top=<name>` | The top module, or a config (`<name>:config` names a config that has the name of a module too). May be given more than once. A config that another config uses (`use <cell>:config`, 33.4.2) configures only a part of the design below its user; the other configs of the sources are the top configs (amended 2026-11-14, approved). `--top=<module>` takes the top config whose design statement names that module, when exactly one does, as putting a config among the sources gives it (33.5.4); when two or more do, an error at the second asks for `--top=<config>:config`; when none does, the module alone (amended 2026-11-14, approved). Without it: when the sources hold one top config, that config, whose design statement names the top cells (33.5.4; added 2026-10-19, approved); when they hold more than one, an error at the second asks for `--top`; otherwise slang chooses (the modules no other module refers to). Configs in files read as libraries are not counted. `--top <name>`, as two arguments, means the same (added 2026-11-11, approved: the driver, the manuals and a test already had it) | M3a |
 | `-y<dir>`, `-y <dir>`, `+libext+<ext>`, `--libdir=<dir>` | Library search | M7 |
+| `--libmap=<file>`, `--libmap <file>` | A library map file (33.3); may be given more than once, and the maps are read in the given order ("Library maps" below) (approved 2026-12-28, #231) | — |
+| `-L<library>`, `-L <library>` | A library to search before the others, in the given order, when no config chooses the cells (33.8.1; "Library maps" below) (approved 2026-12-28, #231) | — |
 | `--vpi=<file>` | Explicit shared-library path; repeatable, loaded in order under the [approved VPI contract](../notes/vpi-p1-proposal.md) | M7 |
 | `--vpi-delays` | Lets `vpi_put_delays` write the delays of input and inout ports, of paths between modules, and of primitives ([VPI_SPEC](VPI_SPEC.md#delays)). The ports get delays of their own, 0 at first, and each primitive that can take delays gets a table for them. The simulation of such nets and primitives is slower. A design that calls `$sdf_annotate` has both without the option. Off by default (approved 2026-12-24, [proposal](../notes/vpi-running-objects-proposal.md); primitives 2026-12-25, [proposal](../notes/vpi-values-proposal.md)) | P5 V7, V8 |
 | `-W<name>` | slang's warnings | M7 |
@@ -141,6 +143,31 @@ module-library search directories. `-y` / `--libdir` use slang's library
 resolver and the existing `+libext+` policy; they do not add include search
 directories. Repeated directories preserve their user-specified order.
 
+**Library maps (approved 2026-12-28, #231).** A map file holds `library`
+declarations, `include` statements and configs (33.3.1, 33.3.2). Nothing is
+read without `--libmap`, not even a `lib.map` in the working directory.
+
+- The files that a `library` declaration names are read and belong to the
+  library. They need not be on the command line; a file that is there too is
+  read once, and its modules may be tops. A file that no map names belongs to
+  `work`.
+- Each file of a library is a compilation unit of its own, also with
+  `--single-unit`, so directives do not pass between them (3.12.1), and a
+  design with a `` `timescale `` in some files only needs `--timescale`.
+- Paths are relative to the map that holds them. `*` and `?` match within a
+  name, `...` any directories, and a trailing `/` every file of a directory;
+  `$NAME` is replaced from the environment. The files of a wildcard come in the
+  order of their names. A file name counts before a wildcard, and a wildcard
+  before a directory; a file that two libraries name at one of these ranks is
+  an error (33.3.1.1), as is a file name without a file.
+- An instance takes its cell from the first library that has it: the libraries
+  of `-L` in their order, then the others in the order of their declarations,
+  then `work` (33.6.1; UNSPECIFIED_BEHAVIOR.md N13). With a config the order
+  comes from the config, and `-L` has no effect. A name after `-L` to which no
+  source file belongs is an error.
+- `--top=<library>.<name>` names a module or config of a library; without the
+  library it is one of `work`. A config in a map file is used only when `--top`
+  names it.
 Pass `-D` values intact, including `+` and additional `=` characters; the
 driver must not translate them through the differently delimited `+define+`
 form. Preserve valid directory operands containing spaces. A missing or empty

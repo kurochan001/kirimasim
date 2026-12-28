@@ -83,6 +83,8 @@ kirimasim をホストにするときは`-sv_lib <dir>/lib<name>`で渡します
 | `+define+<name>[=<value>]` | マクロの追加なし | 既存のマクロ定義形式 |
 | `-y<dir>`、`-y <dir>`、`--libdir=<dir>` | ライブラリパスの追加なし | 未解決の定義をライブラリファイルから探索 |
 | `+libext+<ext>` | `.v`と`.sv` | `+libext+.custom`のように探索する拡張子を追加 |
+| `--libmap=<file>`、`--libmap <file>` | なし | [ライブラリマップ](spec/CLI.ja.md)のファイル（33.3）を読む。複数回指定可能 |
+| `-L<library>`、`-L <library>` | マップの順 | そのライブラリをほかより先に探す。繰り返して順を指定する |
 | `--top=<name>`、`--top <name>` | 自動選択 | トップモジュールまたはソース内のconfigを選択。複数回指定可能 |
 | `-W<name>`、`-Wno-<name>`、`-Werror[=<name>]` | slangの既定値 | フロントエンドの警告名と重大度を指定順に渡す。実行時エラー・上限の無効化には使わない |
 | `--compat=default\|vcs\|all` | `default` | 固定版フロントエンドのプロファイルを選ぶ。実行のwriter制約は保つ |

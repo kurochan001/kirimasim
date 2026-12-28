@@ -474,6 +474,25 @@ slangのライブラリ解決と、設定した`+libext+<拡張子>`で未解決
 ライブラリ指定は`-ydocs/examples/user_manual`または`--libdir=docs/examples/user_manual`と
 書くこともできます。これらの入力形式は`parse`でも使えます。
 
+### ファイルをライブラリに分ける
+
+ライブラリマップのファイル（IEEE 1800-2023 33.3）は、ファイルを名前の付いたライブラリに分けます。RTL とゲートの
+モデルのように、同じ名前のモジュールを 2 つ持つ設計を扱えます。`lib.map` の例です。
+
+```systemverilog
+library rtlLib rtl/*.sv;
+library gateLib gate/*.sv;
+```
+
+```sh
+kirimasim --libmap=lib.map tb.sv              # rtlLib が先、次に gateLib
+kirimasim --libmap=lib.map -L gateLib tb.sv   # gateLib が先
+```
+
+マップがファイルを読むので、並べるのは `tb.sv` だけです。インスタンスごとにライブラリを選ぶには config を使います
+（`instance tb.dut.alu liblist gateLib;`、33.4.1.3）。`%l` は、インスタンスのライブラリとモジュールを表示します。
+パス、順序、最上位の規則は[コマンドラインの仕様](spec/CLI.ja.md)にあります。
+
 言語規格はIEEE 1800-2023に固定されており、切り替えるオプションはありません。
 kirimasimのコマンドラインが受け付けるフロントエンドのオプションは限られており、
 単体のslangの全オプションを使えるわけではありません。フロントエンドの警告には、

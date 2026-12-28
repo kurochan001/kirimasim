@@ -87,6 +87,8 @@ time-valued syntax.
 | `+define+<name>[=<value>]` | No added macros | Existing frontend spelling for macro definitions |
 | `-y<dir>`, `-y <dir>`, `--libdir=<dir>` | No added library paths | Search for unresolved definitions in library files |
 | `+libext+<ext>` | `.v` and `.sv` | Add a library filename extension, for example `+libext+.custom` |
+| `--libmap=<file>`, `--libmap <file>` | None | Read a [library map file](spec/CLI.md) (33.3); repeat for several maps |
+| `-L<library>`, `-L <library>` | Order of the maps | Search a library before the others; repeat to give an order |
 | `--top=<name>`, `--top <name>` | Automatic selection | Select a top module or source config; repeat for multiple tops |
 | `-W<name>`, `-Wno-<name>`, `-Werror[=<name>]` | slang defaults | Pass frontend warning names/severity in order; does not disable runtime errors or limits |
 | `--compat=default\|vcs\|all` | `default` | Select the pinned frontend profile; executable writer restrictions still apply |

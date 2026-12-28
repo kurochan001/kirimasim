@@ -122,6 +122,8 @@ Source input
   -I<dir> or -I <dir>   -D<name>[=<value>] or -D <name>[=<value>]
   -G<name>=<value> or -G <name>=<value>  Override a parameter of the top modules
   -y<dir> or -y <dir>   --libdir=<dir>   +libext+<ext>
+  --libmap=<file> or --libmap <file>   Read a library map file.
+  -L<library> or -L <library>          Search the libraries in this order.
   +incdir+<dir>   +define+<name>[=<value>]   --timescale=<unit>/<precision>
   -W<name>   -Wno-<name>   -Werror[=<name>]   -Wno-error=<name>
   --compat=default|vcs|all   --error-limit=<n>
@@ -316,10 +318,10 @@ bool isSlangPlusOption(std::string_view arg) {
 bool isInputArgument(std::string_view arg) {
     if (!arg.starts_with('-') && !arg.starts_with('+')) return true;
     for (const std::string_view exact :
-         {"-f", "--top", "--single-unit", "--help", "-h", "--version"})
+         {"-f", "--top", "--libmap", "--single-unit", "--help", "-h", "--version"})
         if (arg == exact) return true;
     for (const std::string_view prefix :
-         {"-I", "-D", "-G", "-y", "--libdir=", "--top=", "--vpi=", "-W",
+         {"-I", "-D", "-G", "-y", "-L", "--libdir=", "--libmap=", "--top=", "--vpi=", "-W",
           "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=", "--max-constexpr-depth=",
           "--max-constexpr-steps=", "--error-limit=", "--timescale="})
         if (arg.starts_with(prefix)) return true;
@@ -804,11 +806,12 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         } else if (arg == "--wave-glitches") {
             o.waveGlitches = true;
         } else if (arg.starts_with("-I") || arg.starts_with("-D") || arg.starts_with("-y") ||
-                   arg.starts_with("-G") || arg.starts_with("--libdir=")) {
-            const bool longDirectory = arg.starts_with("--libdir=");
-            const auto name = longDirectory ? std::string_view("--libdir") : arg.substr(0, 2);
+                   arg.starts_with("-G") || arg.starts_with("-L") || arg.starts_with("--libdir=") ||
+                   arg.starts_with("--libmap=") || arg == "--libmap") {
+            const bool longName = arg.starts_with("--");
+            const auto name = longName ? arg.substr(0, arg.find('=')) : arg.substr(0, 2);
             const bool separate = arg == name;
-            std::string_view value = arg.substr(name.size() + (longDirectory ? 1 : 0));
+            std::string_view value = separate ? "" : arg.substr(name.size() + (longName ? 1 : 0));
             if (separate) {
                 if (i + 1 >= argc) {
                     report.error("%.*s needs a value", static_cast<int>(name.size()), name.data());
@@ -818,9 +821,11 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             }
             if (value.empty() || ((name == "-D" || name == "-G") && value.front() == '=')) {
                 report.error("%.*s needs a nonempty %s", static_cast<int>(name.size()), name.data(),
-                             name == "-D"   ? "macro name"
-                             : name == "-G" ? "<name>=<value>"
-                                            : "directory");
+                             name == "-D"         ? "macro name"
+                             : name == "-G"       ? "<name>=<value>"
+                             : name == "-L"       ? "library name"
+                             : name == "--libmap" ? "file"
+                                                  : "directory");
                 return kExitInputError;
             }
             o.slangArgs.emplace_back(arg);

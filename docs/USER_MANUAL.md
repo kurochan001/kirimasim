@@ -481,6 +481,28 @@ Only `tb.sv` is an explicit source. The unresolved `counter` instance causes
 written as `-ydocs/examples/user_manual` or
 `--libdir=docs/examples/user_manual`. These input forms work with `parse` too.
 
+### Map files to libraries
+
+A library map file (IEEE 1800-2023 33.3) puts files into named libraries, so
+that a design can hold two modules with one name, such as an RTL and a gate
+model. This is `lib.map`:
+
+```systemverilog
+library rtlLib rtl/*.sv;
+library gateLib gate/*.sv;
+```
+
+```sh
+kirimasim --libmap=lib.map tb.sv              # rtlLib first, then gateLib
+kirimasim --libmap=lib.map -L gateLib tb.sv   # gateLib first
+```
+
+The map reads the files itself; only `tb.sv` has to be listed. A config can
+choose a library for single instances (`instance tb.dut.alu liblist gateLib;`,
+33.4.1.3). `%l` prints the library and the module of an instance. The
+[command-line specification](spec/CLI.md) has the rules for paths, order and
+tops.
+
 The language version is fixed to IEEE 1800-2023; there is no language-version
 switch. The kirimasim command line accepts a defined subset of frontend
 options, not every option of the standalone slang tool. Frontend warnings

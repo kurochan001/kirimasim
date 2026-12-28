@@ -262,6 +262,11 @@ add_test(NAME cli/front_options
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/front_options PROPERTIES LABELS Cli)
 
+add_test(NAME cli/library_map
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_library_map_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/library_map PROPERTIES LABELS Cli TIMEOUT 600)
+
 add_test(NAME cli/parameter_option
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_parameter_option_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

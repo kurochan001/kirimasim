@@ -20,6 +20,7 @@
 - `$load_coverage_db` が使えるようになりました。同じ設計の前の実行が書いたカバレッジのファイルの covergroup のヒット数を、実行のヒット数に足します（[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 - メールボックスのメッセージに、固定長の配列と、固定長の配列をメンバーに持つ構造体を使えます。例：`mailbox #(struct {int n; byte data[4];})`（#412、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 7.8）。
 - タイミングチェックの端子に変数を使えます。例：`input var logic d` や `input var bit d` を持つモジュール。`--negative-timing-checks=on` でも使えます。`vpi_handle` は、変数から、それを名指すパスとタイミングチェックの端子を返します（31.2、37.17、#274、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md)、[VPI_SPEC](docs/spec/VPI_SPEC.ja.md)）。
+- `--libmap=<file>` で、ソースファイルを名前の付いたライブラリに分けるライブラリマップを読めます。`-L <ライブラリ>` で、探す順を指定できます（33.3、33.8.1、#231、[CLI](docs/spec/CLI.ja.md) 2.1）。
 
 ### 変更
 

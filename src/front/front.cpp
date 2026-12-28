@@ -92,23 +92,38 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
 bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
                      std::optional<InputError>& firstError) {
     namespace syntax = slang::syntax;
-    std::vector<const syntax::ConfigDeclarationSyntax*> configs;
+    // A config among the sources, with the library that a library map gives
+    // its file (33.3.3); empty for work, whose cells need no library name.
+    struct Config {
+        const syntax::ConfigDeclarationSyntax* syntax;
+        std::string_view library;
+
+        [[nodiscard]] std::string_view name() const { return syntax->name.valueText(); }
+        [[nodiscard]] std::string asTop() const {
+            return (library.empty() ? "" : std::string(library) + ".") + std::string(name()) +
+                   ":config";
+        }
+    };
+    std::vector<Config> configs;
     for (const auto& tree : driver.syntaxTrees) {
         if (tree->isLibraryUnit || tree->root().kind != syntax::SyntaxKind::CompilationUnit)
             continue;
+        const auto* library = tree->getSourceLibrary();
+        const std::string_view name =
+            library != nullptr && library->name != "work" ? library->name : std::string_view{};
         for (const syntax::MemberSyntax* member :
              tree->root().as<syntax::CompilationUnitSyntax>().members) {
             if (member->kind == syntax::SyntaxKind::ConfigDeclaration)
-                configs.push_back(&member->as<syntax::ConfigDeclarationSyntax>());
+                configs.push_back({&member->as<syntax::ConfigDeclarationSyntax>(), name});
         }
     }
     if (configs.empty()) return true;
 
     // A config that another config uses (33.4.2) configures a part of the
     // design below its user; the others are the top configs.
-    std::vector<std::string_view> used;
-    for (const auto* config : configs) {
-        for (const syntax::ConfigRuleSyntax* rule : config->rules) {
+    std::vector<const syntax::ConfigCellIdentifierSyntax*> used;
+    for (const Config& config : configs) {
+        for (const syntax::ConfigRuleSyntax* rule : config.syntax->rules) {
             const syntax::ConfigRuleClauseSyntax* clause = nullptr;
             if (rule->kind == syntax::SyntaxKind::InstanceConfigRule)
                 clause = rule->as<syntax::InstanceConfigRuleSyntax>().ruleClause;
@@ -117,24 +132,32 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
             if (clause == nullptr || clause->kind != syntax::SyntaxKind::ConfigUseClause) continue;
             const auto& use = clause->as<syntax::ConfigUseClauseSyntax>();
             if (use.name != nullptr && use.config.valid() && !use.config.isMissing())
-                used.push_back(use.name->cell.valueText());
+                used.push_back(use.name);
         }
     }
-    std::vector<const syntax::ConfigDeclarationSyntax*> tops;
-    for (const auto* config : configs) {
-        if (std::find(used.begin(), used.end(), config->name.valueText()) == used.end())
+    // True if a [library.]cell of a config names this one; without a library
+    // it may be of any.
+    const auto names = [](const syntax::ConfigCellIdentifierSyntax& cell, std::string_view library,
+                          std::string_view name) {
+        const auto given = cell.library.valueText();
+        return cell.cell.valueText() == name &&
+               (given.empty() || given == (library.empty() ? std::string_view("work") : library));
+    };
+    std::vector<Config> tops;
+    for (const Config& config : configs) {
+        if (std::none_of(used.begin(), used.end(), [&](const auto* cell) {
+                return names(*cell, config.library, config.name());
+            }))
             tops.push_back(config);
     }
 
     // The second of two configs that fit, which the standard leaves open.
-    const auto ambiguous = [&](const syntax::ConfigDeclarationSyntax& first,
-                               const syntax::ConfigDeclarationSyntax& second, std::string_view why,
+    const auto ambiguous = [&](const Config& first, const Config& second, std::string_view why,
                                std::string_view ask) {
         const slang::SourceManager& sm = driver.sourceManager;
-        const slang::SourceLocation sl = second.name.location();
-        const std::string message = "a second config '" + std::string(second.name.valueText()) +
-                                    "'" + std::string(why) + ", after '" +
-                                    std::string(first.name.valueText()) +
+        const slang::SourceLocation sl = second.syntax->name.location();
+        const std::string message = "a second config '" + std::string(second.name()) + "'" +
+                                    std::string(why) + ", after '" + std::string(first.name()) +
                                     "'; name the one to use with " + std::string(ask);
         rememberError(firstError, sm, sl, message);
         diagnostics += diagnosticPlace(sm, sl) + ": error: " + message + "\n";
@@ -143,29 +166,37 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
 
     auto& topModules = driver.options.topModules;
     if (topModules.empty()) {
-        if (tops.size() > 1) return ambiguous(*tops[0], *tops[1], " in the sources", "--top");
-        if (tops.size() == 1)
-            topModules.push_back(std::string(tops[0]->name.valueText()) + ":config");
+        if (tops.size() > 1) return ambiguous(tops[0], tops[1], " in the sources", "--top");
+        if (tops.size() == 1) topModules.push_back(tops[0].asTop());
         return true;
     }
     // --top naming a module takes the top config whose design statement
     // names it, as putting that config among the sources gives it (33.5.4).
     for (std::string& top : topModules) {
         if (top.ends_with(":config")) continue;
-        const syntax::ConfigDeclarationSyntax* chosen = nullptr;
-        for (const auto* config : tops) {
-            const bool names = std::any_of(config->topCells.begin(), config->topCells.end(),
-                                           [&](const syntax::ConfigCellIdentifierSyntax* cell) {
-                                               return cell->cell.valueText() == top;
-                                           });
-            if (!names) continue;
+        // [library.]module; a design statement without a library means the
+        // config's (33.4.1.1).
+        const std::string_view text = top;
+        const auto dot = text.find('.');
+        const auto library = dot == text.npos ? std::string_view{} : text.substr(0, dot);
+        const auto module = dot == text.npos ? text : text.substr(dot + 1);
+        const Config* chosen = nullptr;
+        for (const Config& config : tops) {
+            const auto ofConfig = config.library.empty() ? "work" : config.library;
+            const auto& cells = config.syntax->topCells;
+            if (std::none_of(cells.begin(), cells.end(), [&](const auto* cell) {
+                    const auto given = cell->library.valueText();
+                    return cell->cell.valueText() == module &&
+                           (library.empty() || library == (given.empty() ? ofConfig : given));
+                }))
+                continue;
             if (chosen != nullptr) {
-                return ambiguous(*chosen, *config, " names '" + top + "' in its design statement",
+                return ambiguous(*chosen, config, " names '" + top + "' in its design statement",
                                  "--top=<config>:config");
             }
-            chosen = config;
+            chosen = &config;
         }
-        if (chosen != nullptr) top = std::string(chosen->name.valueText()) + ":config";
+        if (chosen != nullptr) top = chosen->asTop();
     }
     // Two modules that one config names give it once.
     std::vector<std::string> unique;
@@ -176,6 +207,26 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
     return true;
 }
 
+namespace {
+
+/// Checks the libraries that -L names, as slang passes over a name that it
+/// does not know (33.8.1: the maps define them). As checkInputOptions.
+std::size_t checkLibraryOrder(const slang::driver::Driver& driver,
+                              const slang::ast::Compilation& compilation, std::string& diagnostics,
+                              std::optional<InputError>& firstError) {
+    std::size_t errors = 0;
+    for (const std::string& name : driver.options.libraryOrder) {
+        if (compilation.getSourceLibrary(name) != nullptr) continue;
+        std::string message = "-L" + name + ": no source file is in a library of this name";
+        diagnostics.append("kirimasim: error: ").append(message).append("\n");
+        if (!firstError) firstError.emplace(InputError{std::move(message)});
+        ++errors;
+    }
+    return errors;
+}
+
+/// Checks the -G options against the parameters of the top modules, as
+/// slang lets a name pass that no top module has. As checkInputOptions.
 std::size_t checkParameterOverrides(const slang::driver::Driver& driver,
                                     slang::ast::Compilation& compilation, std::string& diagnostics,
                                     std::optional<InputError>& firstError) {
@@ -224,6 +275,15 @@ std::size_t checkParameterOverrides(const slang::driver::Driver& driver,
     return errors;
 }
 
+}  // namespace
+
+std::size_t checkInputOptions(const slang::driver::Driver& driver,
+                              slang::ast::Compilation& compilation, std::string& diagnostics,
+                              std::optional<InputError>& firstError) {
+    return checkLibraryOrder(driver, compilation, diagnostics, firstError) +
+           checkParameterOverrides(driver, compilation, diagnostics, firstError);
+}
+
 ParseResult parseAndElaborate(std::span<const std::string> files) {
     return elaborate(files, {}, {});
 }
@@ -257,7 +317,7 @@ ParseResult elaborate(std::span<const std::string> files, std::span<const Foreig
         return result;
     }
     bool compiled = false;
-    std::size_t overrideErrors = 0;
+    std::size_t optionErrors = 0;
     QueryCheckResult queries;
     if (parsed) {
         auto compilation = driver.createCompilation();
@@ -268,19 +328,19 @@ ParseResult elaborate(std::span<const std::string> files, std::span<const Foreig
             result.numErrors = 1;
             return result;
         }
-        overrideErrors =
-            checkParameterOverrides(driver, *compilation, result.diagnostics, result.firstError);
+        optionErrors =
+            checkInputOptions(driver, *compilation, result.diagnostics, result.firstError);
         driver.reportCompilation(*compilation, /* quiet */ true);
         driver.runAnalysis(*compilation);
         compiled = driver.reportDiagnostics(/* quiet */ true);
-        if (compiled && overrideErrors == 0) {
+        if (compiled && optionErrors == 0) {
             queries = checkElaboratedDeclarations(*compilation);
             if (visit && queries.numErrors == 0) visit(*compilation);
         }
     }
 
     if (!result.firstError) result.firstError = std::move(queries.firstError);
-    result.numErrors = driver.diagEngine.getNumErrors() + queries.numErrors + overrideErrors;
+    result.numErrors = driver.diagEngine.getNumErrors() + queries.numErrors + optionErrors;
     result.numWarnings = driver.diagEngine.getNumWarnings();
     result.diagnostics += client->getString() + queries.diagnostics;
     result.success = parsed && compiled && result.numErrors == 0;

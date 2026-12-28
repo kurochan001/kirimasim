@@ -100,8 +100,9 @@ struct Unsupported {};
 
 /// Puts the config that the sources give among the driver's top modules,
 /// as "<name>:config", which slang looks up among configs only (33.5.4,
-/// CLI.md 2.1). The top configs are the configs of the sources that no
-/// other config uses with "use <cell>:config" (33.4.2); configs in files
+/// CLI.md 2.1), or "<library>.<name>:config" in a library of a map. The
+/// top configs are the configs of the sources that no other config uses
+/// with "use <cell>:config" (33.4.2); configs in map files and in files
 /// read as libraries are not counted. Without --top, the one top config;
 /// a --top that names a module (not "<name>:config") is replaced by the
 /// one top config whose design statement names that module, and stays
@@ -112,12 +113,13 @@ struct Unsupported {};
 bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
                      std::optional<InputError>& firstError);
 
-/// Checks the -G options against the parameters of the top modules (CLI.md
-/// 2.1), as slang lets a name pass that no top module has. Adds one error for
-/// each option at fault and returns their number.
-std::size_t checkParameterOverrides(const slang::driver::Driver& driver,
-                                    slang::ast::Compilation& compilation, std::string& diagnostics,
-                                    std::optional<InputError>& firstError);
+/// Checks the names in the -L and -G options against the libraries and the
+/// parameters of the top modules (CLI.md 2.1), as slang lets names pass that
+/// it does not find. Adds one error for each option at fault and returns
+/// their number.
+std::size_t checkInputOptions(const slang::driver::Driver& driver,
+                              slang::ast::Compilation& compilation, std::string& diagnostics,
+                              std::optional<InputError>& firstError);
 
 /// Gives slang its command line: the files and options in `args`, always
 /// with the IEEE 1800-2023 version (CLI.md 2.1), and all of slang's work
