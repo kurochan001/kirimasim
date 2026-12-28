@@ -2665,7 +2665,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             if (!sameShape) continue;
             // Arrays with a delay stay joined (O16).
             if (delayed && (!dims.empty() || !actual.dims.empty())) continue;
-            if (!delayed && !joinedPorts_.contains(conn) &&
+            if (!delayed && !unloadedPorts_.contains(conn) &&
                 loadPoint(ps, *innerKind, root, !dims.empty() || !actual.dims.empty())) {
                 loadPorts_.insert(conn);
                 continue;

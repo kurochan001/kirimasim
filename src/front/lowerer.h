@@ -4075,9 +4075,10 @@ private:
     /// assignments, as a force would otherwise show on the net that gives
     /// the value (SCHEDULER_SPEC.md 14.4).
     std::set<const ast::PortConnection*> separatePorts_;
-    /// The ports whose two nets are one net that a force names. The force
-    /// overrides it under every name, so none of them is a load point.
-    std::set<const ast::PortConnection*> joinedPorts_;
+    /// The ports between whole nets on which a force shows and that are no
+    /// load points: something inside drives the net or gives it a kind, so
+    /// the two nets are one, or are kept apart as without load points.
+    std::set<const ast::PortConnection*> unloadedPorts_;
     std::optional<std::set<sir::SlotId>> forcedSlots_;
     void noteForce(const ast::ProceduralAssignStatement& force);
     void separateForcedPorts(const ast::RootSymbol& root);

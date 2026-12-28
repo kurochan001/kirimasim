@@ -272,6 +272,55 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
                    bits->begin() + static_cast<std::ptrdiff_t>((high + 1) * unit)});
 }
 
+namespace {
+/// Whether the bits of nets are of a wire or a tri still with the bits that
+/// ports make one with them (23.3.3.7).
+class PlainBits {
+public:
+    explicit PlainBits(const sir::Design& design) : design_(design) {}
+    void meet(const sir::SlotRange& inner, const sir::SlotRange& outer) {
+        const auto a = root(node(inner)), b = root(node(outer));
+        if (a == b) return;
+        nodes_[b].plain = nodes_[a].plain && nodes_[b].plain;
+        nodes_[a].up = b;
+    }
+    [[nodiscard]] bool has(const sir::SlotRange& bit) {
+        const auto at = place(bit);
+        const auto known = ids_.find(at);
+        return known == ids_.end() ? plain(at) : nodes_[root(known->second)].plain;
+    }
+
+private:
+    using Bit = std::tuple<sir::SlotId, std::uint32_t, std::uint32_t>;
+    struct Node {
+        std::size_t up;
+        bool plain;
+    };
+    const sir::Design& design_;
+    std::map<Bit, std::size_t> ids_;
+    std::vector<Node> nodes_;
+
+    [[nodiscard]] Bit place(const sir::SlotRange& bit) const {
+        return {sir::physicalSlot(design_, bit.slot), bit.firstElem, bit.lsb};
+    }
+    [[nodiscard]] bool plain(const Bit& at) const {
+        const auto kind = design_.slot(std::get<0>(at)).kind;
+        return kind == sir::SlotKind::Wire || kind == sir::SlotKind::Tri;
+    }
+    std::size_t node(const sir::SlotRange& bit) {
+        const auto at = place(bit);
+        const auto [entry, added] = ids_.try_emplace(at, nodes_.size());
+        if (added) nodes_.push_back({nodes_.size(), plain(at)});
+        return entry->second;
+    }
+    std::size_t root(std::size_t id) {
+        while (nodes_[id].up != id)
+            id = nodes_[id].up = nodes_[nodes_[id].up].up;
+        return id;
+    }
+};
+}  // namespace
+
 void Lowerer::connectPartialNetPorts() {
     if (netPortCandidates_.empty() && aliasJoins_.empty()) return;
     std::map<sir::SlotId, std::vector<std::pair<sir::ProcessId, sir::SlotRange>>> writes;
@@ -331,12 +380,14 @@ void Lowerer::connectPartialNetPorts() {
     }
     struct Candidate {
         const NetPortCandidate* port;
+        bool load = false;  ///< Of a port that may be a load point.
         /// (inner bit, outer bit), from the least significant bit.
         std::vector<std::pair<sir::SlotRange, sir::SlotRange>> pairs;
         bool active = false;
-        bool driven = false;  ///< A load port with a driver inside.
-        bool oneWay = false;  ///< A directed port that nothing drives against its direction.
-        bool relay = false;   ///< A directed port that a force keeps apart.
+        bool against = false;  ///< Something drives a net that a directed port gives its value to.
+        bool joined = false;   ///< A port that was to be a load point and is one net instead.
+        bool oneWay = false;   ///< A directed port that nothing drives against its direction.
+        bool relay = false;    ///< A directed port that a force keeps apart.
     };
     // P6 M6 step 4: the bits that something drives besides a load port's
     // own carrier: a continuous assignment, a gate or pull, a port out of an
@@ -345,7 +396,7 @@ void Lowerer::connectPartialNetPorts() {
     std::set<sir::ProcessId> loadCarriers;
     for (const auto& port : netPortCandidates_)
         if (port.load != nullptr) loadCarriers.insert(port.carrier);
-    std::set<NetBit> driven;
+    std::set<NetBit> driven, back;
     const auto drive = [&](const sir::SlotRange& range) {
         const auto slot = sir::physicalSlot(design_, range.slot);
         const auto& storage = design_.slot(slot);
@@ -356,6 +407,9 @@ void Lowerer::connectPartialNetPorts() {
         for (auto bit = first; bit < last; ++bit)
             grew = driven.insert({slot, 0, bit}).second || grew;
         return grew;
+    };
+    const auto bitAt = [&](const sir::SlotRange& bit) {
+        return NetBit{sir::physicalSlot(design_, bit.slot), bit.firstElem, bit.lsb};
     };
     for (const auto& [slot, drivers] : writes)
         for (const auto& [process, range] : drivers)
@@ -373,7 +427,7 @@ void Lowerer::connectPartialNetPorts() {
     for (const auto& [process, relay] : pathRelays_)
         drive({relay.target, 0, 0, 0, 0});
     const auto isDriven = [&](const sir::SlotRange& bit) {
-        return driven.contains({sir::physicalSlot(design_, bit.slot), 0, bit.lsb});
+        return driven.contains(bitAt(bit)) || back.contains(bitAt(bit));
     };
     // Whether something else than a port's carrier drives a bit that the
     // port carries a value to: the port is then one of both directions
@@ -399,6 +453,20 @@ void Lowerer::connectPartialNetPorts() {
         });
     };
     std::vector<Candidate> candidates;
+    const bool loadPorts = !loadCarriers.empty();
+    // A force on a net of another directed port shows after the port and not
+    // before it (SCHEDULER_SPEC.md 14.4): the port carries the value and its
+    // strength one way, and joins nothing.
+    const auto settleDirection = [&](Candidate& candidate) {
+        const auto& port = *candidate.port;
+        candidate.oneWay =
+            port.inout == nullptr && !candidate.load && !candidate.against &&
+            (port.load == nullptr || port.load->direction == ast::ArgumentDirection::In);
+        candidate.relay =
+            candidate.oneWay && std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
+                return apart.contains(pair.first.slot) || apart.contains(pair.second.slot);
+            });
+    };
     for (const auto& port : netPortCandidates_) {
         // An inout connection joins bits whatever the types of its two sides
         // (23.3.3, N7); slang binds it as the left side of an assignment, so
@@ -453,73 +521,113 @@ void Lowerer::connectPartialNetPorts() {
         }
         // Bits pair from the least significant end; the wider side's bits
         // with no partner stay unjoined (23.3.3.8 ends there, N7).
-        Candidate candidate{&port, {}};
+        Candidate candidate{&port, port.load != nullptr, {}};
         const auto paired = std::min(innerBits.size(), bits->size());
         candidate.pairs.reserve(paired);
         for (std::size_t bit = 0; bit < paired; ++bit)
             candidate.pairs.emplace_back(innerBits[bit], (*bits)[bit]);
-        // A force on a net of another directed port shows after the port and
-        // not before it (SCHEDULER_SPEC.md 14.4): the port carries the value
-        // and its strength one way, and joins nothing.
-        candidate.oneWay =
-            !inout && port.load == nullptr &&
-            std::ranges::none_of(candidate.pairs, [&](const auto& pair) {
+        if (!inout && !candidate.load)
+            candidate.against = std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
                 return drivenBeside(port.output ? pair.second : pair.first, port.carrier);
-            });
-        candidate.relay =
-            candidate.oneWay && std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
-                return apart.contains(pair.first.slot) || apart.contains(pair.second.slot);
             });
         candidates.push_back(std::move(candidate));
     }
-    // Nor is a load port a load point where the net inside has become a net
-    // of another kind, by a port that is one net with it (23.3.3.7): the
-    // kind is that of the net outside too.
-    for (const auto& candidate : candidates) {
-        if (candidate.port->load == nullptr && candidate.port->inout == nullptr) continue;
-        for (const auto& [inner, outer] : candidate.pairs) {
-            const auto kind = design_.slot(sir::physicalSlot(design_, inner.slot)).kind;
-            if (kind != sir::SlotKind::Wire && kind != sir::SlotKind::Tri) drive(inner);
-        }
-    }
-    // A load port with a driver inside drives the net outside it, and an
-    // inout port each side from the other, up through the hierarchy.
+    // What drives a port against its direction drives the net on the other
+    // side too, up through the hierarchy: a load port with a driver inside
+    // the net outside it, and an inout port each side from the other.
+    std::vector<Candidate*> left;
+    left.reserve(candidates.size());
+    for (auto& candidate : candidates)
+        left.push_back(&candidate);
+    const auto against = [&](const Candidate& candidate) {
+        const auto& port = *candidate.port;
+        return candidate.against || std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
+                   if (port.inout != nullptr) return isDriven(pair.first) || isDriven(pair.second);
+                   if (candidate.load) return isDriven(pair.first);
+                   return back.contains(bitAt(port.output ? pair.second : pair.first));
+               });
+    };
     for (bool grew = true; grew;) {
-        grew = false;
-        for (auto& candidate : candidates) {
-            const bool load = candidate.port->load != nullptr;
-            if (!load && candidate.port->inout == nullptr) continue;
-            if (load && candidate.driven) continue;
-            const bool any = std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
-                return isDriven(pair.first) || (!load && isDriven(pair.second));
+        grew = std::erase_if(left, [&](Candidate* candidate) {
+                   if (!against(*candidate)) return false;
+                   candidate->against = true;
+                   const auto& port = *candidate->port;
+                   for (const auto& [inner, outer] : candidate->pairs) {
+                       if (port.inout != nullptr || !port.output) back.insert(bitAt(outer));
+                       if (port.inout != nullptr || port.output) back.insert(bitAt(inner));
+                   }
+                   return true;
+               }) != 0;
+    }
+    for (auto& candidate : candidates) {
+        candidate.joined = candidate.load && candidate.against;
+        settleDirection(candidate);
+    }
+    // Nor is a load port a load point where the net inside has become a net
+    // of another kind, by a port that is one net with it (23.3.3.7): the kind
+    // is that of the net outside too. The ports that are one net are those
+    // that would be with no load point between them and the nets that need it.
+    PlainBits plainBits(design_);
+    if (loadPorts) {
+        auto reached = needs;
+        left.clear();
+        for (auto& candidate : candidates)
+            left.push_back(&candidate);
+        for (bool grew = true; grew;) {
+            grew = false;
+            std::erase_if(left, [&](const Candidate* candidate) {
+                const auto* port = candidate->port;
+                const bool both = port->inout != nullptr ||
+                                  (port->load != nullptr &&
+                                   port->load->direction == ast::ArgumentDirection::InOut);
+                if (!both && std::ranges::none_of(candidate->pairs, [&](const auto& pair) {
+                        return reached.contains(pair.first.slot) ||
+                               reached.contains(pair.second.slot);
+                    }))
+                    return false;
+                for (const auto& [inner, outer] : candidate->pairs) {
+                    reached.insert(inner.slot);
+                    reached.insert(outer.slot);
+                    if (!candidate->load) plainBits.meet(inner, outer);
+                }
+                grew = true;
+                return true;
             });
-            if (!any) continue;
-            if (load) candidate.driven = true;
-            for (const auto& [inner, outer] : candidate.pairs) {
-                if (drive(outer)) grew = true;
-                if (!load && drive(inner)) grew = true;
-            }
-            if (load) grew = true;
         }
     }
+    // A force may keep such a port apart as it does any other.
+    const auto takesKind = [&](Candidate& candidate) {
+        if (!candidate.load || candidate.joined ||
+            std::ranges::all_of(candidate.pairs,
+                                [&](const auto& pair) { return plainBits.has(pair.first); }))
+            return false;
+        candidate.load = false;
+        settleDirection(candidate);
+        candidate.load = candidate.joined = !candidate.relay;
+        for (const auto& [inner, outer] : candidate.pairs)
+            plainBits.meet(inner, outer);
+        return true;
+    };
     bool changed;
     do {
         changed = false;
+        for (auto& candidate : candidates)
+            changed = takesKind(candidate) || changed;
         for (auto& candidate : candidates) {
             if (candidate.active) continue;
             // A load port joins only for a driver inside (makeLoadPoints).
-            if (candidate.port->load != nullptr
-                    ? !candidate.driven
-                    : candidate.port->inout == nullptr &&
-                          std::ranges::none_of(candidate.pairs, [&](const auto& pair) {
-                              return needs.contains(pair.first.slot) ||
-                                     needs.contains(pair.second.slot);
-                          }))
+            if (candidate.load ? !candidate.joined
+                               : candidate.port->inout == nullptr &&
+                                     std::ranges::none_of(candidate.pairs, [&](const auto& pair) {
+                                         return needs.contains(pair.first.slot) ||
+                                                needs.contains(pair.second.slot);
+                                     }))
                 continue;
             candidate.active = true;
             for (const auto& [inner, outer] : candidate.pairs) {
                 needs.insert(inner.slot);
                 needs.insert(outer.slot);
+                if (candidate.port->load != nullptr) plainBits.meet(inner, outer);
             }
             changed = true;
         }
@@ -711,12 +819,11 @@ void Lowerer::connectPartialNetPorts() {
     }
     std::vector<LoadPortBits> loads;
     for (const auto& candidate : candidates) {
-        if (candidate.port->load != nullptr)
-            loads.push_back({candidate.port, candidate.pairs, candidate.active});
+        if (candidate.load) loads.push_back({candidate.port, candidate.pairs, candidate.active});
         // A port's two sides are bits of one net (23.3.3), whether it is
         // collapsed, joined or carried; a load point's are the net and
         // its load (finishLoadPoints).
-        if (candidate.port->load == nullptr || candidate.active)
+        if (!candidate.load || candidate.active)
             for (const auto& [inner, outer] : candidate.pairs)
                 portLinks_.emplace_back(
                     NetBit{sir::physicalSlot(design_, inner.slot), inner.firstElem, inner.lsb},

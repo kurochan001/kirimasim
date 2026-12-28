@@ -907,6 +907,10 @@ add_test(NAME cli/vpi_path_delay_option
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_path_delay_option_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/vpi_path_delay_option PROPERTIES LABELS Cli TIMEOUT 900)
+add_test(NAME cli/load_point_kinds
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_load_point_kind_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/load_point_kinds PROPERTIES LABELS Cli TIMEOUT 900)
 
 add_test(NAME cli/c_forces
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_c_force_tests.py

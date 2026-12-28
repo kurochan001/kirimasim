@@ -60,9 +60,13 @@ public:
     std::size_t of(const ast::NetSymbol& net) {
         const auto [at, added] = ids_.try_emplace(&net, parents_.size());
         if (added) {
+            const auto kind = netKindOf(net).value_or(sir::SlotKind::Wire);
             parents_.push_back(parents_.size());
             driven_.push_back(false);
+            back_.push_back(false);
             forced_.push_back(false);
+            other_.push_back(kind != sir::SlotKind::Wire && kind != sir::SlotKind::Tri &&
+                             kind != sir::SlotKind::Uwire);
         }
         return root(at->second);
     }
@@ -77,18 +81,30 @@ public:
         if (a == b) return;
         parents_[a] = b;
         driven_[b] = driven_[b] || driven_[a];
+        back_[b] = back_[b] || back_[a];
         forced_[b] = forced_[b] || forced_[a];
+        other_[b] = other_[b] || other_[a];
     }
-    void drive(const ast::NetSymbol& net) { driven_[of(net)] = true; }
+    /// Something drives the net, which is inside if it is no input port.
+    void drive(std::size_t root, bool inside) {
+        driven_[root] = true;
+        if (inside) back_[root] = true;
+    }
     void force(const ast::NetSymbol& net) { forced_[of(net)] = true; }
+    void takeKind(std::size_t root) { other_[root] = true; }
     [[nodiscard]] bool driven(std::size_t root) const { return driven_[root]; }
+    [[nodiscard]] bool drivenInside(std::size_t root) const { return back_[root]; }
     [[nodiscard]] bool forced(std::size_t root) const { return forced_[root]; }
+    /// Whether a net of the group is no wire or tri.
+    [[nodiscard]] bool otherKind(std::size_t root) const { return other_[root]; }
 
 private:
     std::map<const ast::NetSymbol*, std::size_t> ids_;
     std::vector<std::size_t> parents_;
     std::vector<bool> driven_;  ///< By something other than a directed port of whole nets.
+    std::vector<bool> back_;    ///< By something other than an input port.
     std::vector<bool> forced_;
+    std::vector<bool> other_;
 };
 
 /// What drives the nets of a design besides the ports, and its instances.
@@ -149,9 +165,16 @@ struct PortFlow : Drivers {
         std::size_t to;
         bool path;    ///< Out of the cell of a module path.
         bool pulled;  ///< To a net whose kind has a value or a charge of its own.
+        bool input;
+    };
+    /// Any other port that carries a value into an instance.
+    struct Part {
+        std::vector<std::size_t> from;
+        std::size_t to;
     };
     Groups groups;
     std::vector<Carry> carries;
+    std::vector<Part> parts;
     /// The ports that carry values both ways, with one of their nets.
     std::vector<std::pair<const ast::PortConnection*, std::size_t>> both;
 
@@ -159,16 +182,18 @@ struct PortFlow : Drivers {
         root.visit(static_cast<Drivers&>(*this));
         connect();
         coerce();
+        passKinds();
     }
 
 private:
     void connect();
     void coerce();
+    void passKinds();
 };
 
 void PortFlow::connect() {
     for (const auto* net : driven)
-        groups.drive(*net);
+        groups.drive(groups.of(*net), true);
     const auto pulled = [](const ast::NetSymbol& net) {
         const auto kind = netKindOf(net);
         return kind && hasOwnValue(*kind);
@@ -186,20 +211,25 @@ void PortFlow::connect() {
             const bool in = port != nullptr && port->direction == ast::ArgumentDirection::In;
             if (inner == nullptr || outer == nullptr || portPart(*port) != nullptr) {
                 // Another connection drives what its value goes to.
-                std::vector<const ast::NetSymbol*> given;
-                if (!in) namedNets(place, given);
-                if (inner != nullptr && port->direction != ast::ArgumentDirection::Out)
-                    given.push_back(inner);
-                for (const auto* net : given)
-                    groups.drive(*net);
+                std::vector<const ast::NetSymbol*> outside;
+                namedNets(place, outside);
+                std::vector<std::size_t> from;
+                for (const auto* net : outside) {
+                    from.push_back(groups.of(*net));
+                    if (!in) groups.drive(from.back(), true);
+                }
+                if (inner != nullptr && port->direction != ast::ArgumentDirection::Out) {
+                    groups.drive(groups.of(*inner), !in);
+                    parts.push_back({std::move(from), groups.of(*inner)});
+                }
                 continue;
             }
             const auto a = groups.of(*inner);
             const auto b = groups.of(*outer);
             if (port->direction == ast::ArgumentDirection::Out)
-                carries.push_back({conn, a, b, paths.contains(inner), pulled(*outer)});
+                carries.push_back({conn, a, b, paths.contains(inner), pulled(*outer), false});
             else if (in)
-                carries.push_back({conn, b, a, false, pulled(*inner)});
+                carries.push_back({conn, b, a, false, pulled(*inner), true});
             else {
                 groups.unite(a, b);
                 both.emplace_back(conn, a);
@@ -224,10 +254,38 @@ void PortFlow::coerce() {
             groups.unite(carry.from, carry.to);
             grew = true;
         }
+        // So does a port of a part, whose nets outside then have a driver.
+        for (const auto& port : parts) {
+            if (!groups.drivenInside(groups.root(port.to))) continue;
+            for (const auto net : port.from) {
+                if (groups.drivenInside(groups.root(net))) continue;
+                groups.drive(groups.root(net), true);
+                grew = true;
+            }
+        }
     }
     for (const auto& carry : carries)
         if (groups.root(carry.from) == groups.root(carry.to))
             both.emplace_back(carry.port, carry.to);
+}
+
+void PortFlow::passKinds() {
+    // The nets of an input port have the kind of the one net that they are
+    // or would be (23.3.3.7), with the nets of the ports further in.
+    for (bool grew = true; grew;) {
+        grew = false;
+        const auto pass = [&](std::size_t inner, std::size_t outer) {
+            if (!groups.otherKind(groups.root(inner)) || groups.otherKind(groups.root(outer)))
+                return;
+            groups.takeKind(groups.root(outer));
+            grew = true;
+        };
+        for (const auto& carry : carries)
+            if (carry.input) pass(carry.to, carry.from);
+        for (const auto& port : parts)
+            for (const auto net : port.from)
+                pass(port.to, net);
+    }
 }
 
 }  // namespace
@@ -340,7 +398,7 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
     for (const auto* net : forcedNets_)
         groups.force(*net);
     for (const auto& [port, net] : flow.both)
-        if (groups.forced(groups.root(net))) joinedPorts_.insert(port);
+        if (groups.forced(groups.root(net))) unloadedPorts_.insert(port);
     // A force shows on the nets that are one with the forced net and after
     // it. One of z leaves a net with a pull, a supply or a charge at that,
     // so such a net stays apart from a forced one before it too.
@@ -361,6 +419,10 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
             }
         }
     }
+    for (const auto& carry : flow.carries)
+        if (carry.input && groups.otherKind(groups.root(carry.to)) &&
+            (separatePorts_.contains(carry.port) || shown.contains(groups.root(carry.from))))
+            unloadedPorts_.insert(carry.port);
 }
 
 std::set<const ast::NetSymbol*> Lowerer::netsThroughPorts() const {
