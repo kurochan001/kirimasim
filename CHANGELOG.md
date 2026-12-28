@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A design with a DPI-C `context` import no longer stops with an internal error when a method reads an array `localparam` of its class at a variable index, and VPI and `uvm_hdl_deposit` no longer change such constants (#460).
 - `@*` before a statement that waits, as in `always @* begin #1 same = (e == f); end`, sees an assignment to an event variable that the statement reads. It waited for a trigger of the event instead (9.4.2.2, 15.5.5; #464).
 - The bins of a covergroup in a class can name an instance constant through `this`, as `bins b = {this.K};`; it was refused (8.11; #470).
+- A constructor that sets an instance constant after it constructs the covergroup whose bins read it, or in the body of a loop or a `fork`-`join_none` that constructs it too, is an error (19.5). The bins silently took the value 0 of the constant (#467).
 
 ## [0.7.5] - 2026-12-28
 

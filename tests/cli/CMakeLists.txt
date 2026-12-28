@@ -787,6 +787,13 @@ add_test(NAME cli/vpi_type_relations
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_type_relations PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 19.5: where a constructor sets the constants that the bins of a
+# covergroup read.
+add_test(NAME cli/declaration_places
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_declaration_place_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/declaration_places PROPERTIES LABELS Cli TIMEOUT 300)
+
 # IEEE 1800-2023 37.15: the reference objects of ref ports.
 add_test(NAME cli/vpi_references
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_references_tests.py

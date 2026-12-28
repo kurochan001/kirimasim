@@ -3,6 +3,7 @@
 
 #include "query_checks.h"
 #include "compilation_order.h"
+#include "constructor_checks.h"
 #include "first_diagnostic.h"
 #include "randsequence.h"
 #include "subroutine_effects.h"
@@ -317,10 +318,14 @@ QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     // checks the order of package references here.
     QueryCheckResult result = checkPackageReferences(compilation);
     // And the functions that some contexts call (subroutine_effects.cpp).
-    QueryCheckResult effects = checkSubroutineEffects(compilation);
-    result.numErrors += effects.numErrors;
-    if (!result.firstError) result.firstError = std::move(effects.firstError);
-    result.diagnostics += effects.diagnostics;
+    const auto add = [&result](QueryCheckResult more) {
+        result.numErrors += more.numErrors;
+        if (!result.firstError) result.firstError = std::move(more.firstError);
+        result.diagnostics += more.diagnostics;
+    };
+    add(checkSubroutineEffects(compilation));
+    // And where a constructor sets the constants of its covergroups.
+    add(checkCovergroupConstants(compilation));
     const auto& sourceManager = *compilation.getSourceManager();
     const auto report = [&](slang::SourceLocation at, std::string_view message) {
         ++result.numErrors;

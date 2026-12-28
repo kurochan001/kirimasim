@@ -21,7 +21,8 @@ struct QueryCheckResult {
 };
 
 /// Check the order of package references (checkPackageReferences), bound query
-/// expressions and foreign linkage before accepting the design.
+/// expressions, foreign linkage, the imports of modports and the constructors
+/// of classes with covergroups before accepting the design.
 QueryCheckResult checkElaboratedDeclarations(slang::ast::Compilation& compilation);
 
 }  // namespace kirimasim::front
