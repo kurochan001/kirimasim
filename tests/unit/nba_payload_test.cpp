@@ -146,14 +146,18 @@ TEST(NbaPayload, HandleOfAPropertyIsVisitedUntilTheUpdateApplies) {
     EXPECT_EQ(write(2, false).error, k::NbaError::InvalidTarget);
     EXPECT_EQ(write(2, true).error, k::NbaError::InvalidTarget);
     const auto seen = [&] {
-        std::vector<std::uint64_t> values;
+        // At most one pending write carries a handle. Keep allocation out of the visitor.
+        std::optional<std::uint64_t> observed;
         EXPECT_TRUE(scheduler.visitPendingHandles(
             [](void* frame, k::ObjectFieldId field, k::W4 item) noexcept {
-                if (field.index != 0) return false;
-                static_cast<std::vector<std::uint64_t>*>(frame)->push_back(item.a);
+                auto& handle = *static_cast<std::optional<std::uint64_t>*>(frame);
+                if (field.index != 0 || handle.has_value()) return false;
+                handle = item.a;
                 return true;
             },
-            &values));
+            &observed));
+        std::vector<std::uint64_t> values;
+        if (observed) values.push_back(*observed);
         return values;
     };
     const auto numeric = write(1, false);
