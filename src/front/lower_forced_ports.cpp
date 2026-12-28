@@ -171,9 +171,7 @@ void PortFlow::connect() {
         groups.drive(*net);
     const auto pulled = [](const ast::NetSymbol& net) {
         const auto kind = netKindOf(net);
-        return kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1 ||
-               kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1 ||
-               kind == sir::SlotKind::Trireg;
+        return kind && hasOwnValue(*kind);
     };
     const std::set<const ast::NetSymbol*> paths(pathOutputs.begin(), pathOutputs.end());
     for (const auto* child : instances)
@@ -233,6 +231,68 @@ void PortFlow::coerce() {
 }
 
 }  // namespace
+
+bool hasOwnValue(sir::SlotKind kind) {
+    return kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1 ||
+           kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1 ||
+           kind == sir::SlotKind::Trireg;
+}
+
+Lowerer::NetKind Lowerer::mergeKinds(NetKind inner, NetKind outer) {
+    const auto kind = mergeNetKinds(inner.kind, outer.kind);
+    // P6 M5: a trireg that dominates gives the merged net its charge, the
+    // external one when both are triregs (23.3.3.7).
+    if (kind != sir::SlotKind::Trireg) return {kind, 0};
+    return {kind, outer.kind == sir::SlotKind::Trireg ? outer.charge : inner.charge};
+}
+
+/// Notes a port that a force keeps apart: its two nets still have one kind.
+void Lowerer::keepKind(sir::SlotId outer, sir::SlotId inner, bool innerGives, sir::SourceLoc at) {
+    const auto kindOf = [&](sir::SlotId net) {
+        return NetKind{design_.slot(net).kind, design_.slot(net).charge};
+    };
+    const auto [entry, added] = kindGroupOf_.try_emplace(outer, kindGroups_.size());
+    if (added) kindGroups_.push_back({kindOf(outer), {outer}, at});
+    auto& group = kindGroups_[entry->second];
+    group.kind = mergeKinds(kindOf(inner), group.kind);
+    group.nets.push_back(inner);
+    kindGroupOf_.emplace(inner, entry->second);
+    netsBefore_[innerGives ? outer : inner].push_back(innerGives ? inner : outer);
+}
+
+/// A net of this kind inside a port is one with `net`.
+void Lowerer::meetKind(sir::SlotId net, NetKind inner) {
+    const auto group = kindGroupOf_.find(net);
+    if (group == kindGroupOf_.end()) return;
+    auto& kind = kindGroups_[group->second].kind;
+    kind = mergeKinds(inner, kind);
+}
+
+/// Gives the nets on both sides of the ports that a force keeps apart the kind
+/// that Table 23-1 gives them, as when they are one net (23.3.3.7). So a force
+/// changes no value but those that it shows on. A net after such a port that
+/// is declared without a value of its own gets none: it shows a z that is
+/// forced on the net before it, as the one net would.
+void Lowerer::settleNetKinds() {
+    std::set<sir::SlotId> own;
+    std::vector<sir::SlotId> next;
+    for (const auto& [net, group] : kindGroupOf_)
+        if (hasOwnValue(design_.slot(net).kind) && own.insert(net).second) next.push_back(net);
+    while (!next.empty()) {
+        const auto net = next.back();
+        next.pop_back();
+        for (const auto before : netsBefore_[net])
+            if (own.insert(before).second) next.push_back(before);
+    }
+    for (const auto& group : kindGroups_)
+        for (const auto net : group.nets) {
+            if (hasOwnValue(group.kind.kind) && !own.contains(net)) continue;
+            auto& slot = design_.slot(net);
+            slot.kind = group.kind.kind;
+            slot.charge = group.kind.charge;
+            if (slot.kind == sir::SlotKind::Trireg) strengthNets_.try_emplace(net, group.loc);
+        }
+}
 
 void Lowerer::noteForce(const ast::ProceduralAssignStatement& force) {
     const auto* assignment = force.assignment.as_if<ast::AssignmentExpression>();

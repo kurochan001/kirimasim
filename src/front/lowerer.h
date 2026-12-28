@@ -264,6 +264,8 @@ std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n);
 
 /// Table 23-1, shared by whole-net collapse and partial identity components.
 sir::SlotKind mergeNetKinds(sir::SlotKind internal, sir::SlotKind external);
+/// Whether a net of this kind has a value or a charge of its own.
+bool hasOwnValue(sir::SlotKind kind);
 
 /// An unpacked structure, or an unpacked tagged union, whose storage is that
 /// of a structure of its tag and its members (SIR_SPEC.md 4.8): the one
@@ -4075,6 +4077,26 @@ private:
     std::optional<std::set<sir::SlotId>> forcedSlots_;
     void noteForce(const ast::ProceduralAssignStatement& force);
     void separateForcedPorts(const ast::RootSymbol& root);
+    /// The kind of a net, with its charge when it is a trireg.
+    struct NetKind {
+        sir::SlotKind kind = sir::SlotKind::Wire;
+        std::uint8_t charge = 0;
+    };
+    static NetKind mergeKinds(NetKind inner, NetKind outer);
+    /// The nets that such ports connect, in groups with the kind of the one
+    /// net that each would be (Table 23-1).
+    struct KindGroup {
+        NetKind kind;
+        std::vector<sir::SlotId> nets;
+        sir::SourceLoc loc;  ///< Of its first port.
+    };
+    std::vector<KindGroup> kindGroups_;
+    std::map<sir::SlotId, std::size_t> kindGroupOf_;
+    /// The nets that give a net its value through such ports.
+    std::map<sir::SlotId, std::vector<sir::SlotId>> netsBefore_;
+    void keepKind(sir::SlotId outer, sir::SlotId inner, bool innerGives, sir::SourceLoc at);
+    void meetKind(sir::SlotId net, NetKind inner);
+    void settleNetKinds();
     /// The nets that take their value from another net through an input or
     /// output port and are one net with it: a force of theirs shows there too.
     std::set<const ast::NetSymbol*> netsThroughPorts() const;

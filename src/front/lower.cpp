@@ -1418,6 +1418,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     separateForcedPorts(root);
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
+    settleNetKinds();
     instancesDeclared_ = true;
     resolveInterconnects(root);
     numberLaterInterfaces();
@@ -2601,29 +2602,38 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
         const slang::SourceLocation sl = outer->sourceRange.start();
         // The merged net takes the kind that dominates (table 23-1), of
         // which slang gives the warnings (-Wnet-inconsistent).
+        const NetKind own{*innerKind, *innerKind == sir::SlotKind::Trireg ? triregCharge(inner)
+                                                                          : std::uint8_t{0}};
         const auto merge = [&](sir::SlotId root) {
-            const auto outerKind = design_.slot(root).kind;
-            design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
-            // P6 M5: a trireg that dominates gives the merged net its charge,
-            // the external one when both are triregs (23.3.3.7).
-            if (design_.slot(root).kind != sir::SlotKind::Trireg)
-                design_.slot(root).charge = 0;
-            else if (outerKind != sir::SlotKind::Trireg)
-                design_.slot(root).charge = triregCharge(inner);
-            if (design_.slot(root).kind == sir::SlotKind::Trireg)
-                strengthNets_.try_emplace(root, loc(sl));
+            auto& slot = design_.slot(root);
+            const auto merged = mergeKinds(own, {slot.kind, slot.charge});
+            slot.kind = merged.kind;
+            slot.charge = merged.charge;
+            if (merged.kind == sir::SlotKind::Trireg) strengthNets_.try_emplace(root, loc(sl));
             mergedSlots_.insert(root);
+            meetKind(root, own);
         };
+        const bool separate = separatePorts_.contains(conn);
+        const bool gives = ps.direction == ast::ArgumentDirection::Out;
         try {
             if (recordElement(inner.getType()).has_value()) {
                 // Each member of a structure is merged with its own.
                 if (structSlots_.contains(&inner) ||
-                    !inner.getType().isMatching(os->as<ast::NetSymbol>().getType()) ||
-                    separatePorts_.contains(conn))
+                    !inner.getType().isMatching(os->as<ast::NetSymbol>().getType()))
                     continue;
                 const sir::SlotId first = structSlots(os->as<ast::ValueSymbol>(), sl);
                 std::vector<Leaf> leaves;
                 structLeaves(inner.getType(), "", leaves);
+                if (separate) {
+                    const auto inside = structSlots(inner, sl);
+                    for (std::uint32_t k = 0; k < leaves.size(); ++k) {
+                        const sir::SlotId member{inside.index() + k};
+                        design_.slot(member).instance = instanceIds_.at(&child);
+                        keepKind(sir::physicalSlot(design_, sir::SlotId{first.index() + k}), member,
+                                 gives, loc(sl));
+                    }
+                    continue;
+                }
                 const auto path = inner.getHierarchicalPath();
                 for (std::uint32_t k = 0; k < leaves.size(); ++k) {
                     const sir::SlotId member{first.index() + k};
@@ -2660,7 +2670,12 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                 loadPorts_.insert(conn);
                 continue;
             }
-            if (separatePorts_.contains(conn)) continue;
+            if (separate) {
+                const auto inside = slotOf(inner, sl);
+                design_.slot(inside).instance = instanceIds_.at(&child);
+                keepKind(root, inside, gives, loc(sl));
+                continue;
+            }
             merge(root);
             sir::SlotId view = s;
             if (!sameBounds) {
@@ -3568,6 +3583,7 @@ void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortS
         {carried ? sir::ProcessId{static_cast<std::uint32_t>(before)} : sir::ProcessId{sir::kNone},
          structSlots(inner, sl), &inner.as<ast::NetSymbol>(), &outer, loc(sl),
          inout ? &ps : nullptr});
+    netPortCandidates_.back().output = ps.direction == ast::ArgumentDirection::Out;
     if (carried) netPorts_.insert(static_cast<sir::ProcessId>(before));
 }
 

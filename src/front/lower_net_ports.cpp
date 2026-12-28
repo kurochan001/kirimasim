@@ -528,59 +528,86 @@ void Lowerer::connectPartialNetPorts() {
     // Identity connectivity collapses net kinds per physical bit, not per
     // packed slot. Keep one implicit driver for each collapsed component;
     // distinct tran components still retain their independent origins.
+    struct Joined {
+        std::vector<std::size_t> parents;
+        std::vector<sir::SlotKind> kinds;
+        std::size_t find(std::size_t id) {
+            auto root = id;
+            while (parents[root] != root)
+                root = parents[root];
+            while (parents[id] != id) {
+                const auto next = parents[id];
+                parents[id] = root;
+                id = next;
+            }
+            return root;
+        }
+        void unite(std::size_t first, std::size_t second) {
+            const auto a = find(first);
+            const auto b = find(second);
+            if (a == b) return;
+            if (kinds[b] == sir::SlotKind::Trireg)
+                kinds[b] = kinds[a];
+            else if (kinds[a] != sir::SlotKind::Trireg)
+                kinds[b] = mergeNetKinds(kinds[a], kinds[b]);
+            parents[a] = b;
+        }
+    };
     std::map<NetBit, std::size_t> ids;
     std::vector<NetBit> keys;
-    std::vector<std::size_t> parents;
-    std::vector<sir::SlotKind> kinds;
+    Joined nets;   // The bits that are one net.
+    Joined alike;  // These and those on both sides of a port that is kept apart.
     const auto node = [&](NetBit key) {
         const auto [entry, inserted] = ids.try_emplace(key, keys.size());
         if (inserted) {
-            parents.push_back(keys.size());
-            kinds.push_back(design_.slot(std::get<0>(key)).kind);
+            for (auto* joined : {&nets, &alike}) {
+                joined->parents.push_back(keys.size());
+                joined->kinds.push_back(design_.slot(std::get<0>(key)).kind);
+            }
             keys.push_back(key);
         }
         return entry->second;
     };
-    const auto find = [&](std::size_t id) {
-        auto root = id;
-        while (parents[root] != root)
-            root = parents[root];
-        while (parents[id] != id) {
-            const auto next = parents[id];
-            parents[id] = root;
-            id = next;
-        }
-        return root;
-    };
+    const auto find = [&](std::size_t id) { return nets.find(id); };
     // One identity join of two bits: the inner or first one's kind meets
     // the outer or second one's (Table 23-1). A trireg bit keeps its own
     // node when its connection is not collapsed (P6 M5 proposal section 2):
     // it takes no part in the merge, and the merged kind does not reach it.
     const auto unite = [&](NetBit first, NetBit second) {
-        const auto a = find(node(first));
-        const auto b = find(node(second));
-        if (a == b) return;
-        if (kinds[b] == sir::SlotKind::Trireg)
-            kinds[b] = kinds[a];
-        else if (kinds[a] != sir::SlotKind::Trireg)
-            kinds[b] = mergeNetKinds(kinds[a], kinds[b]);
-        parents[a] = b;
+        const auto a = node(first);
+        const auto b = node(second);
+        nets.unite(a, b);
+        alike.unite(a, b);
     };
+    const auto bitOf = [](const sir::SlotRange& at) {
+        return NetBit{at.slot, at.firstElem, at.lsb};
+    };
+    /// The bits on both sides of ports that are kept apart: the one that gives
+    /// the value and the one that takes it.
+    std::vector<std::pair<std::size_t, std::size_t>> apartBits;
     std::set<sir::ProcessId> carriers;
     for (const auto& candidate : candidates) {
-        if (!candidate.active || candidate.relay) continue;
+        if (!candidate.active) continue;
+        if (candidate.relay) {
+            for (const auto& [inner, outer] : candidate.pairs) {
+                const auto a = node(bitOf(inner));
+                const auto b = node(bitOf(outer));
+                alike.unite(a, b);
+                apartBits.emplace_back(candidate.port->output ? a : b,
+                                       candidate.port->output ? b : a);
+            }
+            continue;
+        }
         if (candidate.port->carrier != sir::kNone) carriers.insert(candidate.port->carrier);
         if (candidate.oneWay)
             for (const auto& [inner, outer] : candidate.pairs)
                 partsThroughPorts_.insert(candidate.port->output ? outer.slot : inner.slot);
         for (const auto& [inner, outer] : candidate.pairs)
-            unite({inner.slot, inner.firstElem, inner.lsb},
-                  {outer.slot, outer.firstElem, outer.lsb});
+            unite(bitOf(inner), bitOf(outer));
     }
     for (const AliasJoin* join : aliases)
         if (std::ranges::find(forcedAliases, join->loc) == forcedAliases.end())
-            unite({join->first.slot, join->first.firstElem, join->first.lsb},
-                  {join->second.slot, join->second.firstElem, join->second.lsb});
+            unite(bitOf(join->first), bitOf(join->second));
     // The bits in a range follow one another in ids, element by element.
     std::vector<bool> written(keys.size(), false);
     for (const auto& [slot, drivers] : writes) {
@@ -617,9 +644,35 @@ void Lowerer::connectPartialNetPorts() {
             ownKind(i) != sir::SlotKind::Trireg)
             owners[root] = i;
     }
+    // As settleNetKinds does for whole nets.
+    std::vector<bool> own(keys.size(), false);
+    for (std::size_t i = 0; i < keys.size(); ++i)
+        own[find(i)] = own[find(i)] || hasOwnValue(ownKind(i));
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& [from, to] : apartBits)
+            if (own[find(to)] && !own[find(from)]) {
+                own[find(from)] = true;
+                grew = true;
+            }
+    }
+    // The value of its own shows where the net before the port gives z, and
+    // hides nothing else that is forced on that net: a supply is a pull here.
+    std::vector<bool> after(keys.size(), false);
+    for (const auto& [from, to] : apartBits)
+        after[find(to)] = true;
+    const auto behind = [](sir::SlotKind kind) {
+        return kind == sir::SlotKind::Supply0   ? sir::SlotKind::Tri0
+               : kind == sir::SlotKind::Supply1 ? sir::SlotKind::Tri1
+                                                : kind;
+    };
     for (std::size_t i = 0; i < keys.size(); ++i) {
         const auto root = find(i);
-        const auto kind = ownKind(i) == sir::SlotKind::Trireg ? sir::SlotKind::Trireg : kinds[root];
+        const auto given = alike.kinds[alike.find(i)];
+        auto kind = ownKind(i) == sir::SlotKind::Trireg ? sir::SlotKind::Trireg
+                    : hasOwnValue(given) && !own[root]  ? nets.kinds[root]
+                                                        : given;
+        if (after[root]) kind = behind(kind);
         portBits_.emplace(keys[i], PortBit{kind, i == owners[root], written[root]});
     }
     for (const auto& candidate : candidates) {
