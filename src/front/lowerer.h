@@ -1239,6 +1239,7 @@ public:
                        slang::SourceLocation sl);
     void lowerPatternCase(const ast::PatternCaseStatement& s);
     /// randcase (18.16, SYSTEM_TASKS.md 13.3).
+    Val drawBelow(const Val& total, slang::SourceLocation sl);
     void lowerRandCase(const ast::RandCaseStatement& s);
     Val lowerSampled(const ast::CallExpression& call);
     /// The sampled-value function of 16.9.3 that a call is, also when it is

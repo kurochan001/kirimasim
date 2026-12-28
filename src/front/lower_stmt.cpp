@@ -1984,19 +1984,42 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
     emitVoid(b_.reportIdentity ? Op::ReportCallNamed : Op::ReportCall, std::move(ops), sl);
 }
 
+/// A number from 0 to total - 1 (SYSTEM_TASKS.md 13): the upper part of the
+/// product of the total and a random number of as many 32-bit words, of which
+/// the least significant one is drawn first.
+Val Lowerer::drawBelow(const Val& total, slang::SourceLocation sl) {
+    const Type u32 = sir::u2(32);
+    const auto width = total.type.width;
+    if (width == 32)
+        return emit(Op::Syscall, u32,
+                    {Operand::str("$urandom_range"),
+                     emit(Op::Sub, u32, {total.op, constant(u32, 1).op}, sl).op,
+                     constant(u32, 0).op},
+                    sl);
+    const auto bits = (width + 31) / 32 * 32;
+    std::vector<Operand> words;
+    for (std::uint32_t at = 0; at < bits; at += 32)
+        words.push_back(emit(Op::Syscall, u32, {Operand::str("$urandom")}, sl).op);
+    std::ranges::reverse(words);
+    const Type wide = sir::u2(width + bits);
+    const Val number = coerce(emit(Op::Concat, sir::u2(bits), std::move(words), sl), wide, sl);
+    const Val product = emit(Op::Mul, wide, {number.op, coerce(total, wide, sl).op}, sl);
+    return emit(Op::Partsel, total.type, {product.op, constant(u32, bits).op}, sl);
+}
+
 void Lowerer::lowerRandCase(const ast::RandCaseStatement& s) {
     // The weights in the order of the branches, each of its own width, added
     // as unsigned values at the width of the widest. A sum of 0 takes no
-    // branch and draws nothing; otherwise r = $urandom_range(sum - 1), and
-    // the first branch whose weight with those before it exceeds r is taken
-    // (18.16, SYSTEM_TASKS.md 13.3).
+    // branch and draws nothing; otherwise r = $urandom_range(sum - 1), or for a
+    // wider sum the same with as many words, and the first branch whose weight
+    // with those before it exceeds r is taken (18.16, SYSTEM_TASKS.md 13.3).
     const slang::SourceLocation sl = s.sourceRange.start();
     std::uint32_t width = 1;
     for (const auto& item : s.items)
         width = std::max(width, static_cast<std::uint32_t>(item.expr->type->getBitWidth()));
-    if (width > 32) unsupported(sl, "randcase with a weight wider than 32 bits");
     const Type wt = sir::u2(width);
     const Type u32 = sir::u2(32);
+    const Type drawn = width > 32 ? wt : u32;
     std::vector<Val> limits;  // each branch's weight with those before it
     Val sum = constant(wt, 0);
     for (const auto& item : s.items) {
@@ -2004,9 +2027,9 @@ void Lowerer::lowerRandCase(const ast::RandCaseStatement& s) {
         if (!sir::isIntegral(v.type)) unsupported(sl, "randcase with a weight of this type");
         const Val w = coerce(coerce(v, sir::u2(v.type.width), sl), wt, sl);
         sum = emit(Op::Add, wt, {sum.op, w.op}, sl);
-        limits.push_back(coerce(sum, u32, sl));
+        limits.push_back(coerce(sum, drawn, sl));
     }
-    const Val total = coerce(sum, u32, sl);
+    const Val total = coerce(sum, drawn, sl);
     std::vector<sir::BlockId> bodies;
     bodies.reserve(s.items.size());
     for (std::size_t i = 0; i < s.items.size(); ++i)
@@ -2014,15 +2037,11 @@ void Lowerer::lowerRandCase(const ast::RandCaseStatement& s) {
     const sir::BlockId none = newBlock();
     const sir::BlockId draw = newBlock();
     terminate(Op::BrIf,
-              {emit(Op::Eq, sir::u2(1), {total.op, constant(u32, 0).op}, sl).op,
+              {emit(Op::Eq, sir::u2(1), {total.op, constant(drawn, 0).op}, sl).op,
                Operand::block(none), Operand::block(draw)},
               sl);
     setBlock(draw);
-    const Val r =
-        emit(Op::Syscall, u32,
-             {Operand::str("$urandom_range"),
-              emit(Op::Sub, u32, {total.op, constant(u32, 1).op}, sl).op, constant(u32, 0).op},
-             sl);
+    const Val r = drawBelow(total, sl);
     for (std::size_t i = 0; i < s.items.size(); ++i) {
         const sir::BlockId next = newBlock();
         terminate(Op::BrIf,

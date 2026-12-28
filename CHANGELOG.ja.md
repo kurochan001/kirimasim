@@ -23,6 +23,7 @@
 - `--libmap=<file>` で、ソースファイルを名前の付いたライブラリに分けるライブラリマップを読めます。`-L <ライブラリ>` で、探す順を指定できます（33.3、33.8.1、#231、[CLI](docs/spec/CLI.ja.md) 2.1）。
 - `--allow-system` を付けた実行で、`$system` がホストのコマンドを実行します。付けずに呼び出すと、エラーで実行を終えます（20.17.1、[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 10.5）。
 - `std::randomize` に、配列、キュー、unpacked 構造体、クラスのハンドルを渡せます。例：`std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }`（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
+- `randcase` の重みは 32 ビットを超えてもかまいません（18.16。[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 13.3）。
 
 ### 変更
 
