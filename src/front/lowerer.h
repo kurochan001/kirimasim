@@ -2961,6 +2961,9 @@ public:
     static const ast::StreamingConcatenationExpression* streamIn(const ast::Expression& e);
     /// The bits of a value, one by one, as a queue value.
     Val wholeBits(const ast::Expression& e, slang::SourceLocation sl);
+    /// The sum of a $countbits call, whose operand 1 is the bits, over the
+    /// units of a queue of bits.
+    Val countInUnits(const Val& units, std::vector<sir::Operand> call, slang::SourceLocation sl);
     /// The bits of s, reordered by its operator, as a queue value.
     Val streamBits(const ast::StreamingConcatenationExpression& s, slang::SourceLocation sl);
     /// What a target of type `want` gets from a stream given as such bits.

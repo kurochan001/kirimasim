@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$system` runs a command of the host when the run has `--allow-system`; without the option a call ends the run with an error (20.17.1; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md) 10.5).
 - `std::randomize` takes arrays, queues, unpacked structures and class handles, as in `std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }` ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - `randcase` takes weights wider than 32 bits (18.16; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md), 13.3).
+- `$countbits`, `$countones`, `$onehot`, `$onehot0` and `$isunknown` take queues, dynamic and associative arrays, strings, and structures that have them (20.9).
 
 ### Changed
 

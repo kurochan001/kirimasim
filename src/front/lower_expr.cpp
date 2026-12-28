@@ -1863,8 +1863,9 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         // have one of the values of the control bits (the LSB of
         // each); the others are defined by it (SYSTEM_TASKS.md 8).
         if (args.empty()) unsupported(sl, "system function " + name);
-        const Val v = bitstreamOf(*args[0], sl);
-        if (!sir::isIntegral(v.type)) unsupported(sl, name + " of this type");
+        const bool sized = hasStaticBits(*args[0]->type);
+        const Val v = sized ? bitstreamOf(*args[0], sl) : wholeBits(*args[0], sl);
+        if (sized && !sir::isIntegral(v.type)) unsupported(sl, name + " of this type");
         std::vector<Operand> ops{Operand::str("$countbits"), v.op};
         const auto control = [&](std::uint64_t a, std::uint64_t b) {
             ops.push_back(constant(sir::u4(1), a, b).op);
@@ -1882,7 +1883,8 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         } else {
             control(1, 0);  // '1
         }
-        const Val n = emit(Op::Syscall, sir::s2(32), std::move(ops), sl);
+        const Val n =
+            sized ? emit(Op::Syscall, sir::s2(32), std::move(ops), sl) : countInUnits(v, ops, sl);
         if (name == "$countbits" || name == "$countones") return coerce(n, rt, sl);
         const Op cmp = name == "$onehot" ? Op::Eq : name == "$onehot0" ? Op::Le : Op::Ne;
         const Val k = constant(sir::s2(32), name == "$isunknown" ? 0 : 1);

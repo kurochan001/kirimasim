@@ -882,6 +882,24 @@ Val Lowerer::bytesAsText(const ast::Expression& e, slang::SourceLocation sl) {
     return source.known() ? coerce(source.value, kString, sl) : textOfBytes(source.value, sl);
 }
 
+Val Lowerer::countInUnits(const Val& units, std::vector<Operand> call, slang::SourceLocation sl) {
+    const auto result = newFrameVar(sir::s2(32));
+    emitVoid(Op::Fstore, {Operand::frame(result), constant(sir::s2(32), 0).op}, sl);
+    const auto unit = design_.typeEntry(units.type.detail).value;
+    countUp(
+        constant(kSize, 0), emit(Op::ContainerSize, kSize, {units.op}, sl),
+        [&](const Val& k) {
+            call[1] = emit(Op::ContainerRead, unit, {units.op, k.op}, sl).op;
+            const auto more = emit(Op::Syscall, sir::s2(32), call, sl);
+            const auto old = emit(Op::Fload, sir::s2(32), {Operand::frame(result)}, sl);
+            emitVoid(Op::Fstore,
+                     {Operand::frame(result), emit(Op::Add, sir::s2(32), {old.op, more.op}, sl).op},
+                     sl);
+        },
+        sl);
+    return emit(Op::Fload, sir::s2(32), {Operand::frame(result)}, sl);
+}
+
 Val Lowerer::textOfBytes(const Val& bytes, slang::SourceLocation sl) {
     const auto result = newFrameVar(kString);
     emitVoid(Op::Fstore, {Operand::frame(result), stringConstant("").op}, sl);
