@@ -13675,6 +13675,18 @@ MUTANTS = [
      "src/driver/main.cpp",
      "    if (o.allowSystem) context.files().allowCommands();\n",
      ""),
+    ("covergroup expressions: `this` alone is what this.K reads",
+     "src/front/lower_coverage.cpp",
+     "                read(n, n.member);\n",
+     "                v.visitDefault(n);\n"),
+    ("covergroup expressions: any member of this is a constant",
+     "src/front/lower_coverage.cpp",
+     "                read(n, n.member);\n",
+     "                (void)n;\n"),
+    ("covergroup expressions: this.K is known at elaboration",
+     "src/front/lower_declared_bins.cpp",
+     "            names = names || n.member.kind == ast::SymbolKind::ClassProperty;  // this.K\n",
+     ""),
 ]
 
 

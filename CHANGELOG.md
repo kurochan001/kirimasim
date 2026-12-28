@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `` `include "file" `` searches the working directory first, then the directories of `+incdir+` and `-I`, as 22.4 says, and last the directory of the file that includes it. The working directory was not searched, and the last was searched first (#459; [CLI](docs/spec/CLI.md), 2.1).
 - A design with a DPI-C `context` import no longer stops with an internal error when a method reads an array `localparam` of its class at a variable index, and VPI and `uvm_hdl_deposit` no longer change such constants (#460).
 - `@*` before a statement that waits, as in `always @* begin #1 same = (e == f); end`, sees an assignment to an event variable that the statement reads. It waited for a trigger of the event instead (9.4.2.2, 15.5.5; #464).
+- The bins of a covergroup in a class can name an instance constant through `this`, as `bins b = {this.K};`; it was refused (8.11; #470).
 
 ## [0.7.5] - 2026-12-28
 

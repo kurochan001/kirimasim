@@ -40,6 +40,10 @@ bool Lowerer::namesRunValue(const ast::CovergroupType& group, const ast::Express
                     n.symbol.kind == ast::SymbolKind::ClassProperty;
             v.visitDefault(n);
         },
+        [&](auto& v, const ast::MemberAccessExpression& n) {
+            names = names || n.member.kind == ast::SymbolKind::ClassProperty;  // this.K
+            v.visitDefault(n);
+        },
         [&](auto& v, const ast::CallExpression& call) {
             const auto* const* method = std::get_if<const ast::SubroutineSymbol*>(&call.subroutine);
             names = names || (method && (*method)->thisVar);

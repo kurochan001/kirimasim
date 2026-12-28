@@ -361,25 +361,34 @@ void Lowerer::checkCoverageDeclaration(const ast::CovergroupType& group) {
             default: return false;
         }
     };
-    const auto read = [&](const ast::ValueExpressionBase& n) {
-        if (const auto* formal = n.symbol.as_if<ast::FormalArgumentSymbol>();
+    const auto read = [&](const ast::Expression& n, const ast::Symbol& symbol) {
+        if (const auto* formal = symbol.as_if<ast::FormalArgumentSymbol>();
             formal && formal->direction == ast::ArgumentDirection::Ref)
             declarationError(n.sourceRange.start(),
                              "a covergroup expression that reads a ref argument (19.3)");
-        if (!mayUse(n.symbol))
+        if (!mayUse(symbol))
             declarationError(n.sourceRange.start(),
-                             "a covergroup expression that reads '" + std::string(n.symbol.name) +
+                             "a covergroup expression that reads '" + std::string(symbol.name) +
                                  "', which is not a constant expression, a constant of the "
                                  "enclosing class or an argument of the covergroup (19.5)");
     };
     auto refReader = ast::makeVisitor(
         [&](auto& v, const ast::NamedValueExpression& n) {
-            read(n);
+            read(n, n.symbol);
             v.visitDefault(n);
         },
         [&](auto& v, const ast::HierarchicalValueExpression& n) {
-            read(n);
+            read(n, n.symbol);
             v.visitDefault(n);
+        },
+        [&](auto& v, const ast::MemberAccessExpression& n) {
+            // `this` names the object that embeds the covergroup (8.11), and
+            // a member of it is what the name of the member alone is.
+            const auto* object = n.value().as_if<ast::NamedValueExpression>();
+            if (enclosing && object && &object->symbol == enclosing->thisVar)
+                read(n, n.member);
+            else
+                v.visitDefault(n);
         },
         [&](auto& v, const ast::CallExpression& call) {
             // A constant system function call may take variables whose values
