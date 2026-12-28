@@ -457,6 +457,32 @@ def check_other_bins(r):
         assert have[second] == [x + y for x, y in zip(run[second], before[second])]
 
 
+def check_bytes(r):
+    """A byte of a name that is no character is written by its number, and read so."""
+    source = r.work / 'bytes.sv'
+    source.write_text("""module top;
+  bit [1:0] v;
+  covergroup group;
+    option.per_instance = 1;
+    coverpoint v;
+  endgroup
+  group g;
+  initial
+    if ($test$plusargs("load")) $load_coverage_db("bytes.1.json");
+    else begin
+      g = new;
+      g.set_inst_name({"caf", 8'he9, "/", 8'hc3, 8'ha9});
+      g.sample();
+    end
+endmodule
+""")
+    r.run('bytes', source, out='bytes.1.json')
+    first = (r.work / 'bytes.1.json').read_bytes()
+    assert b'"caf\\u00e9/\xc3\xa9"' in first, first
+    _, lines = r.run('bytes', source, '+load', out='bytes.2.json')
+    assert not lines and (r.work / 'bytes.2.json').read_bytes() == first, lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -473,7 +499,8 @@ def main():
         jobs = [(name, check_kind, name) for name in KINDS]
         jobs += [('unconstructed', check_unconstructed), ('places', check_places),
                  ('written options', check_written_options),
-                 ('faults', check_faults), ('other bins', check_other_bins)]
+                 ('faults', check_faults), ('other bins', check_other_bins),
+                 ('bytes', check_bytes)]
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             list(pool.map(job, jobs))
 
