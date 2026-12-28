@@ -275,6 +275,7 @@ locate the responsible stage.
 | `--coverage-scope=<instance>` | All roots | Select the instance and its descendants. Repeat to combine subtrees. Requires code coverage and leaves functional coverage unchanged. [Example](USER_MANUAL.md#code-coverage) |
 | `--randomize-fail=warn\|error` | `warn` | Warn on a failed solve. With `error`, end simulation with exit code 2 |
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | Report the number of open property attempts at exit. Select `warn` for a warning or `fail` to report an error and give an otherwise successful run exit code 1 |
+| `--allow-system` | Off | Let `$system` run commands of the host. A call without it ends the run with exit code 2 |
 | `--fail-on-error` | Off | Change exit code 0 to 1 when the run reported at least one `$error` |
 | `--stats=json` | Off | Append counters as the final JSON line of stdout |
 
@@ -661,7 +662,7 @@ establish source support.
 | File output | `$fdisplay`, `$fwrite`, `$fstrobe`, `$fmonitor` |
 | String output | `$swrite`, `$sformat`, `$sformatf`, `$psprintf` (alias of `$sformatf`) |
 | Severity | `$fatal`, `$error`, `$warning`, `$info` |
-| Execution control | `$finish`, `$stop`, `$exit`, `$stacktrace` |
+| Execution control | `$finish`, `$stop`, `$exit`, `$stacktrace`, `$system` (with `--allow-system`) |
 
 Display/write/strobe/monitor families support `b`, `o`, `h` suffix variants,
 including the file forms and `$swrite`. `$strobe` and `$monitor` arguments

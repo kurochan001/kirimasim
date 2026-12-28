@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A message of a mailbox may be a fixed-size array or a structure with such arrays as members, as in `mailbox #(struct {int n; byte data[4];})` (#412; [SIR_SPEC](docs/spec/SIR_SPEC.md) 7.8).
 - The terminals of a timing check may be variables, as in a module with `input var logic d` or `input var bit d`, also with `--negative-timing-checks=on`; `vpi_handle` gives the path and timing check terminals of a variable (31.2, 37.17; #274; [SIR_SPEC](docs/spec/SIR_SPEC.md), [VPI_SPEC](docs/spec/VPI_SPEC.md)).
 - `--libmap=<file>` reads library map files, which put source files into named libraries, and `-L <library>` gives an order in which to search them (33.3, 33.8.1; #231; [CLI](docs/spec/CLI.md) 2.1).
+- `$system` runs a command of the host when the run has `--allow-system`; without the option a call ends the run with an error (20.17.1; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md) 10.5).
 
 ### Changed
 

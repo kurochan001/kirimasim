@@ -14798,6 +14798,18 @@ private:
                 else if (!files_.flush(value(ops[1])))
                     warnOnce(in, "$fflush: " + kernel::notOpenText(value(ops[1])));
                 return true;
+            case SysTask::HostCommand: {
+                std::optional<std::string> text;
+                if (ops.size() > 1) text.emplace(strings_.get(value(ops[1]).a));
+                const auto status = files_.command(text);
+                if (!status) {
+                    designErrorIn(
+                        p, in, "$system runs a command of the host; the run needs --allow-system");
+                    return false;
+                }
+                temp(in.result) = {static_cast<std::uint32_t>(*status), 0};
+                return true;
+            }
             case SysTask::Exit: sched_.exitProgram(f.kernelId); return true;
             case SysTask::Finish:
             case SysTask::Stop: {

@@ -257,6 +257,11 @@ add_test(NAME cli/relaxed_warnings
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/relaxed_warnings PROPERTIES LABELS Cli)
 
+add_test(NAME cli/system_command
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_system_command_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/system_command PROPERTIES LABELS Cli TIMEOUT 600)
+
 add_test(NAME cli/front_options
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_front_option_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

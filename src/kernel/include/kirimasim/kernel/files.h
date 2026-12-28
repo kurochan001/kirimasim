@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -75,6 +76,13 @@ public:
     bool flush(W4 desc);
     /// $fflush with no argument: every open file and standard output.
     void flushAll();
+
+    /// --allow-system: lets the design run commands (SYSTEM_TASKS.md 10.5).
+    void allowCommands() { commands_ = true; }
+    /// $system: hands the command to the host's shell once everything written
+    /// so far is out, and gives what C's system() returns; with no command,
+    /// whether the host has a shell. Nothing when commands are not allowed.
+    std::optional<std::int32_t> command(const std::optional<std::string>& text);
 
     // Input (SYSTEM_TASKS.md 6.3, 6.4). Each takes an fd and sets notOpen
     // when desc names no open fd (an mcd, x or z bits, a closed number);
@@ -148,6 +156,7 @@ private:
     bool inputEnded_ = false, replayPipe_ = false, replayPipeEof_ = false;
     bool missingReplayInput_ = false;
     Output& output_;
+    bool commands_ = false;  ///< $system may run commands (--allow-system).
     std::vector<File> rows_;
     std::uint64_t serial_ = 0;
 };

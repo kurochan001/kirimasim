@@ -156,6 +156,7 @@ Limits and diagnostics
   --max-zero-delay=<n>   --max-slot-events=<n>   --max-steps=<n>
   --max-scc-iter=<n>   --max-call-depth=<n>   --max-procs=<n>
   --stop=finish|ignore|error   --fail-on-error   --autoflush
+  --allow-system     Let $system run commands of the host.
   --logfile=<file>   Mirror simulation output to a new file.
   --bounds-check=off|warn   --cond-x=off|warn|error
   --randomize-fail=warn|error   --assert-incomplete=ignore|warn|fail
@@ -280,6 +281,7 @@ struct Options {
     kirimasim::vm::CondXMode condX = kirimasim::vm::CondXMode::Off;
     kirimasim::vm::InitValuesMode initValues = kirimasim::vm::InitValuesMode::X;
     bool autoFlush = false;
+    bool allowSystem = false;
     std::string logFile;
     bool reportPulses = false;
     bool timingChecks = true;               // --timing-checks (CLI.md 2.2)
@@ -509,6 +511,8 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             o.failOnError = true;
         } else if (arg == "--autoflush") {
             o.autoFlush = true;
+        } else if (arg == "--allow-system") {
+            o.allowSystem = true;
         } else if (arg == "--logfile" || arg.starts_with("--logfile=")) {
             std::string_view path;
             if (arg == "--logfile") {
@@ -1778,6 +1782,7 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
     }
     if (o.command == "inspect") return runInspect(context, o, report);
     context.output().setAutoFlush(o.autoFlush);
+    if (o.allowSystem) context.files().allowCommands();
     context.scheduler().setStopAction(o.stopAction);
     int code = o.command == "parse"        ? runParse(context, o, report)
                : o.command == "lib-create" ? runLibCreate(context, o, report)

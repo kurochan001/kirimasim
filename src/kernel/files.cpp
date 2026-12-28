@@ -9,6 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -236,6 +238,14 @@ void Files::flushAll() {
     output_.flush();
     for (File& r : rows_)
         if (r.f != nullptr && r.writes) flushFile(r);
+}
+
+std::optional<std::int32_t> Files::command(const std::optional<std::string>& text) {
+    if (!commands_) return std::nullopt;
+    flushAll();  // The command may read what the design has written.
+    // The clause asks for this function (20.17.1), and one thread runs it.
+    // NOLINTNEXTLINE(cert-env33-c,bugprone-command-processor,concurrency-mt-unsafe)
+    return static_cast<std::int32_t>(std::system(text ? text->c_str() : nullptr));
 }
 
 Files::File* Files::reader(W4 desc, bool& notOpen) {

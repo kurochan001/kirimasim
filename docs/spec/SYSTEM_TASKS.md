@@ -59,7 +59,7 @@ The draft list of the design specification was checked against the standard and 
 
 Those in the standard but not in the design specification's list (approved by a human 2026-10-15):
 
-- `$system` (20.17.1): runs any shell command. It can break the reproducibility of tests (NFR-2), so by default it is an error, and it runs only with `--allow-system`.
+- `$system` (20.17.1): runs any shell command. It can break the reproducibility of tests (NFR-2), so by default it is an error, and it runs only with `--allow-system` (10.5).
 - `$dumplimit` (21.7.1.5) and the `$dumpports` family of extended VCD (21.7.3): covered by WAVEFORM.md 4 and 9.
 - The stochastic analysis tasks `$q_*` (20.15): section 17 (approved 2026-12-25; not supported before).
 - The PLA tasks (20.16): section 18 (approved 2026-12-25; not supported before).
@@ -495,6 +495,13 @@ The standard leaves to the implementation how a violation is reported after it i
 - The severity is warning. It does not affect the exit code (the standard does not make a violation an error). `--fail-on-error` (CLI.md 2.2) does not count it either.
 - How violations are decided, and when they are pending and settled, follow SCHEDULER_SPEC.md 15.
 - The assertion control tasks of 20.11 can turn the reports of a construct off, on or kill them (ASSERTION_COVERAGE_SPEC.md, "Assertion control").
+
+### 10.5 `$system` (approved 2026-12-28)
+
+`$system(command)` hands the command to the host's shell through C's `system()` and gives its return value as an `int`; `$system()` hands it a null pointer, and gives whether the host has a shell (checked: 20.17.1). The command is a string; an integral argument is read as one. The value is the one that `system()` returns, so its form is the host's: on Linux and macOS it is a wait status, 0 for a command that succeeded and 256 times the exit code for one that ended with another (rule of this document).
+
+- Standard output and every file that the design writes are flushed first, so the output of the command comes after what the design wrote before it, and the command can read those files. The simulation time does not advance, and nothing else runs until the command ends; `--max-wall-time` counts its time but does not cut it short.
+- Without `--allow-system` (CLI.md 2.2) a call is a run-time error of the design that ends the run with code 2, naming the option; nothing is handed to the host. A design whose calls do not run needs no option. The check is made when the call runs, so it holds for a saved SIR document too. A model in a library that `lib-create` makes has no such option, and never runs a command.
 
 ## 11. Effect on the test suite
 

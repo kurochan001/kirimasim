@@ -397,6 +397,7 @@ task $writememb WriteMem 3 0
 task $writememh WriteMem 3 0
 task $random Random 1 0
 task $stacktrace Stacktrace 2 0
+task $system HostCommand 1 0
 task $urandom Urandom 1 0
 task $urandom_range UrandomRange 3 0
 task $dumpfile DumpFile 2 0
@@ -536,6 +537,7 @@ signature ReadMem Void Memory String MemoryTarget
 signature WriteMem Void Memory String MemoryTarget
 signature Random Int Fixed FrameInt
 signature Stacktrace VoidOrString Fixed Scope
+signature HostCommand Int Fixed String
 signature Urandom U32 Fixed U32
 signature UrandomRange U32 Fixed U32 U32
 signature DumpFile Void Fixed Text String

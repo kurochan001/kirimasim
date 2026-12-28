@@ -257,6 +257,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--coverage-scope=<instance>` | 全トップ | 指定したインスタンスと子孫を含めます。複数指定するとその和を取ります。コードカバレッジの指定が必要で、機能カバレッジの範囲は変わりません。[使用例](USER_MANUAL.ja.md#code-coverage) |
 | `--randomize-fail=warn\|error` | `warn` | 解のない呼び出しで警告を出す。`error` はシミュレーションを終了コード 2 で終える |
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | 終了時に未完了の並行プロパティの件数を表示する。`warn` で警告、`fail` でエラーを表示し、ほかに失敗がなければ終了コードを1にする |
+| `--allow-system` | 無効 | `$system` がホストのコマンドを実行することを許す。付けずに呼び出すと、終了コード 2 で実行を終える |
 | `--fail-on-error` | 無効 | `$error` を1件以上報告したとき、終了コード 0 を 1 にする |
 | `--stats=json` | 無効 | 標準出力の最終行にカウンタのJSONを追加 |
 
@@ -567,7 +568,7 @@ static プロパティと static メソッドはオブジェクトを構築せ�
 | ファイル出力 | `$fdisplay`、`$fwrite`、`$fstrobe`、`$fmonitor` |
 | 文字列出力 | `$swrite`、`$sformat`、`$sformatf`、`$psprintf`（`$sformatf`の別名） |
 | severity | `$fatal`、`$error`、`$warning`、`$info` |
-| 実行制御 | `$finish`、`$stop`、`$exit`、`$stacktrace` |
+| 実行制御 | `$finish`、`$stop`、`$exit`、`$stacktrace`、`$system`（`--allow-system` 付き） |
 
 display・write・strobe・monitor系は、ファイル向けと`$swrite`を含めて、末尾に`b`・`o`・`h`を
 付ける形式にも対応します。`$strobe`・`$monitor`の引数はautomatic変数を読めません。

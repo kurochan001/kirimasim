@@ -13092,6 +13092,29 @@ MUTANTS = [
      "src/sir/verify.cpp",
      "if (!whole || design.slot(row.slot).dims != row.dims) return false;",
      "if (!whole) return false;"),
+    # $system (SYSTEM_TASKS.md 10.5).
+    ("$system: a run without --allow-system runs the command",
+     "src/kernel/files.cpp",
+     "    if (!commands_) return std::nullopt;\n",
+     "    if (!commands_ && !text) return std::nullopt;\n"),
+    ("$system: what the design has written is not flushed first",
+     "src/kernel/files.cpp",
+     "    flushAll();  // The command may read what the design has written.\n",
+     ""),
+    ("$system: a call without a command runs an empty one",
+     "src/kernel/files.cpp",
+     "std::system(text ? text->c_str() : nullptr)",
+     "std::system(text ? text->c_str() : \"\")"),
+    ("$system: a call without --allow-system gives 0 and goes on",
+     "src/vm/vm.cpp",
+     "p, in, \"$system runs a command of the host; the run needs --allow-system\");\n"
+     "                    return false;\n",
+     "p, in, \"$system runs a command of the host; the run needs --allow-system\");\n"
+     "                    return true;\n"),
+    ("$system: the driver does not pass --allow-system on",
+     "src/driver/main.cpp",
+     "    if (o.allowSystem) context.files().allowCommands();\n",
+     ""),
 ]
 
 

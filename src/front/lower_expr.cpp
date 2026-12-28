@@ -1899,6 +1899,12 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             ops.push_back(arg(i, Type{sir::TypeKind::String, 0}).op);
         return coerce(sys(sir::s2(32), std::move(ops)), rt, sl);
     }
+    if (name == "$system" && args.size() <= 1) {
+        // An integral command is read as a string (SYSTEM_TASKS.md 10.5).
+        std::vector<Operand> ops;
+        if (!args.empty()) ops.push_back(arg(0, Type{sir::TypeKind::String, 0}).op);
+        return coerce(sys(sir::s2(32), std::move(ops)), rt, sl);
+    }
     // File input (SYSTEM_TASKS.md 6.3, 6.4). An output argument goes
     // to a frame variable of its target's type, which the syscall
     // writes and front copies to the target (SIR_SPEC.md 8).

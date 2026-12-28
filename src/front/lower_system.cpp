@@ -591,7 +591,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         name == "$fread" || name == "$ftell" || name == "$fseek" || name == "$rewind" ||
         name == "$feof" || name == "$ferror" || name == "$random" || name.starts_with("$dist_") ||
         name == "$urandom" || name == "$urandom_range" || name == "$get_coverage" ||
-        name.starts_with("$coverage_")) {
+        name == "$system" || name.starts_with("$coverage_")) {
         (void)lowerExpr(call);  // its value unused
         return;
     }
