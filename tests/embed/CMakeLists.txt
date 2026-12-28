@@ -4,10 +4,22 @@
 # The exit test of embedding M1: libraries of two designs in one C host,
 # compared with a direct run. The host takes the build's sanitizers.
 string(TOUPPER "${CMAKE_BUILD_TYPE}" embed_build_type)
+# ASan resolves __cxa_throw when the C host starts, before dlopen loads
+# the C++ model. Retain the build's C++ runtime even for a pure C host.
+set(embed_host_link "")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_EXE_LINKER_FLAGS MATCHES "-fsanitize=address")
+    foreach(lib IN LISTS CMAKE_CXX_IMPLICIT_LINK_LIBRARIES)
+        if(lib STREQUAL "stdc++" OR lib STREQUAL "c++")
+            set(embed_host_link "-Wl,--push-state,--no-as-needed -l${lib} -Wl,--pop-state")
+            break()
+        endif()
+    endforeach()
+endif()
 add_test(NAME embed/exit
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_exit_test.py
         --kirimasim $<TARGET_FILE:kirimasim>
         --cc ${CMAKE_C_COMPILER}
+        "--host-link=${embed_host_link}"
         --include ${PROJECT_SOURCE_DIR}/src/kernel/include
         "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
 set_tests_properties(embed/exit PROPERTIES LABELS Cli TIMEOUT 600)
@@ -18,6 +30,7 @@ add_test(NAME embed/names
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_names_test.py
         --kirimasim $<TARGET_FILE:kirimasim>
         --cc ${CMAKE_C_COMPILER}
+        "--host-link=${embed_host_link}"
         --include ${PROJECT_SOURCE_DIR}/src/kernel/include
         "--flags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${embed_build_type}}")
 set_tests_properties(embed/names PROPERTIES LABELS Cli TIMEOUT 600)

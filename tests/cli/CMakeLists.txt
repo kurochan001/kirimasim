@@ -1430,3 +1430,12 @@ add_test(NAME cli/schematic
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_schematic_tests.py
             $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/schematic PROPERTIES LABELS Cli)
+
+# On Linux, ASan starts a new instrumented process for each design and tier.
+# Keep the same designs, checks and per-process time limits.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_EXE_LINKER_FLAGS MATCHES "-fsanitize=address")
+    set_tests_properties(cli/run_time_bins PROPERTIES TIMEOUT 1200)
+    if(TEST cli/random_indexes)
+        set_tests_properties(cli/random_indexes PROPERTIES TIMEOUT 1200)
+    endif()
+endif()

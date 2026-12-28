@@ -170,6 +170,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
     parser.add_argument("--cc", required=True)
+    parser.add_argument("--host-link", default="", help="extra link flags for the C host")
     parser.add_argument("--include", required=True, help="the directory of svdpi.h")
     parser.add_argument("--flags", default="", help="the C++ flags of the build")
     args = parser.parse_args()
@@ -205,6 +206,7 @@ def main():
                  f"--out-dir={out}", "names_dut.sv"], work, f"lib-create --tier={tier}")
             run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror", *sanitizers,
                  f"-I{args.include}", f"-I{out}", "host.c", "-o", out / "host",
+                 *shlex.split(args.host_link),
                  *([] if platform.system() == "Darwin" else ["-ldl"])], work,
                 f"the host's build for --tier={tier}")
             for root in ROOTS:
