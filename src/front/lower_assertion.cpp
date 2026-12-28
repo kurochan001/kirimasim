@@ -104,6 +104,10 @@ sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::Sour
 
 namespace {
 
+// Whether a thread of a property can keep a value of the type (16.10,
+// 16.14.6.1).
+bool keepsLocally(const ast::Type& type) { return type.isIntegral() || type.isFloating(); }
+
 // A form of a property program: its parts joined by spaces, in parentheses.
 std::string programForm(std::initializer_list<std::string_view> parts) {
     std::string out = "(";
@@ -918,7 +922,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         if (!captures) return;
         const auto add = [&](const ast::Expression& e, const ast::Symbol* var) {
             const auto at = e.sourceRange.start();
-            if (!e.type->isIntegral())
+            if (!keepsLocally(*e.type))
                 unsupported(at, "a value of this type kept by a procedural assertion");
             const auto local = newLocal(typeOf(*e.type, at), var);
             captures->values.push_back({&e, locals[local], local});
@@ -1155,8 +1159,8 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             if (up || u->op == U::Predecrement || u->op == U::Postdecrement)
                 return changeItem(u->operand(), u->operand(), at, [&] {
                     const Val v = lowerExpr(u->operand());
-                    return emit(up ? sir::Op::Add : sir::Op::Sub, v.type,
-                                {v.op, constant(v.type, 1).op}, at);
+                    const Val one = coerce(constant(sir::s2(32), 1), v.type, at);
+                    return emit(up ? sir::Op::Add : sir::Op::Sub, v.type, {v.op, one.op}, at);
                 });
         }
         if (const auto* call = item.as_if<ast::CallExpression>()) {
@@ -1227,7 +1231,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         out.first = locals.size();
         const auto declare = [&](const ast::LocalAssertionVarSymbol& var) {
             const auto& type = var.getType();
-            if (!type.isIntegral()) unsupported(at, "an assertion local variable of this type");
+            if (!keepsLocally(type)) unsupported(at, "an assertion local variable of this type");
             const auto storage = typeOf(type, at);
             if (foreignEnabled_ && inst.symbol.kind == ast::SymbolKind::Property &&
                 !var.name.empty()) {
@@ -1239,9 +1243,12 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                     row.automatic = true;
                     row.scale = timeScale();
                     row.location = loc(var.location);
-                    row.left = storage.width - 1;
-                    row.variable = sir::isFourState(storage) ? sir::ForeignVariableKind::Logic
-                                                             : sir::ForeignVariableKind::Bit;
+                    using V = sir::ForeignVariableKind;
+                    const bool narrow = storage.kind == sir::TypeKind::ShortReal;
+                    row.left = sir::isIntegral(storage) ? storage.width - 1 : narrow ? 31 : 63;
+                    row.variable = !sir::isIntegral(storage)   ? (narrow ? V::ShortReal : V::Real)
+                                   : sir::isFourState(storage) ? V::Logic
+                                                               : V::Bit;
                     if (type.getCanonicalType().kind == ast::SymbolKind::PredefinedIntegerType &&
                         type.getCanonicalType().as<ast::PredefinedIntegerType>().integerKind ==
                             ast::PredefinedIntegerType::Int) {

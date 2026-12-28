@@ -50,11 +50,6 @@ std::uint64_t maskOf(std::uint32_t w) {
     return w >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << w) - 1;
 }
 
-/// The real functions of 20.8 with one argument, and with two.
-constexpr std::string_view kRealMath1[] = {
-    "$ln",   "$log10", "$exp",  "$sqrt", "$floor", "$ceil", "$sin",   "$cos",   "$tan",
-    "$asin", "$acos",  "$atan", "$sinh", "$cosh",  "$tanh", "$asinh", "$acosh", "$atanh"};
-
 /// System functions that only compute a value.
 bool isPureSystemFunction(std::string_view n) {
     static constexpr std::string_view kPure[] = {"$time",

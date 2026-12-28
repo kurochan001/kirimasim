@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rand_mode` takes one element of a random array, as in `p.data[3].rand_mode(0)`: the element keeps its value while the others are randomized (18.8, #461; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - Static properties may be `rand` or `randc`: one variable, one mode and one permutation for all objects of the class, and `randomize(s)` takes a static property (18.4.2, 18.6.3, 18.8, 18.11; #462; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - `e.triggered`, of an event or of a sequence, may be read in a continuous assignment, in the actual of an input port, in `always_comb` and `always_latch` with the functions that they call, and under `@*` (9.2.2.2, 15.5.3, 16.13.6; #463; [SCHEDULER_SPEC](docs/spec/SCHEDULER_SPEC.md) 9.5).
+- Assertions take operands and local variables of types `real`, `realtime` and `shortreal`, as in `(1, t = $realtime) |=> ($realtime - t) inside {[9.9:10.1]}` and `$past(voltage) < 1.8`, with the functions of 20.5 and 20.8, and an assertion in a procedure keeps such values (16.5.1, 16.10, 16.14.6.1; #465; [ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
 
 ### Changed
 

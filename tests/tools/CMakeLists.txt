@@ -106,6 +106,9 @@ set_tests_properties(tools/gen_static_random_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_implicit_triggered_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_implicit_triggered_matrix.py --check)
 set_tests_properties(tools/gen_implicit_triggered_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_sva_real_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_real_matrix.py --check)
+set_tests_properties(tools/gen_sva_real_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_queue_append_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_queue_append_matrix.py --check)

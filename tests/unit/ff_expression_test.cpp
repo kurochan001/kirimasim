@@ -138,6 +138,9 @@ TEST(FfExpression, TriggerReferenceKindOwnerAndRangeAreVerified) {
     broken.processes[id].triggers[0].watch = broken.processes[id].triggers[0].guard;
     EXPECT_TRUE(rejects(broken, "is not a watch"));
     broken = valid;
+    broken.subroutine(broken.processes[id].triggers[0].watch).returnType = {s::TypeKind::Real, 0};
+    EXPECT_TRUE(rejects(broken, "an event expression has no real value"));
+    broken = valid;
     const auto watcher = broken.processes[id].triggers[0].watch;
     broken.subroutine(watcher).frameOf = s::Owner::of(s::ProcessId{0});
     ASSERT_NE(id, 0U);

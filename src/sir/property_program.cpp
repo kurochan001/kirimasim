@@ -10,8 +10,29 @@
 #include <vector>
 
 #include "kirimasim/sir/static_condition.h"
+#include "kirimasim/sir/systasks.h"
 
 namespace kirimasim::sir {
+
+bool propertyMathOp(const Instr& in) {
+    if (in.op == Op::Itor || in.op == Op::Rtoi || in.op == Op::Rconv) return true;
+    if (in.op != Op::Syscall || in.operands.empty() ||
+        in.operands.front().kind != Operand::Kind::Text)
+        return false;
+    const auto task = sysTask(in.operands.front().text);
+    if (!task) return false;
+    switch (task->kind) {
+        case SysTaskKind::Rtoi:
+        case SysTaskKind::RealToBits:
+        case SysTaskKind::BitsToReal:
+        case SysTaskKind::ShortRealToBits:
+        case SysTaskKind::BitsToShortReal:
+        case SysTaskKind::Clog2:
+        case SysTaskKind::Math1:
+        case SysTaskKind::Math2: return true;
+        default: return false;
+    }
+}
 
 bool isClockingInput(const Design& design, SlotId slot) {
     return std::ranges::any_of(design.clockingBlocks, [&](const ClockingBlock& block) {
@@ -48,6 +69,9 @@ bool writesFrame(const Instr& ins) {
 }
 
 bool propertyFunction(const Design& design, SubroutineId root) {
+    const auto valued = [](Type type) {
+        return isIntegral(type) || type.kind == TypeKind::Real || type.kind == TypeKind::ShortReal;
+    };
     // Inspect the transitive body, without expanding recursive calls.
     std::vector<SubroutineId> pending{root};
     std::vector<bool> seen(design.subroutines.size());
@@ -59,12 +83,12 @@ bool propertyFunction(const Design& design, SubroutineId root) {
         seen[id.index()] = true;
         const auto& fn = design.subroutine(id);
         if (fn.kind != SubroutineKind::Function || !fn.automatic || fn.mayWait ||
-            !isIntegral(fn.returnType) || fn.classRole != ClassRole::None)
+            !valued(fn.returnType) || fn.classRole != ClassRole::None)
             return false;
         for (const auto& param : fn.params)
-            if (param.dir != Direction::Input || !isIntegral(param.type)) return false;
+            if (param.dir != Direction::Input || !valued(param.type)) return false;
         for (const auto& var : fn.frame)
-            if (!isIntegral(var.type) || var.home != FrameHome::Ordinary) return false;
+            if (!valued(var.type) || var.home != FrameHome::Ordinary) return false;
         for (const auto& block : fn.blocks) {
             for (const auto& ins : block.instrs) {
                 if (ins.op == Op::Call) {
@@ -76,10 +100,11 @@ bool propertyFunction(const Design& design, SubroutineId root) {
                     continue;
                 } else if ((ins.op == Op::Load || ins.op == Op::LoadElem ||
                             propertyContainerOp(ins)) &&
-                           !isIntegral(ins.type)) {
+                           !valued(ins.type)) {
                     return false;
-                } else if (!propertyContainerOp(ins) && !staticIntegralConditionOp(ins.op) &&
-                           ins.op != Op::Fload && ins.op != Op::Fstore && ins.op != Op::CodeHit &&
+                } else if (!propertyContainerOp(ins) && !propertyMathOp(ins) &&
+                           !staticIntegralConditionOp(ins.op) && ins.op != Op::Fload &&
+                           ins.op != Op::Fstore && ins.op != Op::CodeHit &&
                            ins.op != Op::CodeExpr && !countsBits(ins)) {
                     return false;
                 }

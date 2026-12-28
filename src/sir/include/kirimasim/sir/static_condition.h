@@ -79,8 +79,13 @@ inline bool countsBits(const Instr& in) {
 /// (16.5.1).
 inline bool propertyTime(const Instr& in) {
     return in.op == Op::Syscall && !in.operands.empty() &&
-           in.operands.front().kind == Operand::Kind::Text && in.operands.front().text == "$time";
+           in.operands.front().kind == Operand::Kind::Text &&
+           (in.operands.front().text == "$time" || in.operands.front().text == "$realtime");
 }
+
+/// A conversion of a real value, or a system function whose result depends on
+/// its arguments alone (20.5, 20.8).
+bool propertyMathOp(const Instr& in);
 
 /// An operation that asks a container for its size, an element or a key.
 bool propertyContainerOp(const Instr& in);

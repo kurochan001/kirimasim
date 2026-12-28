@@ -1387,6 +1387,9 @@ TEST(Sir, WatchItemBelongsToTheWaiter) {
     Design bad = d;
     bad.subroutines[2].returnType = voidType();
     EXPECT_TRUE(mentions(verify(bad), "a watch returns an integral value"));
+    // Only the items of a property give a real (SIR_SPEC.md 5.12).
+    bad.subroutines[2].returnType = {TypeKind::Real, 0};
+    EXPECT_TRUE(mentions(verify(bad), "an event expression has no real value"));
     bad = d;
     bad.subroutines[2].frameOf = {Owner::Kind::Subroutine, 1};
     EXPECT_TRUE(mentions(verify(bad), "watch @2 reads another frame"));

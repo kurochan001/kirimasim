@@ -180,7 +180,7 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         if (src.domain != Domain::Handle || wholeArray || src.elements != 1 || source.lsb ||
             source.width || source.elem)
             return ClockingError::Invalid;
-    } else if (src.domain != Domain::Two && src.domain != Domain::Four) {
+    } else if (src.domain == Domain::Handle || (src.domain == Domain::Real && source.width != 0)) {
         return ClockingError::Invalid;
     }
     if (!target(current) || source.elem >= src.elements || source.lsb >= src.width ||
@@ -319,7 +319,8 @@ void Scheduler::publishSampleChanges(std::pmr::vector<LateChange>& changes, std:
     }
 }
 
-// The value of an integral source as it is now, into the row's scratch.
+// The value of a source that is no container, as it is now, into the row's
+// scratch.
 void Scheduler::readSample(SampleState& row) {
     const auto& layout = store_.layout(row.current);
     if (layout.elements > 1) {

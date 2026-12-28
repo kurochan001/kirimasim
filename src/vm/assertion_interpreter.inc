@@ -383,8 +383,7 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
         if (ops[i].kind != Operand::Kind::Slot) return false;
         const auto slot = kernelSlot(ops[i].asSlot());
         const auto& layout = store_.layout(slot);
-        if (layout.domain != kernel::Domain::Two && layout.domain != kernel::Domain::Four)
-            return false;
+        if (layout.domain == kernel::Domain::Handle) return false;
         localSlots.push_back(slot);
         chunks.push_back(kernel::wordsFor(layout.width));
     }

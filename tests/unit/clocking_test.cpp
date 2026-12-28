@@ -7,6 +7,7 @@
 #include "kirimasim/sir/verify.h"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -283,6 +284,22 @@ TEST(Clocking, ValidateAllAlternativesBeforeRegisteringTheBlock) {
     sched.write({r.secondTarget}, &one);
     sched.run();
     EXPECT_EQ(*r.c.store().element(r.target, 0), 47U);
+}
+
+TEST(SampledValues, ARealIsSampledAsAWhole) {
+    ClockRig r(8, false, k::Group::Active);
+    auto& store = r.c.store();
+    const auto source = store.add(k::Domain::Real, 64, 1, k::Init::Zero);
+    const auto current = store.add(k::Domain::Real, 64, 1, k::Init::Zero);
+    const auto previous = store.add(k::Domain::Real, 64, 1, k::Init::Zero);
+    const std::array initial{std::bit_cast<std::uint64_t>(2.5)};
+    const k::SampleHistory history{{{r.clock}, k::Edge::Neg}, previous};
+    auto& sched = r.c.scheduler();
+    EXPECT_EQ(sched.addSampledInput({source, 0, 0, 64}, current, initial, history),
+              k::ClockingError::Invalid);
+    ASSERT_EQ(sched.addSampledInput({source}, current, initial, history), k::ClockingError::None);
+    EXPECT_EQ(*store.element(current, 0), initial[0]);
+    EXPECT_EQ(*store.element(previous, 0), initial[0]);
 }
 
 TEST(SampledValues, RegistrationProtectsBothClockingAndSampleStorage) {
@@ -788,6 +805,29 @@ TEST(SampledValuesSir, PreservesArrayShapeAndChecksEveryInitialValue) {
     reject([](auto&, auto& input) { input.elementInitials[0] = s::ConstId{1}; });
     reject([](auto&, auto& input) { input.elementInitials[2] = s::ConstId{2}; });
     reject([](auto&, auto& input) { input.elementInitials[3] = s::kNone; });
+}
+
+TEST(SampledValuesSir, BindsRealsAndArraysOfReals) {
+    for (const auto kind : {s::TypeKind::Real, s::TypeKind::ShortReal}) {
+        const s::Type type{kind, 0};
+        s::Design good;
+        good.instances = {{"top", "top", s::kNone}};
+        good.slots = {{"top.v", type}, {"current", type}};
+        good.names = {{"top.v", s::SlotId{0}}};
+        good.constants = {{type, {0}, {}}, {s::u2(64), {0}, {}}};
+        good.sampledInputs.push_back(
+            {s::InstanceId{0}, 0, {s::SlotId{0}}, s::ConstId{0}, s::SlotId{1}, {}});
+        EXPECT_TRUE(s::verify(good).empty());
+        auto bad = good;
+        bad.sampledInputs.front().initial = s::ConstId{1};
+        EXPECT_FALSE(s::verify(bad).empty());
+        bad = good;
+        bad.slots[0].type = bad.slots[1].type = {s::TypeKind::String, 0};
+        bad.constants[0].type = {s::TypeKind::String, 0};
+        EXPECT_FALSE(s::verify(bad).empty());
+        good.slots[0].dims = good.slots[1].dims = {{0, 3}};
+        EXPECT_TRUE(s::verify(good).empty());
+    }
 }
 
 TEST(SampledValuesSir, BindsWholeContainersOfIntegralElements) {

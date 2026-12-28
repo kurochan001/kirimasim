@@ -8,6 +8,7 @@
 
 #include "extern_methods.h"
 #include "kirimasim/sir/static_condition.h"
+#include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/analysis/DataFlowAnalysis.h"
 #include "slang/ast/ASTVisitor.h"
@@ -246,7 +247,8 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
                 if (field.fieldIndex >= part.size())
                     unsupported(sl, "sampled structure initializer of this shape");
                 self(self, part.elements()[field.fieldIndex], field.getType(), depth + 1);
-            } else if (part.isInteger() && depth == fields.size()) {
+            } else if ((part.isInteger() || part.isReal() || part.isShortReal()) &&
+                       depth == fields.size()) {
                 row.elementInitials.push_back(constantFrom(part, type, sl).op.asConst());
             } else {
                 unsupported(sl, "sampled initializer of this type");
@@ -280,7 +282,7 @@ std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) {
                         : depth == 1             ? row.clock->previous
                                                  : row.clock->earlier[depth - 2];
     if (!keptSamples_ || sampleReads_->future) return sample;
-    if (!sir::isIntegral(design_.slot(sample).type))
+    if (sir::isContainer(design_.slot(sample).type))
         unsupported(e.sourceRange.start(),
                     "a sampled container beside a function of the next global tick");
     const auto [kept, fresh] = keptSamples_->try_emplace(sample, sample);
@@ -295,6 +297,15 @@ namespace {
 bool isSampledContainer(const ast::Type& type) {
     return type.isQueue() || type.kind == ast::SymbolKind::DynamicArrayType ||
            type.isAssociativeArray();
+}
+
+// The system functions of values that are or give a real, which depend on
+// their arguments alone (20.5, 20.8).
+bool isValueFunction(std::string_view name) {
+    constexpr std::array names{
+        "$rtoi", "$itor", "$realtobits", "$bitstoreal", "$shortrealtobits", "$bitstoshortreal",
+        "$clog2"};
+    return std::ranges::contains(names, name) || among(name, kRealMath1) || among(name, kRealMath2);
 }
 
 // The questions about a container that read nothing but its sample.
@@ -439,7 +450,7 @@ void Lowerer::bindCheckerReads(const ast::Statement& body, SampleReads& reads) {
                    type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
                 type = type->getArrayElementType();
             if (type->isEvent()) return;
-            if (!type->isIntegral() && !isOverlay(*type))
+            if (!type->isIntegral() && !type->isFloating() && !isOverlay(*type))
                 lowerer.unsupported(e.sourceRange.start(), "nonintegral sampled operand");
             lowerer.bindSampledName(e, bases, std::nullopt, reads);
         }
@@ -519,7 +530,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
             // of an associative array.
             if (!gate && e.type->isString() && constantValue(e)) return;
             if (e.kind == ast::ExpressionKind::UnboundedLiteral) return;  // [9:$]
-            if (!e.type->isIntegral() && !bases.contains(&e) &&
+            if (!e.type->isIntegral() && (gate || !e.type->isFloating()) && !bases.contains(&e) &&
                 e.kind != ast::ExpressionKind::ValueRange)
                 unsupported(at, "nonintegral sampled operand");
             if (const auto* overlay = overlayAround(e)) {
@@ -596,6 +607,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         selectBase(*called.arguments()[0], e);
                         break;
                     }
+                    if (called.isSystemCall() && isValueFunction(name)) break;
                     if (called.isSystemCall() &&
                         (name == "$isunknown" || name == "$onehot0" || name == "$onehot" ||
                          name == "$countones" || name == "$countbits" || name == "$signed" ||
@@ -610,15 +622,15 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                             unsupported(at, "a sampled call of a method or an imported function");
                         for (const auto* arg : fn.getArguments())
                             if (arg->direction != ast::ArgumentDirection::In ||
-                                !arg->getType().isIntegral())
-                                unsupported(
-                                    at, "a sampled function argument other than an integral input");
+                                !(arg->getType().isIntegral() || arg->getType().isFloating()))
+                                unsupported(at, "a sampled function argument other than an "
+                                                "integral or real input");
                         const auto id = predicateFunction(subroutineOf(fn, at));
                         if (!id)
                             unsupported(at,
                                         "a sampled function that may keep a value between calls");
                         if (!sir::propertyFunction(design_, *id))
-                            unsupported(at, "a sampled function outside the pure integral subset");
+                            unsupported(at, "a sampled function outside the pure subset");
                         break;
                     }
                     if (property && isInferredDisable(called)) {
@@ -631,9 +643,10 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         sequenceMethods_.contains({&e, propertyClock_}))
                         return;
                     if (property && called.isSystemCall() && called.arguments().empty() &&
-                        (name == "$time" || name == "$stime")) {
+                        (name == "$time" || name == "$stime" || name == "$realtime")) {
                         if (keptSamples_)
-                            unsupported(at, "$time beside a function of the next global tick");
+                            unsupported(at, std::string(name) +
+                                                " beside a function of the next global tick");
                         return;
                     }
                     // A sampled-value function binds its own reads when it is
@@ -650,6 +663,8 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     if (ast::OpInfo::isLValue(e.template as<ast::UnaryExpression>().op))
                         unsupported(at, "effectful sampled operand");
                     break;
+                case ast::ExpressionKind::RealLiteral:
+                case ast::ExpressionKind::TimeLiteral:
                 case ast::ExpressionKind::IntegerLiteral:
                 case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral: break;
                 case ast::ExpressionKind::Conversion:
@@ -698,8 +713,14 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
     // Whether the value goes from `before` to `after` as the name says.
     const auto compared = [&](bool changesTo, bool one, bool same, const Val& before,
                               const Val& after) {
-        if (!changesTo)
-            return emit(same ? sir::Op::Ceq : sir::Op::Cne, sir::u2(1), {after.op, before.op}, sl);
+        const bool real = !sir::isIntegral(after.type);
+        if (!changesTo) {
+            const auto op =
+                real ? (same ? sir::Op::Eq : sir::Op::Ne) : (same ? sir::Op::Ceq : sir::Op::Cne);
+            return emit(op, sir::u2(1), {after.op, before.op}, sl);
+        }
+        // A real has no least significant bit (6.12.1).
+        if (real) error(sl, std::string(name) + " does not take a real operand");
         // The least significant bit changed to 1 (or 0) from any other value.
         const auto lsb = [&](const Val& v) {
             return emit(sir::Op::Partsel, sir::isFourState(v.type) ? sir::u4(1) : sir::u2(1),

@@ -46,6 +46,11 @@ inline Type integral(bool four, bool isSigned, std::uint32_t w) {
     if (four) return isSigned ? sir::s4(w) : sir::u4(w);
     return isSigned ? sir::s2(w) : sir::u2(w);
 }
+
+/// The real functions of 20.8 with one argument, and with two.
+inline constexpr std::string_view kRealMath1[] = {
+    "$ln",   "$log10", "$exp",  "$sqrt", "$floor", "$ceil", "$sin",   "$cos",   "$tan",
+    "$asin", "$acos",  "$atan", "$sinh", "$cosh",  "$tanh", "$asinh", "$acosh", "$atanh"};
 inline constexpr std::string_view kRealMath2[] = {"$pow", "$atan2", "$hypot"};
 
 inline bool among(std::string_view n, std::span<const std::string_view> set) {

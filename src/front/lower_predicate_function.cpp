@@ -69,13 +69,17 @@ private:
         if (id == sir::kNone || variables_.contains(id)) return;
         const auto& slot = design_.slot(id);
         if (slot.subroutine != owner) return;
-        if (!slot.dims.empty() || !sir::isIntegral(slot.type)) {
+        const bool real =
+            slot.type.kind == sir::TypeKind::Real || slot.type.kind == sir::TypeKind::ShortReal;
+        if (!slot.dims.empty() || !(sir::isIntegral(slot.type) || real)) {
             simple_ = false;
             return;
         }
+        // A real is read and written as a whole.
+        const auto width = real ? 1 : slot.type.width;
         const sir::FrameVarId frame{static_cast<std::uint32_t>(copy_.frame.size())};
-        variables_.emplace(id, Variable{bits_, slot.type.width, frame});
-        bits_ += slot.type.width;
+        variables_.emplace(id, Variable{bits_, width, frame});
+        bits_ += width;
         sir::FrameVar row;
         row.name = slot.name.substr(slot.name.rfind('.') + 1);
         row.type = slot.type;

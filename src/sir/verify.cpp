@@ -741,7 +741,8 @@ private:
                     if (!row.fixedRow && isIntegral(row.value)) container = &row;
                 }
             }
-            if (!validSlotRange(d_, r) || (!container && !isIntegral(d_.slot(r.slot).type)) ||
+            const auto valued = [](Type t) { return isIntegral(t) || isReal(t); };
+            if (!validSlotRange(d_, r) || (!container && !valued(d_.slot(r.slot).type)) ||
                 r.firstElem != 0 || r.numElems > 1 ||
                 (!d_.slot(r.slot).dims.empty() &&
                  (r.numElems != 0 || r.lsb != 0 || r.width != 0))) {
@@ -2062,9 +2063,10 @@ private:
             if (!s.params.empty()) error(where, a + " has no arguments", s.loc);
             if (s.kind == SubroutineKind::Guard && !width1(s.returnType))
                 error(where, "a guard returns a 1-bit value", s.loc);
-            // A watch returns the value of an event expression (SIR_SPEC.md 7.2).
+            // A watch returns the value of an event expression (SIR_SPEC.md 7.2),
+            // or that of an item of a property, which alone may be real (5.12).
             if (s.kind == SubroutineKind::Watch && !isIntegral(s.returnType) &&
-                s.returnType.kind != TypeKind::String &&
+                !isReal(s.returnType) && s.returnType.kind != TypeKind::String &&
                 s.returnType.kind != TypeKind::VirtualInterface)
                 error(where, "a watch returns an integral value, a string or a virtual interface",
                       s.loc);
@@ -2178,6 +2180,8 @@ private:
                 if (t.watch.index() >= d_.subroutines.size() ||
                     d_.subroutine(t.watch).kind != SubroutineKind::Watch)
                     error(where, w + " is not a watch", p.loc);
+                else if (isReal(d_.subroutine(t.watch).returnType))
+                    error(where, "an event expression has no real value", p.loc);
                 else if (const Owner& owner = d_.subroutine(t.watch).frameOf;
                          owner.kind != Owner::Kind::Process || owner.asProcess() != id)
                     error(where, w + " reads another frame", p.loc);
@@ -3282,7 +3286,8 @@ private:
                                       !d_.constants[ops[at].id].aWords.empty();
                 const auto local = constant ? d_.constants[ops[at].id].aWords[0] : locals.size();
                 if (local >= locals.size() || locals[local].index() >= d_.slots.size() ||
-                    !isIntegral(ty(at + 1)) || d_.slot(locals[local]).type != ty(at + 1))
+                    !(isIntegral(ty(at + 1)) || isReal(ty(at + 1))) ||
+                    d_.slot(locals[local]).type != ty(at + 1))
                     bad("needs pairs of a local of the property and a value of its type");
             }
         };
@@ -4978,9 +4983,10 @@ private:
                         const auto& op = ops[i];
                         if (op.kind != Operand::Kind::Slot || op.id >= d_.slots.size() || op.lsb ||
                             op.width || op.firstElem || op.numElems ||
-                            !d_.slots[op.id].dims.empty() || !isIntegral(d_.slots[op.id].type) ||
+                            !d_.slots[op.id].dims.empty() ||
+                            !(isIntegral(d_.slots[op.id].type) || isReal(d_.slots[op.id].type)) ||
                             d_.slots[op.id].subroutine != kNone) {
-                            bad("concurrent property local must be a whole integral slot");
+                            bad("concurrent property local must be a whole integral or real slot");
                             continue;
                         }
                         locals.push_back(op.asSlot());
@@ -5084,9 +5090,9 @@ private:
                                         containers &&
                                         (propertyContainerOp(ins) || ins.op == Op::DesignError);
                                     if (!staticIntegralConditionOp(ins.op) && !countsBits(ins) &&
-                                        !propertyTime(ins) && !call && !container)
-                                        bad("concurrent property guard must be a pure integral "
-                                            "expression");
+                                        !propertyTime(ins) && !propertyMathOp(ins) && !call &&
+                                        !container)
+                                        bad("concurrent property guard must be a pure expression");
                                     // Such a property takes a step later.
                                     if (future && propertyTime(ins))
                                         bad("a concurrent property with the time of its step "
@@ -5870,6 +5876,8 @@ private:
                     const bool eventValue = isValue(i) && ty(i) == Type{TypeKind::Event, 0};
                     if (o.kind == Operand::Kind::Slot || watch || eventValue) {
                         if (watch) checkWaiter(body, o, SubroutineKind::Watch, bad);
+                        if (watch && isReal(d_.subroutines[o.id].returnType))
+                            bad("an event expression has no real value");
                         if (o.kind == Operand::Kind::Slot && ty(i).kind == TypeKind::Event &&
                             (o.edge != Edge::Any || o.lsb != 0 || o.width != 0))
                             bad("named event items have no edge or packed range");
