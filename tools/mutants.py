@@ -5032,6 +5032,8 @@ MUTANTS = [
     ("front: randcase draws for a sum of 0", "src/front/lower_stmt.cpp",
      "{emit(Op::Eq, sir::u2(1), {total.op, constant(u32, 0).op}, sl).op,",
      "{emit(Op::Eq, sir::u2(1), {total.op, constant(u32, 1000000).op}, sl).op,"),
+    ("front: an array in an element of a container is one in slots (#456)",
+     "src/front/lower_struct.cpp", "(s.dynamic && s.selects.empty())", "s.dynamic"),
     ("kernel: the generator of $urandom steps by another constant",
      "src/kernel/include/kirimasim/kernel/urandom.h",
      "state += 0x9e3779b97f4a7c15ULL;", "state += 0x9e3779b97f4a7c17ULL;"),

@@ -793,8 +793,10 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
             out.push_back(loadStorage(leafAt(s, k), sl));
         return;
     }
-    if (inLeaves(ct) ||
-        ((s.slice || s.dynamic) && ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType)) {
+    // An array in an element of a container is one value, also when an index
+    // before that container is not constant.
+    if (inLeaves(ct) || ((s.slice || (s.dynamic && s.selects.empty())) &&
+                         ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType)) {
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         for (std::int64_t k = 0; k < lengthAt(s); ++k)
             storageValues(nthAt(s, k, sl), at.elementType, out, sl);
