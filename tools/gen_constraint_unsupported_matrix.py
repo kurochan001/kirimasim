@@ -14,7 +14,7 @@ kirima-constraint-unsupported, at its place, once the randomization of its
 class is reached, so that a design never runs with a constraint dropped;
 a class that is never randomized is not stopped by it.
 
-The axes: the construct (randc, static and non-integral rand variables,
+The axes: the construct (randc, static random arrays, non-integral rand variables,
 static blocks, foreach, unique, disable soft, a function call, one with a
 random array as its argument, a select at a random position, solve before
 of an element at one, a power, a variable or an expression wider than 64
@@ -22,9 +22,8 @@ bits, and a product, a distribution and a list of values that wide) x how
 the randomization reaches it
 (obj.randomize() of its class, of a class derived from it, of a class
 holding it in a rand handle, or never). Three call forms
-are one design each: randomize() of some variables, which runs, and
-randomize() of a static property and randomization through an interface
-class handle, which are outside the slice. The designs and expected.json are in
+are one design each, which run: randomize() of some variables, of a static
+property, and through an interface class handle. The designs and expected.json are in
 tests/cli/constraint_unsupported/; run_constraint_unsupported_tests.py
 runs them (unsupported constructs are judged there, not in the suite).
 """
@@ -39,13 +38,13 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "constraint_unsupported"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 8
+VERSION = 9
 
 # The construct: declarations of the class holding it, with @ before the
 # place of the error, and the error's words.
 CONSTRUCTS = {
     "randc": (["randc bit [3:0] @x;"], "randc variable"),
-    "static_rand": (["static rand bit [3:0] @x;"], "static rand variable"),
+    "static_rand": (["static rand bit [3:0] @x [4];"], "static random variable of this type"),
     "rand_real": (["rand real @x;"], "rand variable of this type in randomization"),
     "rand_array": (["rand bit [3:0] @x [4];"], "rand variable of this type in randomization"),
     "rand_queue": (["rand bit [3:0] @x [$];"], "rand variable of this type in randomization"),
@@ -141,9 +140,9 @@ def files():
     out["some_variables.sv"], _ = cell(subset, "")
     table["some_variables"] = {"errors": [], "stdout": ""}
     static = ["class item;", "  static bit [3:0] s;", "endclass", "module top;",
-              "  item o = new;", "  initial void'(o.randomize(@s));", "endmodule"]
-    out["static_variable.sv"], table["static_variable"] = cell(
-        static, "randomize() of a static property")
+              "  item o = new;", "  initial void'(@o.randomize(s));", "endmodule"]
+    out["static_variable.sv"], _ = cell(static, "")
+    table["static_variable"] = {"errors": [], "stdout": ""}
     through = ["interface class shape;", "endclass", "class item implements shape;",
                "  rand bit [3:0] a;", "endclass", "module top;", "  item o = new;",
                "  shape s = o;", "  initial void'(@s.randomize());", "endmodule"]

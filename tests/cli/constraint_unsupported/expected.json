@@ -265,7 +265,7 @@
     {
      "column": 25,
      "line": 6,
-     "message": "unsupported: static rand variable (not implemented yet) [kirima-constraint-unsupported]"
+     "message": "unsupported: static random variable of this type (not implemented yet) [kirima-constraint-unsupported]"
     }
    ]
   },
@@ -274,7 +274,7 @@
     {
      "column": 25,
      "line": 6,
-     "message": "unsupported: static rand variable (not implemented yet) [kirima-constraint-unsupported]"
+     "message": "unsupported: static random variable of this type (not implemented yet) [kirima-constraint-unsupported]"
     }
    ]
   },
@@ -283,7 +283,7 @@
     {
      "column": 25,
      "line": 6,
-     "message": "unsupported: static rand variable (not implemented yet) [kirima-constraint-unsupported]"
+     "message": "unsupported: static random variable of this type (not implemented yet) [kirima-constraint-unsupported]"
     }
    ]
   },
@@ -292,13 +292,8 @@
    "stdout": "0\n"
   },
   "static_variable": {
-   "errors": [
-    {
-     "column": 29,
-     "line": 9,
-     "message": "unsupported: randomize() of a static property (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "unique_derived": {
    "errors": [],
@@ -442,5 +437,5 @@
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@8"
+ "generator": "gen_constraint_unsupported_matrix.py@9"
 }
