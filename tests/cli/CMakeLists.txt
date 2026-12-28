@@ -93,6 +93,19 @@ add_test(NAME cli/random_programs_judge
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/random_programs_judge PROPERTIES LABELS Cli TIMEOUT 300)
 
+# TEST_SUITE.md, "Random constraints": 100 fixed seeds. The nightly job runs
+# others. The wide half of them needs the external solver.
+if(KIRIMASIM_WITH_Z3)
+    add_test(NAME cli/random_constraints
+        COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/random_constraints.py
+            --kirimasim $<TARGET_FILE:kirimasim> --count 100 --jobs 2)
+    set_tests_properties(cli/random_constraints PROPERTIES LABELS Cli TIMEOUT 600 PROCESSORS 2)
+    add_test(NAME cli/random_constraints_judge
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_random_constraints.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/random_constraints_judge PROPERTIES LABELS Cli TIMEOUT 600 PROCESSORS 2)
+endif()
+
 add_test(NAME cli/coverage_exclusions
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_exclusion_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

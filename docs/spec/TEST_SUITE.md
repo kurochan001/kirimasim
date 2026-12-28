@@ -320,6 +320,16 @@ runs and leave diagnostics off during performance timing.
 - **A program that Icarus refuses** is counted and is no failure. The job fails when Icarus refuses more programs than it runs.
 - `cli/random_programs_judge` puts mistakes into stand-ins for both simulators and checks that the tool reports each.
 
+## Random constraints (added 2026-12-28 under the maintainer's standing approval)
+
+[`tools/random_constraints.py`](../../tools/random_constraints.py) checks `randomize()` on random sets of constraints. A seed gives one class with random variables, constraints and a function that evaluates the same expressions as ordinary ones (11.4), and the design judges its own run:
+
+- **Values.** Those of a call that returns 1 meet every hard constraint (18.5).
+- **Failures.** A call returns 0 only when no values meet the constraints (18.6.1). A set of up to 12 random bits is searched in full, one of up to 48 bits at 30,000 random places.
+- **Solutions.** When a small set without a soft constraint has at most 12 solutions, 200 calls give each of them.
+
+`cli/random_constraints` runs 100 fixed seeds in CI, and the nightly job 2,000 that begin at the date. A failure is handled as one of the random programs above. `cli/random_constraints_judge` gives the simulator other constraints than the design checks and expects the tool to report each mistake. The tests need the external solver, so a build without it leaves them out.
+
 ## Rules protecting expected values
 
 - A change that changes, removes or loosens the expected values of existing tests goes in a PR separate from changes of the implementation in `src/`. This covers:
