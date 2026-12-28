@@ -162,6 +162,34 @@ endmodule
 '''
 
 
+# A port of a part of a net joins it when the port has a pull of its own: a
+# force of the net inside shows on the part, and one of the net outside on the
+# output inside.
+PARTS = '''
+module pulled(input tri0 [3:0] i);
+endmodule
+module raised(output tri1 [3:0] o);
+  assign o[3:1] = 3'b010;
+endmodule
+module top;
+  wire [7:0] a, b;
+  assign a[6:0] = 7'h33;
+  pulled p(a[7:4]);
+  raised w(b[3:0]);
+  initial begin
+    #1 called(uvm_hdl_force("top.a", 8'h11));
+    called(uvm_hdl_force("top.w.o", 4'h2));
+    #1 $display("%h %h %h %h", a, p.i, w.o, b[3:0]);
+    called(uvm_hdl_release("top.a"));
+    called(uvm_hdl_release("top.w.o"));
+    called(uvm_hdl_force("top.p.i", 4'hf));
+    called(uvm_hdl_force("top.b", 8'h00));
+    #1 $display("%h %h", p.i, b);
+  end
+endmodule
+'''
+
+
 def check_writes(run):
     (run.work / 't.sv').write_text(IMPORTS + WRITES)
     for tier in ('vm', 'native'):
@@ -172,6 +200,10 @@ def check_writes(run):
     done = run('--uvm-dpi', 't.sv')
     assert warnings(done.stderr) == [WARNING.format(n, n) for n in ('top.l.i', 'top.y', 'top.t.s.a',
                                                                        'top.t.s.b')], done.stderr
+    (run.work / 't.sv').write_text(IMPORTS + PARTS)
+    done = run('--uvm-dpi', 't.sv')
+    assert done.stdout == '11 1 2 2\nf 00\n', done.stdout
+    assert warnings(done.stderr) == [WARNING.format(n, n) for n in ('top.p.i', 'top.b')], done.stderr
 
 
 def main():

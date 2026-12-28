@@ -483,6 +483,32 @@ endmodule
     assert not lines and (r.work / 'bytes.2.json').read_bytes() == first, lines
 
 
+def check_names(r):
+    """The instances that a run constructs have the names that they have without a loaded file."""
+    source = r.work / 'names.sv'
+    source.write_text("""module top;
+  class holder #(int W = 1);
+    int v;
+    covergroup cg; option.per_instance = 1; coverpoint v { bins b[2] = {[0:1]}; } endgroup
+    function new(int x); cg = new; v = x; cg.sample(); endfunction
+  endclass
+  covergroup plain with function sample(int v); coverpoint v { bins b[2] = {[0:1]}; } endgroup
+  initial begin
+    automatic holder #(1) p;
+    automatic holder #(2) q;
+    automatic plain r, s;
+    if ($test$plusargs("load")) $load_coverage_db("names.1.json");
+    p = new(0); q = new(1); p = new(1); r = new; s = new;
+    $display("%s %s %s %s", p.cg.option.name, q.cg.option.name, r.option.name, s.option.name);
+  end
+endmodule
+""")
+    names = 'top.holder#(1)::cg_1 top.holder#(2)::cg_0 top.plain_0 top.plain_1\n'
+    for loads in ([], ['+load']):
+        text, lines = r.run('names', source, *loads, out='names.1.json')
+        assert text == names and not lines, (loads, text, lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -500,7 +526,7 @@ def main():
         jobs += [('unconstructed', check_unconstructed), ('places', check_places),
                  ('written options', check_written_options),
                  ('faults', check_faults), ('other bins', check_other_bins),
-                 ('bytes', check_bytes)]
+                 ('bytes', check_bytes), ('names', check_names)]
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             list(pool.map(job, jobs))
 
