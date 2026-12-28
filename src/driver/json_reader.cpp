@@ -69,7 +69,7 @@ private:
         std::vector<std::string_view> names;
         names.reserve(members.size());
         for (const auto& member : members)
-            names.push_back(member.first);
+            names.push_back(member.name);
         std::ranges::sort(names);
         return std::ranges::adjacent_find(names) == names.end();
     }
@@ -184,8 +184,8 @@ private:
 const Json* Json::find(std::string_view name) const {
     const auto* members = std::get_if<Object>(&data);
     if (!members) return nullptr;
-    const auto at = std::ranges::find(*members, name, &Object::value_type::first);
-    return at == members->end() ? nullptr : &at->second;
+    const auto at = std::ranges::find(*members, name, &Member::name);
+    return at == members->end() ? nullptr : &at->value;
 }
 
 std::optional<std::uint64_t> Json::natural(std::uint64_t limit) const {

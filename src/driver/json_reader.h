@@ -17,19 +17,30 @@ struct Json {
         bool negative = false;
         std::uint64_t magnitude = 0;
     };
+    struct Member;
     using Array = std::vector<Json>;
-    using Object = std::vector<std::pair<std::string, Json>>;
+    using Object = std::vector<Member>;
     std::variant<std::nullptr_t, bool, Integer, double, std::string, Array, Object> data;
 
     /// The member of an object, or null.
     const Json* find(std::string_view name) const;
-    const std::string* text() const { return std::get_if<std::string>(&data); }
-    const Array* array() const { return std::get_if<Array>(&data); }
+    const std::string* text() const;
+    const Array* array() const;
     /// An integer from 0 to `limit`.
     std::optional<std::uint64_t> natural(std::uint64_t limit) const;
     /// A signed integer of 32 bits.
     std::optional<std::int32_t> int32() const;
 };
+
+/// A member of an object. Only code after this may use the data of a Json, as
+/// the functions of a vector need the whole type of its elements.
+struct Json::Member {
+    std::string name;
+    Json value;
+};
+
+inline const std::string* Json::text() const { return std::get_if<std::string>(&data); }
+inline const Json::Array* Json::array() const { return std::get_if<Array>(&data); }
 
 /// The value of a whole text, or nothing when it is not JSON, has two members
 /// of one name in an object, or nests deeper than 64 levels. A string that
