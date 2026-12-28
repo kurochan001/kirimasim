@@ -39,6 +39,7 @@ fixed_rows_order
 fixed_rows_ref
 fixed_rows_to_other_kind
 fixed_rows_two_dimensions
+force_port_net
 force_real
 fork_declaration
 intra_delay_array

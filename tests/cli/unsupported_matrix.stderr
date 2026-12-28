@@ -86,7 +86,6 @@ unsupported_matrix/fixed_rows_other_kind.sv:9:9: error: unsupported: conversion 
 unsupported_matrix/fixed_rows_real.sv:3:8: error: unsupported: fixed dynamic-array row with this size or element type (not implemented yet)
 unsupported_matrix/fixed_rows_real.sv:7:8: error: unsupported: fixed dynamic-array row with this size or element type (not implemented yet)
 unsupported_matrix/fixed_rows_real.sv:9:10: error: unsupported: fixed dynamic-array row with this size or element type (not implemented yet)
-unsupported_matrix/force_port_net.sv:8:11: error: unsupported: assign or force of a net connected through a port (not implemented yet)
 unsupported_matrix/force_unpacked_array.sv:12:5: error: unsupported: assignment to a whole unpacked array (not implemented yet)
 unsupported_matrix/force_unpacked_array.sv:15:5: error: unsupported: assignment to a whole unpacked array (not implemented yet)
 unsupported_matrix/force_unpacked_array.sv:19:5: error: unsupported: assignment to a whole unpacked array (not implemented yet)

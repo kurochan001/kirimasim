@@ -41,7 +41,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "tests" / "cli"
 NAME = "unsupported_matrix"
 # The version of the source-generation rules below. Raise it when sources change.
-VERSION = 23
+VERSION = 24
 # Historical inputs retained after their mechanisms become implemented.
 # Acceptance, stdout and diagnostics are checked by the CLI runner.
 ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_types", "alias_apart", "associative_display_p", "stream_with", "display_p", "port_inout_part", "net_port_meet_width_top", "net_port_meet_width_generate", "net_port_meet_width_instance", "net_port_meet_wired_top", "net_port_meet_wired_generate", "net_port_meet_wired_instance", "net_port_meet_tri0_top", "net_port_meet_tri0_generate", "net_port_meet_tri0_instance", "net_port_meet_array_top", "net_port_meet_array_generate", "net_port_meet_array_instance", "always_ff_expression", "disable_fork_block", "nonblocking_delay_index", "member_run_time_bit", "event_named_iff", "intra_delay_array", "fork_declaration",
@@ -57,6 +57,8 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "semaphore_variable", "sequence_declaration",
             # Commands of the host, run with --allow-system (20.17.1).
             "system_function",
+            # A force of a net that a port connects (10.6.2, 23.3.3).
+            "force_port_net",
             # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
             "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p", "fixed_rows_associative",
             "fixed_rows_order", "fixed_rows_two_dimensions",
