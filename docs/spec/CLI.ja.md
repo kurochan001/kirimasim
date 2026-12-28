@@ -265,7 +265,7 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 標準と異なる初期値、VPI を読み戻し時に使うには、ダンプを作るときにも
 対応する機能を有効にする。設計には生成時に有効だった三つの機能を記録する。
 
-両方の実行層で `--state=4`（既定）と、明示的な近似 `--state=2` を受理する。`--report-state-opt` は記憶域の判定と島ごとの評価回数を報告する。競合の探索には `--race-check=<n>`、`--race-seed=<n>`、`--race-nba` を使う（SCHEDULER_SPEC.md の 11 節）。`--public=<パターン>` と `--preserve=none|ports|all` で保持する名前やスロットを選ぶ。`--preserve=ports` はソースのコンパイル時に指定すると保存済みの設計に印が残る。
+両方の実行層で `--state=4`（既定）と、明示的な近似 `--state=2` を受理する。`--report-state-opt` は記憶域の判定と島ごとの評価回数を報告する。競合の探索には `--race-check=<n>`、`--race-seed=<n>`、`--race-nba` を使う（SCHEDULER_SPEC.md の 11 節）。`--public=<パターン>` と `--preserve=none|ports|all` で保持する名前やスロットを選ぶ。`--public` が名指すネットは、input や output のポートの手前のネットと分けておくので、C のコードからの force は、そのネットと先のネットにだけ見える（SCHEDULER_SPEC.md の 14.4 節。2026-12-28 に追加、メンテナの包括承認による。#451）。保存済みの設計ではポートの扱いが決まっているので、ソースのコンパイル時に指定する。`--preserve=ports` はソースのコンパイル時に指定すると保存済みの設計に印が残る。
 
 失敗した乱数化を扱う `--randomize-fail=warn|error` と、終了時に未完了のアサーション試行を扱う `--assert-incomplete=ignore|warn|fail` は P5 で追加する（2026-10-19 承認）。`--randomize-fail=error` では、失敗した `randomize()` は、`--cond-x=error` と同じく、設計の実行時のエラーとして実行を終える（終了コード 2）。既定の `warn` では警告 `kirima-randomize-failed` を出して 0 を返す（2026-12-03 承認。RANDOMIZE_SPEC.md）。制約の評価エラー（18.5.12）で失敗した呼び出しは、警告の代わりにエラーを報告し（`--fail-on-error` が数える）、0 を返す（SCHEDULER_SPEC.md の 16.2 節。2026-12-15 承認）。
 

@@ -203,7 +203,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--report-tier=<file>` | シミュレーション終了後、各 SIR プロセスの生成 C++ 呼び出し回数、VM への進入回数と実行命令数、生成できなかった理由を JSON Lines に出力します。通常実行での生成呼び出しは `native_calls`、`--tier-check` 中の生成呼び出しは `check_native_calls` です。レベル関数や融合した領域の中での評価は `native_calls` に含めず、`fused_evals` に数えます。[レポートの読み方](USER_MANUAL.ja.md#read-the-tier-report) |
 | `--report-fusion=<file>` | 1 回の実行後に、融合領域の実行と通常経路への切り替えを版付きの JSON に記録します。構文解析、SIR の出力、競合探索とは併用できません。 |
 | `--cxx=<実行ファイル>`・`--cache-dir=<ディレクトリ>` | ネイティブコンパイラと生成モジュールのキャッシュを選びます。 |
-| `--public=<パターン>`・`--preserve=none`・`ports`・`all` | 一致する名前を公開するか、保持する信号を選びます。`--preserve=ports` はソースのコンパイル時に指定し、保存済み SIR にその印を残します。 |
+| `--public=<パターン>`・`--preserve=none`・`ports`・`all` | 一致する名前を公開するか、保持する信号を選びます。`--public` で名指したネットを C のコードから force しても、ポートの手前のネットには見えません。`--preserve=ports` はソースのコンパイル時に指定し、保存済み SIR にその印を残します。 |
 | `--race-check=<n>`・`--race-seed=<n>`・`--race-nba` | イベントの順序を変えて競合を探索します。シードを指定でき、NBA の順序も探索対象に加えられます。 |
 
 ### 実行と資源の上限

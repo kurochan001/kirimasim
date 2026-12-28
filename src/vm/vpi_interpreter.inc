@@ -932,6 +932,7 @@ bool prepareVpi() {
         info.binding.netWritable = declaration.netWritable;
         info.binding.atomic = slot.kind == sir::SlotKind::Nettype;
         info.netType = vpiKindOf(declaration.slot);
+        info.throughPort = declaration.throughPort;
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
         info.binding.rootWidth = info.type.width;
         for (const auto& dim : slot.dims)

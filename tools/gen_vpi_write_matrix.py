@@ -48,6 +48,9 @@ SHAPES = {
     'records': ('record', '[1:0]', 8, ['[1].a', '[1].p', '[0].a', '[0].p'],
                 [('[1].p', '[1].p', (), 8), ('[0].a[2]', '[0].a', (2,), 1),
                  ('[1].a[6:1]', None, (), 6), ('[0].p.l', '[0].p.l', (), 1)])}
+# With the drivers 'port', a write to n also shows on the port that drives it
+# (SCHEDULER_SPEC.md 14.4). tests/cli/run_c_force_tests.py checks the warning.
+BESIDES = ('kirimasim: warning: what C code writes to the net top.n also shows ',)
 # The net, and the ways it is driven by x and y.
 DRIVERS = {
     'one': ('wire', ['assign {n} = {x};']),

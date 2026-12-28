@@ -16,6 +16,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -999,6 +1000,16 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     return -1;
 }
 
+/// Whether a name matches a pattern of --public; empty with no such option.
+std::function<bool(std::string_view)> isPublic(const Options& o) {
+    if (o.publicNames.empty()) return {};
+    return [&patterns = o.publicNames](std::string_view name) {
+        return std::ranges::any_of(patterns, [&](const auto& pattern) {
+            return kirimasim::kernel::globMatch(pattern, name);
+        });
+    };
+}
+
 std::vector<kirimasim::front::ForeignRoutine>
 foreignDeclarations(kirimasim::kernel::Context& context) {
     std::vector<kirimasim::front::ForeignRoutine> out;
@@ -1286,7 +1297,8 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
          .timingChecks = o.timingChecks,
          .negativeTimingChecks = o.negativeTimingChecks,
          .vpiDelays = o.vpiDelays,
-         .pulses = o.pulses},
+         .pulses = o.pulses,
+         .isPublic = isPublic(o)},
         startup);
     if (status != kExitOk) return status;
     report.observe(compiled);
@@ -1319,7 +1331,8 @@ int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResul
                       .timingChecks = o.timingChecks,
                       .negativeTimingChecks = o.negativeTimingChecks,
                       .vpiDelays = o.vpiDelays,
-                      .pulses = o.pulses});
+                      .pulses = o.pulses,
+                      .isPublic = isPublic(o)});
     report.observe(compiled);
     std::fputs(compiled.diagnostics.c_str(), stderr);
     if (!compiled.verifyErrors.empty()) {
@@ -1387,11 +1400,9 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     }
     if (!o.publicNames.empty() || o.preserve == Options::Preserve::All) {
         auto marked = std::move(*verified).release();
+        const auto named = isPublic(o);
         for (const auto& name : marked.names)
-            if (o.preserve == Options::Preserve::All ||
-                std::ranges::any_of(o.publicNames, [&](const auto& pattern) {
-                    return kirimasim::kernel::globMatch(pattern, name.path);
-                })) {
+            if (o.preserve == Options::Preserve::All || (named && named(name.path))) {
                 marked.slots[name.slot.index()].flags |= kirimasim::sir::kObservable;
                 marked.slots[kirimasim::sir::physicalSlot(marked, name.slot).index()].flags |=
                     kirimasim::sir::kObservable;

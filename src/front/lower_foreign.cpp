@@ -495,6 +495,7 @@ void Lowerer::buildForeignReflection() {
             continue;
         structures.emplace(storedName(*value, slot), value);
     }
+    const auto through = netsThroughPorts();
     for (const auto& name : design_.names) {
         const auto found = symbols.find(name.path);
         const auto whole = found == symbols.end() ? structures.find(name.path) : structures.end();
@@ -513,6 +514,9 @@ void Lowerer::buildForeignReflection() {
                           !(isNettypeNet(symbol) &&
                             isAggregate(symbol.as<ast::NetSymbol>().netType.getDataType()));
         reflectDeclaration(row, symbol);
+        if (const auto* net = symbol.as_if<ast::NetSymbol>())
+            row.throughPort = through.contains(net) ||
+                              partsThroughPorts_.contains(sir::physicalSlot(design_, name.slot));
         if (whole != structures.end()) {
             row.slot = sir::kNone;
             row.netWritable = symbol.kind == ast::SymbolKind::Net && !isNettypeNet(symbol);

@@ -8,6 +8,10 @@
 // names the receiving net. A port that carries values both ways, an inout
 // one or a directed one whose receiving net has another driver (23.3.3.1), is
 // one net, which a force overrides under every name.
+//
+// A net that --public names may be forced by C code, so it is as one that a
+// force statement names. Which other nets C code will force is not known here:
+// netsThroughPorts() gives those on which such a force cannot be shown alone.
 #include <algorithm>
 #include <cstddef>
 #include <map>
@@ -90,10 +94,12 @@ private:
 /// What drives the nets of a design besides the ports, and its instances.
 struct Drivers : ast::ASTVisitor<Drivers, ast::VisitFlags::Symbols> {
     std::vector<const ast::InstanceSymbol*> instances;
+    std::vector<const ast::NetSymbol*> nets;
     std::vector<const ast::NetSymbol*> driven;
     std::vector<const ast::NetSymbol*> pathOutputs;
 
     void handle(const ast::NetSymbol& net) {
+        nets.push_back(&net);
         if (net.getInitializer() != nullptr) driven.push_back(&net);
     }
     void handle(const ast::ContinuousAssignSymbol& assign) {
@@ -132,45 +138,11 @@ const ast::NetSymbol* wholeNet(const ast::Expression& e) {
     return symbol != nullptr ? symbol->as_if<ast::NetSymbol>() : nullptr;
 }
 
-}  // namespace
-
-void Lowerer::noteForce(const ast::ProceduralAssignStatement& force) {
-    const auto* assignment = force.assignment.as_if<ast::AssignmentExpression>();
-    if (!force.isForce || assignment == nullptr) return;
-    std::vector<const ast::NetSymbol*> nets;
-    namedNets(assignment->left(), nets);
-    forcedNets_.insert(nets.begin(), nets.end());
-}
-
-void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
-    if (forcedNets_.empty()) return;
-    Drivers found;
-    root.visit(found);
-    // A member of a virtual interface stands for that net of each instance
-    // of the interface that the handle may name (25.9).
-    std::set<const ast::InstanceBodySymbol*> bodies;
-    for (const auto* instance : found.instances)
-        bodies.insert(&instance->body);
-    std::vector<const ast::NetSymbol*> members;
-    for (const auto* net : forcedNets_) {
-        const auto* scope = net->getParentScope();
-        const auto* body =
-            scope != nullptr ? scope->asSymbol().as_if<ast::InstanceBodySymbol>() : nullptr;
-        if (body == nullptr || bodies.contains(body)) continue;
-        for (const auto* instance : found.instances)
-            if (&instance->getDefinition() == &body->getDefinition())
-                if (const auto* member = instance->body.find(net->name); member != nullptr)
-                    if (const auto* same = member->as_if<ast::NetSymbol>()) members.push_back(same);
-    }
-    forcedNets_.insert(members.begin(), members.end());
-
-    Groups groups;
-    for (const auto* net : forcedNets_)
-        groups.force(*net);
-    for (const auto* net : found.driven)
-        groups.drive(*net);
-    // A directed port between two whole nets carries the value of the one to
-    // the other.
+/// Which nets of a design are one by their ports, and which take the value of
+/// another through a port that carries it one way.
+struct PortFlow : Drivers {
+    /// A directed port between two whole nets carries the value of the one to
+    /// the other.
     struct Carry {
         const ast::PortConnection* port;
         std::size_t from;
@@ -178,16 +150,33 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
         bool path;    ///< Out of the cell of a module path.
         bool pulled;  ///< To a net whose kind has a value or a charge of its own.
     };
+    Groups groups;
+    std::vector<Carry> carries;
+    /// The ports that carry values both ways, with one of their nets.
+    std::vector<std::pair<const ast::PortConnection*, std::size_t>> both;
+
+    explicit PortFlow(const ast::RootSymbol& root) {
+        root.visit(static_cast<Drivers&>(*this));
+        connect();
+        coerce();
+    }
+
+private:
+    void connect();
+    void coerce();
+};
+
+void PortFlow::connect() {
+    for (const auto* net : driven)
+        groups.drive(*net);
     const auto pulled = [](const ast::NetSymbol& net) {
         const auto kind = netKindOf(net);
         return kind == sir::SlotKind::Tri0 || kind == sir::SlotKind::Tri1 ||
                kind == sir::SlotKind::Supply0 || kind == sir::SlotKind::Supply1 ||
                kind == sir::SlotKind::Trireg;
     };
-    const std::set<const ast::NetSymbol*> paths(found.pathOutputs.begin(), found.pathOutputs.end());
-    std::vector<Carry> carries;
-    std::vector<std::pair<const ast::PortConnection*, std::size_t>> both;
-    for (const auto* child : found.instances)
+    const std::set<const ast::NetSymbol*> paths(pathOutputs.begin(), pathOutputs.end());
+    for (const auto* child : instances)
         for (const auto* conn : child->getPortConnections()) {
             const auto* ext = conn->getExpression();
             if (ext == nullptr) continue;
@@ -199,11 +188,11 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
             const bool in = port != nullptr && port->direction == ast::ArgumentDirection::In;
             if (inner == nullptr || outer == nullptr || portPart(*port) != nullptr) {
                 // Another connection drives what its value goes to.
-                std::vector<const ast::NetSymbol*> nets;
-                if (!in) namedNets(place, nets);
+                std::vector<const ast::NetSymbol*> given;
+                if (!in) namedNets(place, given);
                 if (inner != nullptr && port->direction != ast::ArgumentDirection::Out)
-                    nets.push_back(inner);
-                for (const auto* net : nets)
+                    given.push_back(inner);
+                for (const auto* net : given)
                     groups.drive(*net);
                 continue;
             }
@@ -218,6 +207,9 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
                 both.emplace_back(conn, a);
             }
         }
+}
+
+void PortFlow::coerce() {
     // A port whose receiving net has another driver carries values both ways
     // (23.3.3.1), so its nets are one; this may give a further port another
     // driver.
@@ -238,7 +230,56 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
     for (const auto& carry : carries)
         if (groups.root(carry.from) == groups.root(carry.to))
             both.emplace_back(carry.port, carry.to);
-    for (const auto& [port, net] : both)
+}
+
+}  // namespace
+
+void Lowerer::noteForce(const ast::ProceduralAssignStatement& force) {
+    const auto* assignment = force.assignment.as_if<ast::AssignmentExpression>();
+    if (!force.isForce || assignment == nullptr) return;
+    std::vector<const ast::NetSymbol*> nets;
+    namedNets(assignment->left(), nets);
+    forcedNets_.insert(nets.begin(), nets.end());
+}
+
+bool Lowerer::publicNet(const ast::NetSymbol& net) {
+    if (!isPublic_) return false;
+    const auto path = net.getHierarchicalPath();
+    if (isPublic_(path)) return true;
+    if (!recordElement(net.getType()).has_value()) return false;
+    std::vector<Leaf> leaves;
+    structLeaves(net.getType(), "", leaves);
+    return std::ranges::any_of(leaves,
+                               [&](const Leaf& leaf) { return isPublic_(path + leaf.path); });
+}
+
+void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
+    if (forcedNets_.empty() && !isPublic_) return;
+    PortFlow flow(root);
+    for (const auto* net : flow.nets)
+        if (publicNet(*net)) forcedNets_.insert(net);
+    // A member of a virtual interface stands for that net of each instance
+    // of the interface that the handle may name (25.9).
+    std::set<const ast::InstanceBodySymbol*> bodies;
+    for (const auto* instance : flow.instances)
+        bodies.insert(&instance->body);
+    std::vector<const ast::NetSymbol*> members;
+    for (const auto* net : forcedNets_) {
+        const auto* scope = net->getParentScope();
+        const auto* body =
+            scope != nullptr ? scope->asSymbol().as_if<ast::InstanceBodySymbol>() : nullptr;
+        if (body == nullptr || bodies.contains(body)) continue;
+        for (const auto* instance : flow.instances)
+            if (&instance->getDefinition() == &body->getDefinition())
+                if (const auto* member = instance->body.find(net->name); member != nullptr)
+                    if (const auto* same = member->as_if<ast::NetSymbol>()) members.push_back(same);
+    }
+    forcedNets_.insert(members.begin(), members.end());
+
+    auto& groups = flow.groups;
+    for (const auto* net : forcedNets_)
+        groups.force(*net);
+    for (const auto& [port, net] : flow.both)
         if (groups.forced(groups.root(net))) joinedPorts_.insert(port);
     // A force shows on the nets that are one with the forced net and after
     // it. One of z leaves a net with a pull, a supply or a charge at that,
@@ -248,7 +289,7 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
         shown.insert(groups.of(*net));
     for (bool grew = true; grew;) {
         grew = false;
-        for (const auto& carry : carries) {
+        for (const auto& carry : flow.carries) {
             const auto from = groups.root(carry.from);
             const auto to = groups.root(carry.to);
             if (from == to || carry.path || separatePorts_.contains(carry.port)) continue;
@@ -260,6 +301,19 @@ void Lowerer::separateForcedPorts(const ast::RootSymbol& root) {
             }
         }
     }
+}
+
+std::set<const ast::NetSymbol*> Lowerer::netsThroughPorts() const {
+    PortFlow flow(*root_);
+    std::set<std::size_t> given;
+    for (const auto& carry : flow.carries)
+        if (flow.groups.root(carry.from) != flow.groups.root(carry.to) && !carry.path &&
+            mergedPorts_.contains(carry.port))
+            given.insert(flow.groups.root(carry.to));
+    std::set<const ast::NetSymbol*> nets;
+    for (const auto* net : flow.nets)
+        if (given.contains(flow.groups.of(*net))) nets.insert(net);
+    return nets;
 }
 
 void Lowerer::relayPort(sir::ProcessId carrier,

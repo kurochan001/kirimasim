@@ -6547,6 +6547,11 @@ std::vector<VerifyError> verify(const Design& design) {
              (object.slot == kNone || object.slot.index() >= design.slots.size() ||
               design.slot(object.slot).kind == SlotKind::Var)))
             errors.push_back({"foreign objects", "invalid instance or net property"});
+        if (object.throughPort &&
+            (object.slot == kNone ? object.members.empty()
+                                  : object.slot.index() >= design.slots.size() ||
+                                        design.slot(object.slot).kind == SlotKind::Var))
+            errors.push_back({"foreign objects", "only a net takes its value through a port"});
         if (object.virtualMethod && object.scopeKind != ForeignScopeKind::Task &&
             object.scopeKind != ForeignScopeKind::Function)
             errors.push_back({"foreign objects", "invalid virtual method"});

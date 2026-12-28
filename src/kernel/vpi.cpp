@@ -474,6 +474,15 @@ bool Vpi::Impl::wholeElement(const SlotBits& at) const {
     return at.lsb == 0 && (at.width == 0 || at.slot.index() >= context.store().size() ||
                            at.width == context.store().layout(at.slot).width);
 }
+std::string Vpi::Impl::declaredName(std::string name) const {
+    for (auto part = name;;) {
+        const auto found = firstNamed.find(part);
+        if (found != firstNamed.end() && objects[found->second]->kind == Kind::Object) return part;
+        const auto end = part.find_last_of(".[");
+        if (end == std::string::npos) return name;
+        part.resize(end);
+    }
+}
 /// Whether VPI writes a net through an object.
 bool Vpi::Impl::writesNet(const VpiObjectInfo& target) const {
     const auto& binding = target.binding;
@@ -654,6 +663,14 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         if (result.error != StrengthError::None) {
             fail("unsupported or failed VPI physical net write");
             return false;
+        }
+        if (target.throughPort && kind != NetWriteKind::Release &&
+            shownBefore.insert(binding.slot.slot.index()).second) {
+            const auto net = declaredName(target.name);
+            context.output().message("kirimasim: warning: what C code writes to the net " + net +
+                                     " also shows on the net before its port; compile with "
+                                     "--public=" +
+                                     net + " to keep the two apart");
         }
         return wasEnding || !scheduler.ending();
     }

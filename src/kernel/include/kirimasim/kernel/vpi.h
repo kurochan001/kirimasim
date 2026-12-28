@@ -258,6 +258,9 @@ struct VpiObjectInfo {
     VpiInterconnect interconnect;
     /// The vpiNetType of what a net is one with (23.3.3.7), 0 if not known.
     int netType = 0;
+    /// A net that is one with the net before its port, where a value written
+    /// here shows too.
+    bool throughPort = false;
     /// To the element that is so many further in an array.
     void advance(std::uint32_t elements, bool inUnion) noexcept {
         if (inUnion) {

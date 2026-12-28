@@ -218,7 +218,7 @@ The default is the four-state VM with static islands enabled. Source input and a
 | `--report-tier=<file>` | After simulation, write per-process generated C++ calls, VM entries, VM instructions and code generation fallback reasons to JSON Lines. `native_calls` counts actual generated calls. `fused_evals` counts evaluations inside a level function or a fused region, which `native_calls` leaves out. `check_native_calls` counts generated calls during `--tier-check`. [Reading the report](USER_MANUAL.md#read-the-tier-report) |
 | `--report-fusion=<file>` | Write a versioned JSON report of fused regions and fallback after one simulation. Incompatible with parsing, SIR dumps and race exploration. |
 | `--cxx=<executable>`, `--cache-dir=<directory>` | Select the native compiler and the generated-module cache. |
-| `--public=<pattern>`, `--preserve=none`, `ports` or `all` | Mark matching names or select signals to retain. Apply `--preserve=ports` at source compilation so the saved SIR retains the marks. |
+| `--public=<pattern>`, `--preserve=none`, `ports` or `all` | Mark matching names or select signals to retain. A force that C code makes of a net named by `--public` does not show on the net before its port. Apply `--preserve=ports` at source compilation so the saved SIR retains the marks. |
 | `--race-check=<n>`, `--race-seed=<n>`, `--race-nba` | Explore alternative event orders, set the seed and optionally include NBA ordering. |
 
 ### Execution and resource limits

@@ -445,7 +445,7 @@ public:
         : sm_(sm), analysis_(analysis), precision_(precision), codeKinds_(options.codeKinds),
           codeScopes_(options.codeScopes), condX_(options.condX), initValues_(options.initValues),
           timingChecks_(options.timingChecks), negativeTimingChecks_(options.negativeTimingChecks),
-          vpiDelays_(options.vpiDelays), pulses_(options.pulses) {}
+          vpiDelays_(options.vpiDelays), pulses_(options.pulses), isPublic_(options.isPublic) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -4040,8 +4040,13 @@ private:
     std::map<const ast::NetSymbol*, const ast::NetSymbol*> collapsedDelays_;
     void collapseDelays(const ast::RootSymbol& root);
 
+    /// The names that C code may force (CompileOptions).
+    std::function<bool(std::string_view)> isPublic_;
+    /// Whether such a name is that of a net, or of a member of it.
+    bool publicNet(const ast::NetSymbol& net);
     /// The nets that force statements name, a member of a virtual interface
-    /// as that net of each instance (scanDisables, separateForcedPorts).
+    /// as that net of each instance, and those that C code may force
+    /// (scanDisables, separateForcedPorts).
     std::set<const ast::NetSymbol*> forcedNets_;
     /// The directed ports between whole nets that stay continuous
     /// assignments, as a force would otherwise show on the net that gives
@@ -4053,6 +4058,11 @@ private:
     std::optional<std::set<sir::SlotId>> forcedSlots_;
     void noteForce(const ast::ProceduralAssignStatement& force);
     void separateForcedPorts(const ast::RootSymbol& root);
+    /// The nets that take their value from another net through an input or
+    /// output port and are one net with it: a force of theirs shows there too.
+    std::set<const ast::NetSymbol*> netsThroughPorts() const;
+    /// The same of the parts of nets that ports join (connectPartialNetPorts).
+    std::set<sir::SlotId> partsThroughPorts_;
     /// Whether the net of a slot is one of forcedNets_, so that its ports
     /// have been looked at.
     bool forceNoted(sir::SlotId physical);

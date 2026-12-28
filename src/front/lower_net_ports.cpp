@@ -306,6 +306,13 @@ void Lowerer::connectPartialNetPorts() {
         if (const auto at = sir::physicalSlot(design_, sir::SlotId{s});
             (design_.slots[s].flags & sir::kForceTarget) != 0 && !delayed.contains(at))
             forced.insert(at);
+    // What C code may force is kept apart as well (--public).
+    auto apart = forced;
+    if (isPublic_)
+        for (const auto& name : design_.names)
+            if (const auto at = sir::physicalSlot(design_, name.slot);
+                !delayed.contains(at) && isPublic_(name.path))
+                apart.insert(at);
     // The bits that alias statements join are the same physical bits
     // (10.11). A force on one of them would override the drivers of all of
     // them, which an identity edge does not do (MOS/port contract 5), so a
@@ -328,6 +335,7 @@ void Lowerer::connectPartialNetPorts() {
         std::vector<std::pair<sir::SlotRange, sir::SlotRange>> pairs;
         bool active = false;
         bool driven = false;  ///< A load port with a driver inside.
+        bool oneWay = false;  ///< A directed port that nothing drives against its direction.
         bool relay = false;   ///< A directed port that a force keeps apart.
     };
     // P6 M6 step 4: the bits that something drives besides a load port's
@@ -453,15 +461,14 @@ void Lowerer::connectPartialNetPorts() {
         // A force on a net of another directed port shows after the port and
         // not before it (SCHEDULER_SPEC.md 14.4): the port carries the value
         // and its strength one way, and joins nothing.
-        candidate.relay =
+        candidate.oneWay =
             !inout && port.load == nullptr &&
-            std::ranges::any_of(candidate.pairs,
-                                [&](auto& pair) {
-                                    return forced.contains(pair.first.slot) ||
-                                           forced.contains(pair.second.slot);
-                                }) &&
             std::ranges::none_of(candidate.pairs, [&](const auto& pair) {
                 return drivenBeside(port.output ? pair.second : pair.first, port.carrier);
+            });
+        candidate.relay =
+            candidate.oneWay && std::ranges::any_of(candidate.pairs, [&](const auto& pair) {
+                return apart.contains(pair.first.slot) || apart.contains(pair.second.slot);
             });
         candidates.push_back(std::move(candidate));
     }
@@ -563,6 +570,9 @@ void Lowerer::connectPartialNetPorts() {
     for (const auto& candidate : candidates) {
         if (!candidate.active || candidate.relay) continue;
         if (candidate.port->carrier != sir::kNone) carriers.insert(candidate.port->carrier);
+        if (candidate.oneWay)
+            for (const auto& [inner, outer] : candidate.pairs)
+                partsThroughPorts_.insert(candidate.port->output ? outer.slot : inner.slot);
         for (const auto& [inner, outer] : candidate.pairs)
             unite({inner.slot, inner.firstElem, inner.lsb},
                   {outer.slot, outer.firstElem, outer.lsb});

@@ -680,6 +680,8 @@ struct Vpi::Impl {
     vpiHandle objectMember(std::uint64_t token, std::uint32_t row, vpiHandle prefix);
     /// The member that a name behind a class variable stands for.
     vpiHandle memberNamed(vpiHandle variable, std::string_view name);
+    /// The name of the declaration that an object is, or is a part of.
+    std::string declaredName(std::string name) const;
     /// The class variable, the virtual interface or the clocking block before the
     /// name of an object in the source (37.61).
     vpiHandle prefixOf(vpiHandle);
@@ -791,6 +793,9 @@ struct Vpi::Impl {
     std::string version, message, code, scratch, registrationMessage;
     std::string channelName;
     bool errorPending = false, resourceFailure = false;
+    /// The nets of which the warning for a net that is one with the net before
+    /// its port has been given (VpiObjectInfo::throughPort).
+    std::set<std::uint32_t> shownBefore;
     ValueStorage values;
     // Kept apart from scalar query results and callback conversion buffers.
     struct ArrayStorage {

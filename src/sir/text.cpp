@@ -501,6 +501,7 @@ std::string toText(const Design& d) {
                              : " vector") +
             variableText(object.variable) + (object.cell ? " cell" : "") +
             (object.automatic ? " automatic" : "") + (object.expanded ? " expanded" : "") +
+            (object.throughPort ? " through-port" : "") +
             (object.parameter == kNone
                  ? ""
                  : " parameter #c" + std::to_string(object.parameter.index())) +

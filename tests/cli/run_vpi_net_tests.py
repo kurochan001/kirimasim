@@ -58,7 +58,7 @@ def main():
             output=ran.stdout==row['expected_stdout']
             if row['category']=='dump-phase':
                 output=ran.stdout.startswith(row['expected_stdout']) and ' net-write\n' in ran.stdout and 'runtime\n' not in ran.stdout
-            good=ran.returncode==row['expected_exit'] and output and not diagnostics
+            good=ran.returncode==row['expected_exit'] and output and diagnostics==row['expected_warning']
             if not good:raise AssertionError(f"{row['name']}: exit={ran.returncode} expected={row['expected_exit']}\nexpected={row['expected_stdout']!r}\nactual={ran.stdout[:4096]!r}\n{diagnostics[:4096]}")
             records.append(dict(name=row['name'],source_sha256=hashlib.sha256(row['source'].encode()).hexdigest(),
                                 category=row['category'],check='passed',exit=ran.returncode,

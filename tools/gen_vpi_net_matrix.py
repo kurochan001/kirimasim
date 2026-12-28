@@ -9,11 +9,12 @@ from pathlib import Path
 from vpi_net_write_probe import cases as inventory, op
 
 
-def record(name, source, expected, *, category='execution', status=0, options=()):
+def record(name, source, expected, *, category='execution', status=0, options=(), warning=''):
     if not source.startswith('`timescale'):
         source = '`timescale 1ns/1ns\n' + source
     return dict(name=name, source=source, expected_stdout=expected,
-                expected_exit=status, category=category, options=list(options))
+                expected_exit=status, category=category, options=list(options),
+                expected_warning=warning)
 
 
 def steps(width, mode, bits=None, named=False):
@@ -34,7 +35,11 @@ def steps(width, mode, bits=None, named=False):
 def cases():
     for old in inventory():
         if old['expected_stdout'] is not None:
-            yield record(old['name'],old['source'],old['expected_stdout'])
+            # Its net n is one net with the output port that drives it.
+            yield record(old['name'],old['source'],old['expected_stdout'],
+                         warning='' if old['name']!='port_alias_release' else
+                         'kirimasim: warning: what C code writes to the net top.n also shows on the '
+                         'net before its port; compile with --public=top.n to keep the two apart')
         elif old['name']=='passive_deposit_boundary':
             yield record(old['name'],old['source'],
                          'op 1 error=3 event=0 now=0\ndeposited 0 0\nafter 0 0\n',

@@ -1636,6 +1636,9 @@ struct ForeignObject {
     bool cell = false;
     bool automatic = false;
     bool expanded = false;
+    /// A net that is one net with the one before the input or output port that
+    /// gives its value: what C code writes to it shows there too (3.5).
+    bool throughPort = false;
     std::vector<ForeignPort> ports;
     std::vector<ForeignAttribute> attributes;
     std::vector<ArrayDim> packedRanges;

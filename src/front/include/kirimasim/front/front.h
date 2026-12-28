@@ -7,9 +7,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "kirimasim/sir/design.h"
@@ -168,6 +170,9 @@ struct CompileOptions {
     /// $sdf_annotate.
     bool vpiDelays = false;
     PulseOptions pulses;
+    /// --public (CLI.md 2.3): the names that C code may force, whose ports are
+    /// kept apart as those of a force statement are (SCHEDULER_SPEC.md 14.4).
+    std::function<bool(std::string_view)> isPublic;
 };
 /// Parses and elaborates with slang, then lowers the design to SIR and runs
 /// the verifier. `args` are slang command-line arguments: files and options
