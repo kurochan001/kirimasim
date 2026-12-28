@@ -482,35 +482,23 @@ void Lowerer::buildForeignReflection() {
         }
     }
     std::map<std::string, const ast::Symbol*> symbols;
-    for (const auto& [symbol, slot] : slots_) {
-        if (!symbol->isValue()) continue;
-        const auto& storage = design_.slot(slot);
-        if (design_.instance(storage.instance).kind == sir::InstanceKind::Checker) continue;
-        const bool unit = design_.instance(storage.instance).kind == sir::InstanceKind::Unit;
-        // Variables of blocks without a name can share one path; the storage of
-        // each has its own name.
-        auto path = symbol->getHierarchicalPath();
-        const auto* parent = symbol->getParentScope();
-        const bool block = parent != nullptr && parent->asSymbol().name.empty() &&
-                           parent->asSymbol().kind == ast::SymbolKind::StatementBlock;
-        if (unit || (block && storage.name.starts_with(path + "~"))) path = storage.name;
-        symbols.emplace(std::move(path), symbol);
-    }
-    // The declarations whose members have storage, by their first slot.
-    std::map<sir::SlotId, const ast::ValueSymbol*> structures;
+    for (const auto& [symbol, slot] : slots_)
+        if (symbol->isValue() &&
+            design_.instance(design_.slot(slot).instance).kind != sir::InstanceKind::Checker)
+            symbols.emplace(storedName(symbol->as<ast::ValueSymbol>(), slot), symbol);
+    // The declarations whose members have storage, by the name of the first.
+    std::map<std::string, const ast::ValueSymbol*> structures;
     for (const auto& [symbol, slot] : structSlots_) {
         const auto* value = symbol->as_if<ast::ValueSymbol>();
         if (value == nullptr || !inLeaves(value->getType()) ||
             design_.instance(design_.slot(slot).instance).kind == sir::InstanceKind::Checker)
             continue;
-        structures.emplace(slot, value);
+        structures.emplace(storedName(*value, slot), value);
     }
     for (const auto& name : design_.names) {
         const auto found = symbols.find(name.path);
-        const auto whole = found == symbols.end() ? structures.find(name.slot) : structures.end();
-        if (found == symbols.end() &&
-            (whole == structures.end() || design_.slot(name.slot).name != name.path))
-            continue;
+        const auto whole = found == symbols.end() ? structures.find(name.path) : structures.end();
+        if (found == symbols.end() && whole == structures.end()) continue;
         const auto& symbol =
             whole == structures.end() ? found->second->as<ast::ValueSymbol>() : *whole->second;
         if (interconnects_.contains(&symbol)) continue;
@@ -528,8 +516,7 @@ void Lowerer::buildForeignReflection() {
         if (whole != structures.end()) {
             row.slot = sir::kNone;
             row.netWritable = symbol.kind == ast::SymbolKind::Net && !isNettypeNet(symbol);
-            const auto whole_ = structureName(symbol, name.slot);
-            reflectStructure(row, symbol.getType(), whole_, {}, name.slot);
+            reflectStructure(row, symbol.getType(), objectName(symbol, name.slot), {}, name.slot);
             continue;
         }
         if (symbol.kind == ast::SymbolKind::Net)
@@ -600,15 +587,36 @@ void Lowerer::reflectInterconnect(const InterconnectNet& net) {
         row.packedRanges.push_back({row.left, row.right});
     reflect(std::move(row));
 }
-/// The name of a variable whose members have the storage, the first of them
-/// `first`: "<variable>.<member>", and "~2" and so on for a later variable of
-/// the same full name (SIR_SPEC.md 3.1).
-std::string Lowerer::structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
+namespace {
+/// What follows the name of a variable in that of its first member with storage.
+std::string memberSuffix(const ast::Type& type) {
+    if (!inLeaves(type)) return {};
     std::vector<Leaf> leaves;
-    structLeaves(symbol.getType(), "", leaves);
-    auto name = sir::reflectedName(design_, first);
-    const auto& member = leaves.front().path;
-    return name.erase(name.rfind(member), member.size());
+    structLeaves(type, "", leaves);
+    return leaves.front().path;
+}
+}  // namespace
+/// The row of design_.names of a declaration, or of its first member with
+/// storage (SIR_SPEC.md 3.1). Declarations that ports join share their storage,
+/// and each has a name of its own.
+std::string Lowerer::storedName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
+    const auto& storage = design_.slot(first);
+    if (design_.instance(storage.instance).kind == sir::InstanceKind::Unit) return storage.name;
+    // Variables of blocks without a name can share one path; the storage of
+    // each has its own name, "~2" and so on for a later one.
+    const auto path = symbol.getHierarchicalPath();
+    const auto* parent = symbol.getParentScope();
+    const bool block = parent != nullptr && parent->asSymbol().name.empty() &&
+                       parent->asSymbol().kind == ast::SymbolKind::StatementBlock;
+    return block && storage.name.starts_with(path + "~") ? storage.name
+                                                         : path + memberSuffix(symbol.getType());
+}
+/// The name in VPI of a declaration with that storage.
+std::string Lowerer::objectName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
+    auto name = storedName(symbol, first);
+    if (name == design_.slot(first).name) name = sir::reflectedName(design_, first);
+    const auto member = memberSuffix(symbol.getType());
+    return name.erase(name.size() - member.size());
 }
 /// Whether a VPI object can stand for storage of a type.
 bool Lowerer::reflectable(const sir::Type& type) {
@@ -717,8 +725,9 @@ std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
     if (id == sir::kNone ||
         design_.instance(design_.slot(id).instance).kind == sir::InstanceKind::Checker)
         return {};
-    if (first != structSlots_.end()) return structureName(*value, id);
-    return reflectable(design_.slot(id).type) ? sir::reflectedName(design_, id) : std::string{};
+    return first != structSlots_.end() || reflectable(design_.slot(id).type)
+               ? objectName(*value, id)
+               : std::string{};
 }
 namespace {
 /// Whether an expression selects from a class object, a container or a string,

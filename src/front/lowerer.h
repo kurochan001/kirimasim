@@ -460,8 +460,8 @@ public:
     std::uint32_t reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
                                    const std::string& name, std::vector<sir::ArrayDim> dims,
                                    sir::SlotId first, std::uint32_t containers = 0);
-    /// The name in VPI of a variable of a structure type, by its first slot.
-    std::string structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const;
+    std::string storedName(const ast::ValueSymbol& symbol, sir::SlotId first) const;
+    std::string objectName(const ast::ValueSymbol& symbol, sir::SlotId first) const;
     std::string wholeObject(const ast::Symbol& symbol) const;
     static bool reflectable(const sir::Type& type);
     sir::ForeignObject* reflected(const std::string& name);

@@ -549,7 +549,7 @@ private:
                                       ? sir::reflectedName(l_.design_, slot->second)
                                   : structure != l_.structSlots_.end() && value != nullptr &&
                                           inLeaves(value->getType())
-                                      ? l_.structureName(*value, structure->second)
+                                      ? l_.objectName(*value, structure->second)
                                       : l_.foreignPath(symbol);
         } else if (classAround(symbol) != nullptr)
             row = classMember(symbol, type);

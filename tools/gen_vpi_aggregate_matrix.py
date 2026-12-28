@@ -322,6 +322,11 @@ PLACES = {
                  lambda t: netted(t) and (t.unpacked or named(t)), True),
     'input': Place('{v}; child u(v);', 'top.u.x', 'v',
                    lambda t: netted(t) and (t.unpacked or named(t)), True),
+    # Two nets that a port makes one, and each is found in its own scope.
+    'before': Place('{v}; wire {d}; assign x = v; child u(x);', 'top.x', 'v',
+                    lambda t: netted(t) and (t.unpacked or named(t)), True),
+    'behind': Place('{v}; wire {w}; assign w = v; child u(w);', 'top.u.x', 'v',
+                    lambda t: netted(t) and (t.unpacked or named(t)), True),
     'nettype': Place('nettype {t} net_t; {v}; net_t x; assign x = v;', 'top.x', 'v',
                      lambda t: fixed(t) and not t.unpacked and named(t), True),
     'object': Place('{d};', 'top.x', 'x', anything),
@@ -346,11 +351,12 @@ def case(t, place, row):
         t = fields('struct', ('head', INT), ('x', t), ('tail', BIT))
     tree = Part(t, row.path, 'x')
     head = list(typedefs)
-    if place in ('child', 'port', 'input'):
-        ports = {'child': '', 'port': f'output var {declared}', 'input': f'input {declared}'}
+    if place in ('child', 'port', 'input', 'before', 'behind'):
+        ports = {'child': '', 'port': f'output var {declared}',
+                 'before': f'input {t.declare("y")}'}.get(place, f'input {declared}')
         inside = f'{declared};' if place == 'child' else ''
-        head.append(f'module child({ports[place]}); {inside} endmodule')
-    body = [row.source.format(d=declared, t=words, v=t.declare('v'))]
+        head.append(f'module child({ports}); {inside} endmodule')
+    body = [row.source.format(d=declared, t=words, v=t.declare('v'), w=t.declare('w'))]
     asked = 'x' if place in ('argument', 'object') else f'"{row.path}"'
     steps = [*tree.assign(row.target)]
     expected = []

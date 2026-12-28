@@ -349,7 +349,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **ネットのプロパティ（37.16）。** `vpiNetType`、`vpiNetDeclAssign`、`vpiImplicitDecl`、`vpiExplicitScalared`、`vpiExplicitVectored`、`vpiStrength0`、`vpiStrength1`、`vpiChargeStrength` は宣言に従い、ネットの一部はネットの値を持ちます。強度は、宣言に代入がなければ `vpiUndefined` です。`vpiChargeStrength` は、`trireg` 以外では `vpiUndefined` です。暗黙のネットの行番号は 0 です。
 
-**構造体のネットと、ユーザー定義の nettype のネット（37.16。2026-12-25 に、推奨の選択肢に対するメンテナーの継続的な承認のもとで承認、[提案](../notes/nettypes-proposal.ja.md)）。** ネットは、データ型が与える型を持ちます（`vpiStructNet`、`vpiUnionNet`、`vpiRealNet`、`vpiBitNet` など）。ネットの配列は、共用体の中のものも含めて `vpiNetArray` で、その要素は `vpiNet` で得られます。アンパック構造体のネットのメンバーはネットなので、ほかのネットと同じように読み、監視し、書き込めます。nettype のネットと、その配列の要素の `vpiNetType` は `vpiNettypeNet` です。このネットの一部、つまりメンバー、データ型の要素、ビットの `vpiNetType` は `vpiNettypeNetSelect` です。ドライバーはネット全体を駆動するので、一部の `vpiDriver` と `vpiLocalDriver` の反復は NULL を返します（詳細 11）。
+**構造体のネットと、ユーザー定義の nettype のネット（37.16。2026-12-25 に、推奨の選択肢に対するメンテナーの継続的な承認のもとで承認、[提案](../notes/nettypes-proposal.ja.md)）。** ネットは、データ型が与える型を持ちます（`vpiStructNet`、`vpiUnionNet`、`vpiRealNet`、`vpiBitNet` など）。ネットの配列は、共用体の中のものも含めて `vpiNetArray` で、その要素は `vpiNet` で得られます。アンパック構造体のネットのメンバーはネットなので、ほかのネットと同じように読み、監視し、書き込めます。ポートの両側のネットは、ポートによって 1 つのネットになる場合も、それぞれのスコープのオブジェクトです（2026-12-28 に追加、メンテナの包括承認による、#455）。nettype のネットと、その配列の要素の `vpiNetType` は `vpiNettypeNet` です。このネットの一部、つまりメンバー、データ型の要素、ビットの `vpiNetType` は `vpiNettypeNetSelect` です。ドライバーはネット全体を駆動するので、一部の `vpiDriver` と `vpiLocalDriver` の反復は NULL を返します（詳細 11）。
 
 **nettype の宣言（37.23。2026-12-25 に、メンテナーの継続的な承認のもとで承認）。** インスタンスとそのほかのスコープは、宣言した nettype を、反復 `vpiNettypeDecl` でソースの順に返します。37.10 と 37.85 の図は、この関係を `vpiNetTypedef` と呼びますが、附属書 K と M のヘッダーには、この名前の番号がありません。そのため、オブジェクトの型で指定します。それぞれが、名前、宣言の位置、三つの関係を持ちます。`vpiTypespec` はネットのデータ型、`vpiWith` はネットを解決する関数（なければ NULL）、`vpiNetTypedefAlias` は、別名の元の nettype（6.6.7。別名でなければ NULL）です。別名は、元の nettype のデータ型と関数を持ちます。
 
@@ -429,8 +429,6 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **範囲。** 構造体と共用体には範囲がありません。packed 配列の範囲は自分の次元だけで、要素の次元を含みません。動的配列とキューの最初の範囲は、いまある要素の範囲、0 から「要素数 − 1」までです。要素のない次元、連想配列、2 番目以降の範囲の決まっていない次元は、サイズが 0 で両端が NULL の範囲になります。
 
 **packed でもタグ付きでもない共用体（2026-12-25 承認、[提案](../notes/untagged-unions-proposal.ja.md)）。** このような共用体と、その中の構造体や配列は、unpacked 構造体の中と同じように見つかります。`vpiUnionVar` と `vpiStructVar` には値がなく、配列には要素があります。メンバーは一つの記憶領域を共有する（SIR_SPEC 4.5）ので、一つに書くとほかも変わります。メンバーに付けたコールバックは、その値が変わるたびに呼ばれます。`vpi_get_value_array` と `vpi_put_value_array` は、共用体の中にある、単独の値の配列に使えます。値変化のコールバックは要素ごとに付けられますが、配列全体には付けられません。
-
-**まだないもの。** unpacked 構造体のネットは、言語として未対応です。
 
 ### コンテナの要素
 
