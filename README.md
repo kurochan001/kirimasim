@@ -403,13 +403,13 @@ and [Validation](docs/VALIDATION.md).
 
 ## Simulation speed
 
-**Simulator comparison on Ibex / CoreMark (2026-12-26)**
+**Simulator comparison on Ibex / CoreMark (2026-12-29)**
 
-In four-state mode kirimasim 0.7.4 native finished in **1.541 s**. That is 3.25× the speed of 0.7.3 (5.001 s) and 31.8× the speed of Icarus Verilog. Xezim 0.11.8, its latest release on that day, took 5.194 s with its standard build, 4.514 s with its JIT, and 4.037 s at its fastest, built with profile-guided optimization (PGO) and run with ahead-of-time (AOT) compilation. In two-state mode native finished in 1.419 s. Verilator is much faster there, with 0.104 s.
+In four-state mode kirimasim 0.7.5 native finished in **1.555 s**, about the same as 0.7.4 (1.624 s): the two execute the same number of host instructions within 0.1%. That is 3.33× the speed of 0.7.3 (5.179 s). Xezim 0.11.8 took 5.239 s with its standard build, 4.641 s with its JIT, and 4.163 s at its fastest, built with profile-guided optimization (PGO) and run with ahead-of-time (AOT) compilation. In two-state mode native finished in 1.437 s. Verilator is much faster there, with 0.108 s.
 
-[![Median wall time for one CoreMark iteration on Ibex on December 26, 2026. Four-state results were kirimasim 0.7.4 native 1.5406 s, Xezim 0.11.8 PGO + AOT 4.0368 s, Xezim 0.11.8 JIT 4.5143 s, kirimasim 0.7.3 native 5.0008 s, Xezim 0.11.8 5.1937 s, kirimasim 0.7.4 VM 15.3181 s, Icarus 14.0 devel 48.9758 s. Two-state results were Verilator 5.054 0.1039 s, kirimasim 0.7.4 native 1.4187 s, kirimasim 0.7.3 native 4.9323 s, kirimasim 0.7.4 VM 15.2010 s.](docs/diagrams/ibex-coremark-0.7.4.svg)](docs/BENCHMARKS.md#ibex-0-7-4)
+[![Median wall time for one CoreMark iteration on Ibex on December 29, 2026. Four-state results were kirimasim 0.7.5 native 1.5546 s, kirimasim 0.7.4 native 1.6240 s, Xezim 0.11.8 PGO + AOT 4.1635 s, Xezim 0.11.8 JIT 4.6405 s, kirimasim 0.7.3 native 5.1791 s, Xezim 0.11.8 5.2387 s, kirimasim 0.7.5 VM 15.7608 s. Two-state results were Verilator 5.054 0.1075 s, kirimasim 0.7.5 native 1.4366 s, kirimasim 0.7.4 native 1.4594 s, kirimasim 0.7.3 native 5.0465 s, kirimasim 0.7.5 VM 15.8205 s.](docs/diagrams/ibex-coremark-0.7.5.svg)](docs/BENCHMARKS.md#ibex-0-7-5)
 
-Median times of seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. The 0.7.4 executable was built with the steps of the release before the archive was published, and the published archive takes the same time. [Method, versions and earlier results](docs/BENCHMARKS.md#ibex-0-7-4) · [What made 0.7.4 faster](docs/SPEEDUPS.md#from-073-to-074)
+Median times of seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. The kirimasim executables are those of the release archives. The figure no longer shows Icarus Verilog, whose 49 s made the other bars hard to compare; [its time](docs/BENCHMARKS.md#ibex-0-7-4) is in the runs with 0.7.4. [Method, versions and earlier results](docs/BENCHMARKS.md#ibex-0-7-5) · [What made 0.7.4 faster](docs/SPEEDUPS.md#from-073-to-074)
 
 **CoreMark runtimes on Ibex and CVA6 (2026-12-26)**
 

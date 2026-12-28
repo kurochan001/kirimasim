@@ -375,13 +375,13 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 ## シミュレーション速度
 
-**Ibex / CoreMark でのシミュレータ比較（2026-12-26）**
+**Ibex / CoreMark でのシミュレータ比較（2026-12-29）**
 
-4 値の kirimasim 0.7.4 native は **1.541 秒**で完走しました。0.7.3（5.001 秒）の 3.25 倍、Icarus Verilog の 31.8 倍の速度です。測定日の最新版だった Xezim 0.11.8 は、標準のビルドで 5.194 秒、JIT で 4.514 秒でした。最も速い、プロファイルに基づく最適化（PGO）でビルドして事前コンパイル（AOT）で動かす構成では 4.037 秒です。2 値の native は 1.419 秒でした。2 値では Verilator のほうがずっと速く、0.104 秒です。
+4 値の kirimasim 0.7.5 native は **1.555 秒**で完走しました。0.7.4（1.624 秒）とほぼ同じ速さで（ホスト命令数の差は 0.1%）、0.7.3（5.179 秒）の 3.33 倍の速度です。Xezim 0.11.8 は、標準のビルドで 5.239 秒、JIT で 4.641 秒でした。最も速い、プロファイルに基づく最適化（PGO）でビルドして事前コンパイル（AOT）で動かす構成では 4.163 秒です。2 値の native は 1.437 秒でした。2 値では Verilator のほうがずっと速く、0.108 秒です。
 
-[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は kirimasim 0.7.4 native 1.5406 秒、Xezim 0.11.8 PGO + AOT 4.0368 秒、Xezim 0.11.8 JIT 4.5143 秒、kirimasim 0.7.3 native 5.0008 秒、Xezim 0.11.8 5.1937 秒、kirimasim 0.7.4 VM 15.3181 秒、Icarus 14.0 devel 48.9758 秒。2 値は Verilator 5.054 0.1039 秒、kirimasim 0.7.4 native 1.4187 秒、kirimasim 0.7.3 native 4.9323 秒、kirimasim 0.7.4 VM 15.2010 秒。](docs/diagrams/ibex-coremark-0.7.4.ja.svg)](docs/BENCHMARKS.ja.md#ibex-0-7-4)
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 29 日）。4 値は kirimasim 0.7.5 native 1.5546 秒、kirimasim 0.7.4 native 1.6240 秒、Xezim 0.11.8 PGO + AOT 4.1635 秒、Xezim 0.11.8 JIT 4.6405 秒、kirimasim 0.7.3 native 5.1791 秒、Xezim 0.11.8 5.2387 秒、kirimasim 0.7.5 VM 15.7608 秒。2 値は Verilator 5.054 0.1075 秒、kirimasim 0.7.5 native 1.4366 秒、kirimasim 0.7.4 native 1.4594 秒、kirimasim 0.7.3 native 5.0465 秒、kirimasim 0.7.5 VM 15.8205 秒。](docs/diagrams/ibex-coremark-0.7.5.ja.svg)](docs/BENCHMARKS.ja.md#ibex-0-7-5)
 
-Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。0.7.4 の実行ファイルは、アーカイブの公開前に公開用と同じ手順でビルドしたもので、公開したアーカイブも同じ速さです。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-0-7-4) · [0.7.4 が速くなった理由](docs/SPEEDUPS.ja.md#073-から-074-へ)
+Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。kirimasim は、公開したアーカイブの実行ファイルです。Icarus Verilog は約 49 秒かかり、ほかの棒を比べにくくするので、図から外しました。[その時間](docs/BENCHMARKS.ja.md#ibex-0-7-4)は、0.7.4 での測定にあります。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-0-7-5) · [0.7.4 が速くなった理由](docs/SPEEDUPS.ja.md#073-から-074-へ)
 
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-26）**
 

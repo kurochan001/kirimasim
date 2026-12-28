@@ -34,6 +34,7 @@ renderer, external fonts or scripts.
 - [The order of a VPI array read](vpi-array-order.svg) numbers the elements that the example plugin in the [User Manual](../USER_MANUAL.md#read-an-array-from-a-vpi-plugin) reads.
 - [Observing a nonblocking assignment](nba-observation.svg) follows a captured value through Active, NBA and Postponed in the [Reference Manual](../REFERENCE_MANUAL.md#hierarchy-procedures-and-scheduling).
 - [Checking a fused island](fusion-tier-check.svg) follows the generated write trace and the live VM reference in [Architecture](../ARCHITECTURE.md#checking-correctness-and-performance).
+- [Ibex / CoreMark runtime with 0.7.5](ibex-coremark-0.7.5.svg) compares [kirimasim 0.7.5, 0.7.4 and 0.7.3](../BENCHMARKS.md#ibex-0-7-5) with Xezim 0.11.8 and Verilator.
 - [Ibex / CoreMark runtime with 0.7.4](ibex-coremark-0.7.4.svg) compares [kirimasim 0.7.4 and 0.7.3](../BENCHMARKS.md#ibex-0-7-4) with Xezim 0.11.8, Icarus and Verilator.
 - [Xezim 0.11.8 and kirimasim 0.7.4 native](daily25-xezim-0.7.4.svg) compares four-state speed on the [fixed workloads](../BENCHMARKS.md#daily-0-7-4) for two Xezim configurations.
 - [Ibex / CoreMark runtime on December 26](ibex-coremark-2026-12-26.svg) compares [kirimasim 0.7.3 and Xezim 0.11.8](../BENCHMARKS.md#ibex-2026-12-26), with its JIT and with PGO + AOT, and the other simulators.
