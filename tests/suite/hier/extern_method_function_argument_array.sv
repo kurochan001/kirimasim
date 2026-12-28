@@ -8,7 +8,7 @@
 :spec_check: ai
 :fourstate: no
 :nondeterministic: no
-:generator: gen_extern_method_matrix.py@1
+:generator: gen_extern_method_matrix.py@2
 :top_module: top
 :expected_stdout: @extern_method_function_argument_array.expected
 */
