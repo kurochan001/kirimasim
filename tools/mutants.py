@@ -13773,8 +13773,7 @@ MUTANTS = [
      ""),
     ("modport imports: a method of the interface itself needs its prototype",
      "src/front/query_checks.cpp",
-     " && method != nullptr &&\n"
-     "                isExternMethod(*method))",
+     " &&\n                isExternMethod(*method))",
      ")"),
     ("modport imports: a full prototype is a name alone",
      "src/front/query_checks.cpp",
