@@ -661,6 +661,9 @@ if (!$value$plusargs("cycles=%d", cycles)) cycles = 4;
 - `--stop=finish`：`$stop`でシミュレーションを終了し、終了コード0を返します。既定値です。
 - `--stop=ignore`：`$stop`から戻り、呼び出したプロセスを続けます。
 - `--stop=error`：`$stop`で終了コード1を返します。終了理由は`stop`のままです。
+- `--stop=suspend`：`$stop`でシミュレーションを一時停止します。標準入力の`continue`の行で同じ
+  シミュレーション時刻から続け、`finish`の行で終わります。コマンドは端末からもファイルからも
+  与えられます。例：`kirimasim --stop=suspend tb.sv < commands`
 - `--bounds-check=warn`：実行時の不正なpacked選択や固定長配列の添字を、ソース位置ごとに
   1回警告し、終了時にアクセス回数を表示します。既定値は`--bounds-check=off`です。
   警告を有効にしても、アクセス結果の値は変わらず、それだけで実行失敗にもなりません。

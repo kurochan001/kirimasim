@@ -186,7 +186,7 @@ portable commands should specify the value, such as `-DNAME=1`.
 | `--max-scc-iter=<n>`, `--max-zero-delay=<n>`, `--max-slot-events=<n>`, `--max-steps=<n>` | Limits on runs that do not advance time (reason zero_time_limit, code 5). Their meaning and defaults: 2.6 | M4 |
 | `--max-procs=<n>`, `--max-call-depth=<n>` | Limits on resources (reason resource_limit, code 6). Their meaning and defaults: 2.7 (approved 2026-10-19) | M7 |
 | `--max-wall-time=<seconds>` | A limit on wall-clock time (reason wall_time_limit, code 4). 2.7 (approved 2026-10-19) | M7 |
-| `--stop=finish\|ignore\|error` | What `$stop` does, and `vpi_control(vpiStop)` too (added 2026-12-05, approved; VPI_SPEC.md): end (the default), go on, or end with code 1 (SCHEDULER_SPEC.md 16.2; approved 2026-10-19) | M7 |
+| `--stop=finish\|ignore\|error\|suspend` | What `$stop` does, and `vpi_control(vpiStop)` too (added 2026-12-05, approved; VPI_SPEC.md): end (the default), go on, end with code 1 (SCHEDULER_SPEC.md 16.2; approved 2026-10-19), or suspend the run until the standard input has a line `continue` or `finish` (added 2026-12-28 under the maintainer's standing approval, #233) | M7 |
 | `--init-values=x\|zero\|one\|random` | The initial value of the 4-state variables and memories that have no initial value: x (the default, as the standard says), 0, 1, or random bits from `--seed` (VALUE_SEMANTICS.md 1.4; approved 2026-10-19) | M7; `random` after `--seed` |
 | `--cond-x=off\|warn\|error` | Report the conditions of `if` and `?:` and the expressions of `case` that had x or z bits: `warn` once per place, with a count at the end; `error` ends the first time, as a run-time error of the design (VALUE_SEMANTICS.md 3.9, 4.1, 4.2; approved 2026-10-19). Default `off` | M7 |
 | `--bounds-check=off\|warn` | Report indices and positions out of range at run time, once per place (VALUE_SEMANTICS.md 3.11; approved 2026-10-19). Default `off` | M7 |
@@ -214,7 +214,7 @@ automatic/ref storage and NBA writes. The end summary counts invalid read/write
 accesses and source positions. See [VALUE_SEMANTICS.md 3.11](VALUE_SEMANTICS.md)
 and the [example](../P1_FEATURES.md).
 
-`--autoflush`, `--stop=finish|ignore|error` and `--max-wall-time` are also
+`--autoflush`, `--stop` and `--max-wall-time` are also
 implemented in tier 1. Stdout flushing belongs to the Context's Output;
 stop policy and wall-clock checks belong to its Scheduler. Wall-clock
 expiration is checked at the SIGINT safe points, including during static

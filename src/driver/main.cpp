@@ -55,6 +55,7 @@
 #include "race_files.h"
 #include "race_trace.h"
 #include "result.h"
+#include "stop_dialogue.h"
 #include "tier_report.h"
 #include "vpi_loader.h"
 #include "wave_capture.h"
@@ -156,7 +157,7 @@ Limits and diagnostics
   --max-time=<time> (e.g. 10us)   --max-time-ok   --max-wall-time=<seconds>
   --max-zero-delay=<n>   --max-slot-events=<n>   --max-steps=<n>
   --max-scc-iter=<n>   --max-call-depth=<n>   --max-procs=<n>
-  --stop=finish|ignore|error   --fail-on-error   --autoflush
+  --stop=finish|ignore|error|suspend   --fail-on-error   --autoflush
   --allow-system     Let $system run commands of the host.
   --logfile=<file>   Mirror simulation output to a new file.
   --bounds-check=off|warn   --cond-x=off|warn|error
@@ -534,8 +535,10 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 o.stopAction = kirimasim::kernel::StopAction::Ignore;
             else if (choice == "error")
                 o.stopAction = kirimasim::kernel::StopAction::Error;
+            else if (choice == "suspend")
+                o.stopAction = kirimasim::kernel::StopAction::Suspend;
             else {
-                report.error("%s needs finish, ignore or error", argv[i]);
+                report.error("%s needs finish, ignore or error, or suspend", argv[i]);
                 return kExitInputError;
             }
         } else if (arg.starts_with("--max-time=")) {
@@ -987,6 +990,11 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         }
     }
     o.islands = o.islandSwitch.value_or(true);
+    if (o.stopAction == kirimasim::kernel::StopAction::Suspend &&
+        (o.raceCount || o.raceRecord >= 0)) {
+        report.error("--stop=suspend requires a single simulation");
+        return kExitInputError;
+    }
     if (!o.tierReport.empty() &&
         (!o.command.empty() || o.dumpSir || o.raceCount || o.raceRecord >= 0)) {
         report.error("--report-tier requires a single simulation");
@@ -1794,7 +1802,8 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
     if (o.command == "inspect") return runInspect(context, o, report);
     context.output().setAutoFlush(o.autoFlush);
     if (o.allowSystem) context.files().allowCommands();
-    context.scheduler().setStopAction(o.stopAction);
+    kirimasim::driver::StopDialogue dialogue(stdin);
+    context.scheduler().setStopAction(o.stopAction, &dialogue);
     int code = o.command == "parse"        ? runParse(context, o, report)
                : o.command == "lib-create" ? runLibCreate(context, o, report)
                                            : runDesign(context, o, report, dpi);

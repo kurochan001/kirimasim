@@ -4708,12 +4708,34 @@ bool Scheduler::takeWallTimeLimit() {
     return true;
 }
 
+// $stop suspends the run at the call (20.2): the design's output is written,
+// and the application hears of both ends of the wait (38.36.3). The time of
+// the wait is no part of --max-wall-time. A stop that a callback asks for
+// meanwhile adds nothing, and an end that one asks for stays.
+bool Scheduler::goesOnAfterStop() {
+    if (suspended_) return true;
+    if (stopDialogue_ == nullptr) return false;
+    suspended_ = true;
+    ctx_.output().flush();
+    ctx_.vpi().interactive(true);
+    const auto began = std::chrono::steady_clock::now();
+    const bool goesOn = ending_ || stopDialogue_->resumes();
+    wallStarted_ += std::chrono::steady_clock::now() - began;
+    ctx_.vpi().interactive(false);
+    suspended_ = false;
+    return goesOn || ending_;
+}
+
 void Scheduler::requestEnd(EndReason r, int level) {
     if (r == EndReason::Stop && stopAction_ == StopAction::Ignore) {
         ignoredStopStatistics_ = ignoredStopStatistics_ || level == 2;
         return;
     }
     if (ending_) return;
+    if (r == EndReason::Stop && stopAction_ == StopAction::Suspend && goesOnAfterStop()) {
+        ignoredStopStatistics_ = ignoredStopStatistics_ || level == 2;
+        return;
+    }
     ending_ = true;
     reason_ = r;
     level_ = level;

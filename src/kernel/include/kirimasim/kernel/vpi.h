@@ -442,6 +442,8 @@ public:
     void finish();
     void timeFormatCall(const TimeFormat&, bool hasArguments);
     void timingViolation(std::uint32_t check) noexcept;
+    /// $stop suspends the run, or it goes on after that (38.36.3).
+    void interactive(bool entered) noexcept;
     void errorReport(std::string_view message, std::string_view file, std::uint32_t line);
     [[nodiscard]] bool watches(SlotId) const noexcept;
     /// A container, or the cell of an element or of a property, has changed.
@@ -465,6 +467,7 @@ public:
 
 private:
     static void linkApi() noexcept;
+    void tellAction(int reason, vpiHandle object) noexcept;
     Context& context_;
     std::unique_ptr<Impl> impl_;
 };

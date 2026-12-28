@@ -75,7 +75,15 @@ enum class EndReason : std::uint8_t {
 const char* endReasonName(EndReason r);
 
 /// CLI.md 2.2: $stop ends normally, continues, or ends with a failing code.
-enum class StopAction : std::uint8_t { Finish, Ignore, Error };
+enum class StopAction : std::uint8_t { Finish, Ignore, Error, Suspend };
+
+/// Who says how a run goes on that $stop has suspended (--stop=suspend).
+class StopDialogue {
+public:
+    virtual ~StopDialogue() = default;
+    /// Returns when the run is to go on (true) or to end (false).
+    virtual bool resumes() = 0;
+};
 
 /// The 17 regions of a time slot, in order (SCHEDULER_SPEC.md 2.1).
 enum class Region : std::uint8_t {
@@ -689,7 +697,11 @@ public:
         wallTimeLimit_ = seconds;
         wallStarted_ = start;
     }
-    void setStopAction(StopAction action) { stopAction_ = action; }
+    /// `dialogue` is asked at each $stop of StopAction::Suspend.
+    void setStopAction(StopAction action, StopDialogue* dialogue = nullptr) {
+        stopAction_ = action;
+        stopDialogue_ = dialogue;
+    }
     /// A $stop(2) that continued still requests statistics at the eventual end.
     [[nodiscard]] bool ignoredStopStatistics() const { return ignoredStopStatistics_; }
     /// The flag that the driver's SIGINT handler sets (CLAUDE.md,
@@ -1486,6 +1498,7 @@ private:
     friend class StrengthStorage;
     void strengthChanged(std::uint32_t process, std::uint64_t generation) noexcept;
     bool takeWallTimeLimit();
+    bool goesOnAfterStop();
     void deliverStrengthDrive(std::uint32_t origin, std::uint64_t generation) noexcept;
     void deliverStrengthEdge(std::uint32_t edge, std::uint64_t generation) noexcept;
     bool takeStrengthInterrupt() noexcept;
@@ -2546,6 +2559,8 @@ private:
     std::chrono::steady_clock::time_point wallStarted_{};
     bool runningFinal_ = false;
     StopAction stopAction_ = StopAction::Finish;
+    StopDialogue* stopDialogue_ = nullptr;
+    bool suspended_ = false;  ///< $stop waits for the dialogue.
     bool ignoredStopStatistics_ = false;
     std::string error_;
     bool postponed_ = false;      ///< The Postponed region is running (2.2).

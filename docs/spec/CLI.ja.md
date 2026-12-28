@@ -157,7 +157,7 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 | `--max-scc-iter=<n>`、`--max-zero-delay=<n>`、`--max-slot-events=<n>`、`--max-steps=<n>` | 時刻が進まない実行の上限（理由 zero_time_limit、コード 5）。意味と既定の値は 2.6 | M4 |
 | `--max-procs=<n>`、`--max-call-depth=<n>` | リソース上限（理由 resource_limit、コード 6）。意味と既定の値は 2.7（2026-10-19 に承認） | M7 |
 | `--max-wall-time=<秒>` | 実時間の上限（理由 wall_time_limit、コード 4）。2.7（2026-10-19 に承認） | M7 |
-| `--stop=finish\|ignore\|error` | `$stop` と `vpi_control(vpiStop)`（2026-12-05 に追加、承認済み。VPI_SPEC.md）で何をするか：終わる（既定）、続ける、コード 1 で終わる（SCHEDULER_SPEC.md の 16.2 節。2026-10-19 に承認） | M7 |
+| `--stop=finish\|ignore\|error\|suspend` | `$stop` と `vpi_control(vpiStop)`（2026-12-05 に追加、承認済み。VPI_SPEC.md）で何をするか：終わる（既定）、続ける、コード 1 で終わる（SCHEDULER_SPEC.md の 16.2 節。2026-10-19 に承認）、標準入力に `continue` か `finish` の行が来るまで一時停止する（2026-12-28 に追加、メンテナの包括承認による、#233） | M7 |
 | `--init-values=x\|zero\|one\|random` | 初期値の無い 4 値の変数とメモリの初期値：x（既定。規格のとおり）、0、1、`--seed` から決める乱数のビット（VALUE_SEMANTICS.md の 1.4 節。2026-10-19 に承認） | M7。`random` は `--seed` の後 |
 | `--cond-x=off\|warn\|error` | `if` と `?:` の条件、`case` の式が x か z のビットを含んだことを知らせる。`warn` は箇所ごとに 1 回出し、終わりに回数を出す。`error` は最初の 1 回で、設計が起こす実行時の誤りとして終わる（VALUE_SEMANTICS.md の 3.9 節、4.1 節、4.2 節。2026-10-19 に承認）。既定は `off` | M7 |
 | `--bounds-check=off\|warn` | 実行時の範囲の外の添字と位置を、箇所ごとに 1 回知らせる（VALUE_SEMANTICS.md の 3.11 節。2026-10-19 に承認）。既定は `off` | M7 |
@@ -185,7 +185,7 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 [VALUE_SEMANTICS.md の 3.11 節](VALUE_SEMANTICS.ja.md)と
 [使い方](../P1_FEATURES.ja.md)を参照。
 
-`--autoflush`・`--stop=finish|ignore|error`・`--max-wall-time` も第 1 層で実装済み。
+`--autoflush`・`--stop`・`--max-wall-time` も第 1 層で実装済み。
 標準出力のフラッシュは Context の Output、停止方針と実時間の検査は Scheduler が
 持つ。実時間は、静的初期化を含む SIGINT の検査点で調べ、final は中断しない。
 [使用例](../P1_FEATURES.ja.md)と、CLI の

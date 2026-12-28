@@ -255,7 +255,7 @@ The presence, number and order of evaluations of expressions with side effects a
 | I6 | Exit codes gain 6 for the resource limits | Reason resource_limit | 20.2 | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 5) |
 | I6 | The argument of `$finish` changes only what is printed; `$stop` prints its line and ends with code 0 | — | 20.2 | P1 | in force (SCHEDULER_SPEC.md 16.2; SYSTEM_TASKS.md 10.2) |
 | I6 | An option chooses what `$stop` does | `--stop` | 20.2 | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 2.2) |
-| I7 | No interactive mode | — | — | P1 | in force (SCHEDULER_SPEC.md 16.2) |
+| I7 | No debugger: a run that `$stop` suspends takes only the commands `continue` and `finish`, and is suspended only on request | `--stop=suspend` | 20.2 | P1 | in force (SCHEDULER_SPEC.md 16.2); the commands were added 2026-12-28 under the maintainer's standing approval (#233) |
 | I8 | A limit on wall-clock time, besides the limit on simulated time | Reason wall_time_limit, code 4. `--max-wall-time` | — | P1 | approved 2026-10-19 (SCHEDULER_SPEC.md 16.2; CLI.md 2.7) |
 | I9 | `process::self()` outside a process (static initializers, continuous assignments, arguments of `$strobe` and `$monitor`) returns null | — | 9.7 | P5 | approved 2026-12-02 (SCHEDULER_SPEC.md 10.6) |
 | I10 | `get_randstate()` gives the 64-bit generator state as 16 lowercase hexadecimal digits; `set_randstate()` of another string warns and changes nothing | Run-time warning | 18.13.3, 18.13.4 | P5 | approved 2026-12-02 (SCHEDULER_SPEC.md 10.6) |

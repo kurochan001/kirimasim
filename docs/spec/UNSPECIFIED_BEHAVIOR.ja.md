@@ -252,7 +252,7 @@ B2 の協調的な実行は、第 2 層と将来の並列化の前提でもあ�
 | I6 | 終了コードに、リソース上限の 6 を加える | 理由 resource_limit | 20.2 | P1 | 承認済み 2026-10-19（SCHEDULER_SPEC.md 16.2。CLI.md 5） |
 | I6 | `$finish` の引数は出すものだけを変える。`$stop` は行を出してコード 0 で終わる | — | 20.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 16.2。SYSTEM_TASKS.md 10.2） |
 | I6 | `$stop` で何をするかをオプションで選ぶ | `--stop` | 20.2 | P1 | 承認済み 2026-10-19（SCHEDULER_SPEC.md 16.2。CLI.md 2.2） |
-| I7 | 対話のモードは持たない | — | — | P1 | 仕様として有効（SCHEDULER_SPEC.md 16.2） |
+| I7 | デバッガは持たない。`$stop` で一時停止した実行が受けるコマンドは `continue` と `finish` だけで、一時停止は指定したときだけ行う | `--stop=suspend` | 20.2 | P1 | 仕様として有効（SCHEDULER_SPEC.md 16.2）。コマンドは 2026-12-28 に追加、メンテナの包括承認による（#233） |
 | I8 | シミュレーションの時刻の上限とは別に、実時間の上限を持つ | 理由 wall_time_limit、コード 4。`--max-wall-time` | — | P1 | 承認済み 2026-10-19（SCHEDULER_SPEC.md 16.2。CLI.md 2.7） |
 | I9 | プロセスの外（static 変数の初期化子、継続的代入、`$strobe` と `$monitor` の引数）の `process::self()` は null を返す | — | 9.7 | P5 | 2026-12-02 承認（SCHEDULER_SPEC.md 10.6） |
 | I10 | `get_randstate()` は 64 ビットの生成器の状態を 16 桁の小文字の 16 進数で返す。ほかの文字列の `set_randstate()` は警告を出して何も変えない | 実行時の警告 | 18.13.3、18.13.4 | P5 | 2026-12-02 承認（SCHEDULER_SPEC.md 10.6） |

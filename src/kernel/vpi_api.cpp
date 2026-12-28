@@ -2247,7 +2247,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         const bool action =
             data->reason == cbSignal || data->reason == cbError || data->reason == cbPLIError ||
             data->reason == cbTchkViolation || data->reason == cbUnresolvedSystf ||
-            data->reason == cbInteractiveScopeChange || Host::assertionSystemReason(data->reason);
+            data->reason == cbInteractiveScopeChange || data->reason == cbEnterInteractive ||
+            data->reason == cbExitInteractive || Host::assertionSystemReason(data->reason);
         const bool timed = data->reason == cbNextSimTime || Host::callbackRegion(data->reason);
         const bool statement = h.aboutStatement(*data);
         if (h.aboutRunning(*data)) return h.registerRunning(*data);
@@ -2318,6 +2319,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 break;
             case cbTchkViolation:
             case cbInteractiveScopeChange:
+            case cbEnterInteractive:
+            case cbExitInteractive:
             case cbUnresolvedSystf:
             case cbError:
             case cbPLIError: break;

@@ -1124,16 +1124,20 @@ vpiHandle Vpi::Impl::timeFormatHandle() {
 }
 void Vpi::timingViolation(std::uint32_t check) noexcept {
     if (!impl_ || check >= impl_->timingChecks.size()) return;
-    if (const auto object = impl_->timingChecks[check]) {
-        try {
-            impl_->action(cbTchkViolation, object);
-        } catch (const std::bad_alloc&) {
-            context_.scheduler().outOfMemory();
-        } catch (const std::length_error&) {
-            context_.scheduler().outOfMemory();
-        } catch (...) {
-            context_.scheduler().requestEnd(EndReason::Internal, 1);
-        }
+    if (const auto object = impl_->timingChecks[check]) tellAction(cbTchkViolation, object);
+}
+void Vpi::interactive(bool entered) noexcept {
+    if (impl_) tellAction(entered ? cbEnterInteractive : cbExitInteractive, nullptr);
+}
+void Vpi::tellAction(int reason, vpiHandle object) noexcept {
+    try {
+        impl_->action(reason, object);
+    } catch (const std::bad_alloc&) {
+        context_.scheduler().outOfMemory();
+    } catch (const std::length_error&) {
+        context_.scheduler().outOfMemory();
+    } catch (...) {
+        context_.scheduler().requestEnd(EndReason::Internal, 1);
     }
 }
 void Vpi::Impl::action(int reason, vpiHandle object) {

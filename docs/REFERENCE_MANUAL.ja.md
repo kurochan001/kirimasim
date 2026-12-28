@@ -162,7 +162,7 @@ design文でそのモジュールを名指すトップのconfigがちょうど1�
 | `--seed=<n>` | `0` | `$urandom`・`$urandom_range`・`randcase`・`randsequence`・`shuffle`と独立した初期値乱数の既定シード |
 | `--collect=pressure\|every-safe-point` | `pressure` | 0.6.2 からは、既定で VM のヒープが前回の回収直後の 2 倍に増えると回収します。デバッグ用の `every-safe-point` では、ルートや記憶域に変更があったセーフポイントごとに回収します。 |
 | `--init-values=x\|zero\|one\|random` | `x` | 初期値のない4値整数のソース変数と新規メモリ要素の既定値 |
-| `--stop=finish\|ignore\|error` | `finish` | `$stop`の動作を選択 |
+| `--stop=finish\|ignore\|error\|suspend` | `finish` | `$stop`の動作を選択 |
 | `--autoflush` | 無効 | stdout向けのdisplay・write・strobe・monitorタスクごとにフラッシュ |
 | `--logfile=<file>` | 無効 | 標準出力を VPI のチャネル 1 も含めて新規ファイルにも記録し、両方を同時にフラッシュする。`--logfile <file>` も使える。既存ファイルは上書きせず、標準エラーは含めない |
 
@@ -176,7 +176,8 @@ design文でそのモジュールを名指すトップのconfigがちょうど1�
 資源上限、設計エラーの終了結果は変えません。
 
 `--stop=finish`は理由`stop`・終了コード0で終了し、`ignore`は呼び出し元へ戻り、
-`error`は理由`stop`・終了コード1で終了します。`--seed`はソースで明示したシードや、
+`error`は理由`stop`・終了コード1で終了します。`suspend`は標準入力の`continue`か
+`finish`の行を待ちます。`--seed`はソースで明示したシードや、
 別に定めた`$random`・`$dist_*`のシード規則を置き換えません。
 
 `--init-values`は変数・メンバーの明示初期値、ネット、2値変数、不正な読み出し・

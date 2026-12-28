@@ -684,6 +684,9 @@ A `--max-steps` diagnostic also identifies the process.
 - `--stop=finish`: `$stop` ends the simulation with code 0; the default.
 - `--stop=ignore`: `$stop` returns and the calling process continues.
 - `--stop=error`: `$stop` ends with code 1. The reason remains `stop`.
+- `--stop=suspend`: `$stop` suspends the simulation until the standard input has a line
+  `continue`, which goes on at the same simulation time, or `finish`, which ends it. The
+  commands can come from a terminal or a file: `kirimasim --stop=suspend tb.sv < commands`.
 - `--bounds-check=warn`: warn about invalid packed selections and fixed-array
   indices at runtime, once per source position, and report access counts at
   the end. `--bounds-check=off` is the default. Warnings do not change the

@@ -21,6 +21,7 @@
 - メールボックスのメッセージに、固定長の配列と、固定長の配列をメンバーに持つ構造体を使えます。例：`mailbox #(struct {int n; byte data[4];})`（#412、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md) 7.8）。
 - タイミングチェックの端子に変数を使えます。例：`input var logic d` や `input var bit d` を持つモジュール。`--negative-timing-checks=on` でも使えます。`vpi_handle` は、変数から、それを名指すパスとタイミングチェックの端子を返します（31.2、37.17、#274、[SIR_SPEC](docs/spec/SIR_SPEC.ja.md)、[VPI_SPEC](docs/spec/VPI_SPEC.ja.md)）。
 - `--libmap=<file>` で、ソースファイルを名前の付いたライブラリに分けるライブラリマップを読めます。`-L <ライブラリ>` で、探す順を指定できます（33.3、33.8.1、#231、[CLI](docs/spec/CLI.ja.md) 2.1）。
+- `--stop=suspend` を付けると、`$stop` が実行を一時停止します。標準入力の `continue` の行で同じ時刻から続け、`finish` の行で終わります（20.2、#233、[CLI](docs/spec/CLI.ja.md) 2.2）。VPI のアプリケーションは、停止と再開を `cbEnterInteractive` と `cbExitInteractive` で受け取れます。
 - `--allow-system` を付けた実行で、`$system` がホストのコマンドを実行します。付けずに呼び出すと、エラーで実行を終えます（20.17.1、[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 10.5）。
 - `std::randomize` に、配列、キュー、unpacked 構造体、クラスのハンドルを渡せます。例：`std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }`（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 - `randcase` の重みは 32 ビットを超えてもかまいません（18.16。[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 13.3）。

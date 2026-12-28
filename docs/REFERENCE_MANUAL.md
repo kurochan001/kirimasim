@@ -174,7 +174,7 @@ retained by the pinned frontend. See [scope, evidence and boundaries](notes/elab
 | `--seed=<n>` | `0` | Default seed for `$urandom`, `$urandom_range`, `randcase`, `randsequence`, `shuffle` and the independent random initial-value stream |
 | `--collect=pressure\|every-safe-point` | `pressure` | From 0.6.2 the VM normally collects when the heap grows to twice its size after the last collection. For debugging, `every-safe-point` collects at each safe point where roots or stores have changed. |
 | `--init-values=x\|zero\|one\|random` | `x` | Defaults of uninitialized four-state integral source variables and fresh memory elements |
-| `--stop=finish\|ignore\|error` | `finish` | Select the behavior of `$stop` |
+| `--stop=finish\|ignore\|error\|suspend` | `finish` | Select the behavior of `$stop` |
 | `--autoflush` | Off | Flush stdout after each display/write/strobe/monitor task targeting stdout |
 | `--logfile=<file>` | Off | Mirror simulation stdout, including VPI channel 1, to a new file. `--logfile <file>` also works. Flushes affect both copies. Existing files and stderr stay separate |
 
@@ -189,7 +189,8 @@ A design can finish or become quiescent before reaching the boundary.
 change wall-clock, zero-time, resource or design-error outcomes.
 
 `--stop=finish` ends the run with reason `stop`, exit 0. `ignore` returns to
-the caller; `error` ends with reason `stop`, exit 1. The seed does not replace
+the caller; `error` ends with reason `stop`, exit 1. `suspend` waits for a line
+`continue` or `finish` on the standard input. The seed does not replace
 explicit source seeds or the separate `$random` / `$dist_*` seed rules.
 
 `--init-values` preserves explicit variable/member initializers, nets, two-state
