@@ -91,8 +91,9 @@ def main():
             cases.append((f"include order {include}",
                           [*include, *definitions(), "macros.sv", "+runtime"], output(number)))
         cases += [
-            ("local include first", ["-Ifirst", *definitions(), "local/macros.sv", "+runtime"],
-             output(44)),
+            # The directory of the including file is searched last (22.4; CLI 2.1).
+            ("local include last", ["-Ifirst", *definitions(), "local/macros.sv", "+runtime"],
+             output(11)),
             ("explicit one", ["-Ifirst", *definitions(flag="FLAG=1"), "macros.sv", "+runtime"],
              output(11)),
             ("plus macro default", ["-Ifirst", "+define+FLAG", *definitions()[1:],

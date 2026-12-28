@@ -90,9 +90,9 @@
         "-Iinclude"
       ],
       "stdout": {
-        "default": "7\n",
+        "default": "9\n",
         "vcs": "9\n",
-        "all": "7\n"
+        "all": "9\n"
       }
     },
     {

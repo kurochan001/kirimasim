@@ -52,7 +52,7 @@ def files():
                             ('beforedecl', '7\n'), ('stringint', '41424344\n'),
                             ('arraystate', '10 05 10 05\n'), ('directivespace', '7\n')]],
         {'source': 'local/include.sv', 'accepted': list(MODES), 'flags': ['-Iinclude'],
-         'stdout': {'default': '7\n', 'vcs': '9\n', 'all': '7\n'}},
+         'stdout': {m: '9\n' for m in MODES}},
         {'source': 'macro.sv', 'accepted': ['vcs'], 'stdout': {'vcs': '9\n'}},
     ]
     drivers = []
