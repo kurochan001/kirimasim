@@ -41,7 +41,7 @@ Apple M5 Max 上で `8ebbc67a0c9c` を使い、`spi_avip` の 5 試験でソー�
 
 ## kirimasim 0.7.5 の Ibex / CoreMark（2026-12-29）
 
-[0.7.4 での測定](#ibex-0-7-4)を、公開した macOS 用アーカイブの kirimasim 0.7.5、0.7.4、0.7.3 で行いました。Xezim と Verilator も、同じ回の中で測り直しています。入力、オプション、手順、PC、ほかのシミュレータのファイルは同じです。Icarus は外しました。約 49 秒の棒に合わせて図の目盛りが決まり、ほかを比べにくくなるためです。最後に測った時間は [0.7.4 での測定](#ibex-0-7-4)にあります。
+[0.7.4 での測定](#ibex-0-7-4)を、公開した macOS 用アーカイブの kirimasim 0.7.5、0.7.4、0.7.3 で行いました。Xezim と Verilator も、同じ回の中で測り直しています。入力、オプション、手順、PC、ほかのシミュレータのファイルは同じです。Icarus は測っていません。約 49 秒という時間は [0.7.4 での測定](#ibex-0-7-4)にあります。VM は表にだけ載せ、図からは外しました。棒が長いと、ほかを比べにくくなるためです。
 
 | エンジン | 状態数 | 完走時間の中央値（秒） | 範囲（秒） | 1 サイクル実行の中央値（秒） | 1 サイクルあたりのホスト命令数 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -59,7 +59,7 @@ Apple M5 Max 上で `8ebbc67a0c9c` を使い、`spi_avip` の 5 試験でソー�
 | kirimasim 0.7.3 native | 2 | 5.0465 | 4.971–6.154 | 0.0671 | 287,533 |
 | kirimasim 0.7.5 VM | 2 | 15.8205 | 15.441–17.923 | 0.0333 | 735,538 |
 
-[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 29 日）。4 値は kirimasim 0.7.5 native 1.5546 秒、kirimasim 0.7.4 native 1.6240 秒、Xezim 0.11.8 PGO + AOT 4.1635 秒、Xezim 0.11.8 JIT 4.6405 秒、kirimasim 0.7.3 native 5.1791 秒、Xezim 0.11.8 5.2387 秒、kirimasim 0.7.5 VM 15.7608 秒。2 値は Verilator 5.054 0.1075 秒、kirimasim 0.7.5 native 1.4366 秒、kirimasim 0.7.4 native 1.4594 秒、kirimasim 0.7.3 native 5.0465 秒、kirimasim 0.7.5 VM 15.8205 秒。](diagrams/ibex-coremark-0.7.5.ja.svg)](diagrams/ibex-coremark-0.7.5.ja.svg)
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 29 日）。4 値は kirimasim 0.7.5 native 1.5546 秒、kirimasim 0.7.4 native 1.6240 秒、Xezim 0.11.8 PGO + AOT 4.1635 秒、Xezim 0.11.8 JIT 4.6405 秒、kirimasim 0.7.3 native 5.1791 秒、Xezim 0.11.8 5.2387 秒。2 値は Verilator 5.054 0.1075 秒、kirimasim 0.7.5 native 1.4366 秒、kirimasim 0.7.4 native 1.4594 秒、kirimasim 0.7.3 native 5.0465 秒。](diagrams/ibex-coremark-0.7.5.ja.svg)](diagrams/ibex-coremark-0.7.5.ja.svg)
 
 0.7.5 の Ibex での速さは 0.7.4 と同じです。1 サイクルあたりの命令数は 4 値、2 値とも 0.1% 多く、時間の差（4 値で 4%、2 値で 2%）は実行ごとのばらつきの範囲です。0.7.5 の高速化は、テストベンチ向けのものです（[その内容](SPEEDUPS.ja.md#074-から-075-へ)）。4 値の native は、0.7.3 の 3.33 倍、Xezim の標準構成の 3.37 倍、最も速い PGO＋AOT の 2.68 倍、VM の 10.1 倍の速度でした。2 値の native は Verilator の 7.5% の速度です。
 

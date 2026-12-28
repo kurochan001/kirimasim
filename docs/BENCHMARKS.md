@@ -43,7 +43,7 @@ The totals estimate one run of each test. A separate series measured functional,
 
 ## Ibex / CoreMark with kirimasim 0.7.5 (2026-12-29)
 
-We repeated the [runs with 0.7.4](#ibex-0-7-4) with the published macOS archives of kirimasim 0.7.5, 0.7.4 and 0.7.3, and ran Xezim and Verilator again in the same rounds. The inputs, the options, the method, the host and the files of the other simulators were the same. We left Icarus out: its bar of 49 s set the scale of the figure and made the others hard to compare. Its last time is in the [runs with 0.7.4](#ibex-0-7-4).
+We repeated the [runs with 0.7.4](#ibex-0-7-4) with the published macOS archives of kirimasim 0.7.5, 0.7.4 and 0.7.3, and ran Xezim and Verilator again in the same rounds. The inputs, the options, the method, the host and the files of the other simulators were the same. We did not run Icarus, whose 49 s are in the [runs with 0.7.4](#ibex-0-7-4). The figure leaves out the VM, which is in the table: bars that long make the others hard to compare.
 
 | Engine | States | Full median (s) | Range (s) | One-cycle median (s) | Host instructions per cycle |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -61,7 +61,7 @@ We repeated the [runs with 0.7.4](#ibex-0-7-4) with the published macOS archives
 | kirimasim 0.7.3 native | 2 | 5.0465 | 4.971–6.154 | 0.0671 | 287,533 |
 | kirimasim 0.7.5 VM | 2 | 15.8205 | 15.441–17.923 | 0.0333 | 735,538 |
 
-[![Median wall time for one CoreMark iteration on Ibex on December 29, 2026. Four-state results were kirimasim 0.7.5 native 1.5546 s, kirimasim 0.7.4 native 1.6240 s, Xezim 0.11.8 PGO + AOT 4.1635 s, Xezim 0.11.8 JIT 4.6405 s, kirimasim 0.7.3 native 5.1791 s, Xezim 0.11.8 5.2387 s, kirimasim 0.7.5 VM 15.7608 s. Two-state results were Verilator 5.054 0.1075 s, kirimasim 0.7.5 native 1.4366 s, kirimasim 0.7.4 native 1.4594 s, kirimasim 0.7.3 native 5.0465 s, kirimasim 0.7.5 VM 15.8205 s.](diagrams/ibex-coremark-0.7.5.svg)](diagrams/ibex-coremark-0.7.5.svg)
+[![Median wall time for one CoreMark iteration on Ibex on December 29, 2026. Four-state results were kirimasim 0.7.5 native 1.5546 s, kirimasim 0.7.4 native 1.6240 s, Xezim 0.11.8 PGO + AOT 4.1635 s, Xezim 0.11.8 JIT 4.6405 s, kirimasim 0.7.3 native 5.1791 s, Xezim 0.11.8 5.2387 s. Two-state results were Verilator 5.054 0.1075 s, kirimasim 0.7.5 native 1.4366 s, kirimasim 0.7.4 native 1.4594 s, kirimasim 0.7.3 native 5.0465 s.](diagrams/ibex-coremark-0.7.5.svg)](diagrams/ibex-coremark-0.7.5.svg)
 
 0.7.5 runs Ibex at the speed of 0.7.4. Its instructions per cycle are 0.1% more in both modes, and the differences in time, 4% in four-state mode and 2% in two-state mode, are within the spread of the runs. The steps for speed in 0.7.5 are for test benches ([what they are](SPEEDUPS.md#from-074-to-075)). Four-state native ran at 3.33× the speed of 0.7.3, at 3.37× the speed of Xezim's standard configuration and at 2.68× the speed of its fastest one, PGO + AOT. Against the VM it reached 10.1×. In two-state mode native reached 7.5% of the speed of Verilator.
 
