@@ -469,6 +469,9 @@ set_tests_properties(tools/gen_aggregate_bit_query_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_container_record_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_container_record_matrix.py --check)
 set_tests_properties(tools/gen_container_record_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_match_item_ref_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_match_item_ref_matrix.py --check)
+set_tests_properties(tools/gen_match_item_ref_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_dynamic_bit_query_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_dynamic_bit_query_matrix.py --check)
 set_tests_properties(tools/gen_dynamic_bit_query_matrix PROPERTIES LABELS Tools)

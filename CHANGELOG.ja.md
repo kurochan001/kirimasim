@@ -24,6 +24,7 @@
 - `--allow-system` を付けた実行で、`$system` がホストのコマンドを実行します。付けずに呼び出すと、エラーで実行を終えます（20.17.1、[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 10.5）。
 - `std::randomize` に、配列、キュー、unpacked 構造体、クラスのハンドルを渡せます。例：`std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }`（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 - `randcase` の重みは 32 ビットを超えてもかまいません（18.16。[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 13.3）。
+- シーケンスの一致項目から呼ぶサブルーチンに `ref` の引数を渡せます。`function automatic void note(ref int n)` に対する `(a ##1 b, note(count))` などです（16.11）。
 - `$countbits`、`$countones`、`$onehot`、`$onehot0`、`$isunknown` に、キュー、動的配列、連想配列、文字列と、それらを持つ構造体を渡せます（20.9）。
 
 ### 変更

@@ -65,13 +65,11 @@ sir::Operand Lowerer::propertyAction(const ast::Statement* action, bool defaultE
 
 // A subroutine call of a sequence match item (16.11): a function of the
 // property's process that makes the call, run in the Reactive region with
-// the valuation of its end point. Arguments pass by value.
+// the valuation of its end point. The values that it passes are samples; a
+// ref argument is the variable itself, and slang takes no output.
 sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::SourceLocation sl) {
     if (!call.isSystemCall()) {
         const ast::SubroutineSymbol& sub = *std::get<0>(call.subroutine);
-        for (const auto* arg : sub.getArguments())
-            if (arg->direction != ast::ArgumentDirection::In)
-                unsupported(sl, "a match item call with an argument that is not an input");
         if (sub.subroutineKind == ast::SubroutineKind::Task &&
             (isBroadcast(sub) || mayWait(definitionOf(sub).getBody())))
             unsupported(sl, "a match item call of a task that may wait");
