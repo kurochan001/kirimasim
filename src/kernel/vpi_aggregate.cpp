@@ -262,6 +262,43 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     return handle;
 }
 
+vpiHandle Vpi::Impl::partOf(vpiHandle whole, std::int64_t left, std::int64_t right) {
+    if (!get(whole)) return nullptr;
+    auto part = info(whole);
+    const auto [low, high] = std::minmax(part.left, part.right);
+    const auto elements = static_cast<std::uint64_t>(high - low) + 1;
+    if (!part.dimensions.empty() || container(part) || part.scalar || part.overlaid ||
+        part.type.real || part.interconnect.is() || part.type.width == 0 ||
+        part.type.width % elements != 0 ||
+        (!part.binding.isSlot && !part.binding.read && part.steps.empty()))
+        return nullptr;
+    // 11.5.1: within the bounds, and in their order.
+    if (std::min(left, right) < low || std::max(left, right) > high ||
+        (left != right && (left > right) != (part.left > part.right)))
+        return nullptr;
+    const auto width = static_cast<std::uint32_t>(part.type.width / elements);
+    const auto count = static_cast<std::uint32_t>(std::abs(left - right)) + 1;
+    part.binding.slot.lsb += width * static_cast<std::uint32_t>(std::abs(right - part.right));
+    part.binding.slot.width = part.type.width = width * count;
+    part.type.signedValue = false;
+    part.packedRanges.clear();
+    part.left = static_cast<std::int64_t>(part.type.width) - 1;
+    part.right = 0;
+    part.kind = part.binding.net ? vpiNet : vpiReg;
+    part.packedSelection = true;
+    part.indexed = part.entry = part.selected = false;
+    part.parentName = part.name;
+    const auto select = "[" + std::to_string(left) + ":" + std::to_string(right) + "]";
+    part.name += select;
+    part.leafName += select;
+    Object made;
+    made.kind = Kind::Bound;
+    made.parent = lasting(whole);
+    made.named = false;
+    made.info = std::move(part);
+    return add(std::move(made));
+}
+
 vpiHandle Vpi::Impl::storedMember(vpiHandle whole, std::size_t position, std::uint32_t field) {
     const auto* source = get(whole);
     if (!source || !source->info.structure) return nullptr;

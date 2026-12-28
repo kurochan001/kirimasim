@@ -453,6 +453,9 @@ vpiHandle Host::handleOf(std::string path) {
     }
     return nullptr;
 }
+vpiHandle kirimasim::kernel::vpiPartOf(vpiHandle whole, std::int64_t left, std::int64_t right) {
+    return checked<vpiHandle>(nullptr, [&](Host& h) { return h.partOf(whole, left, right); });
+}
 extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         if (!name) {

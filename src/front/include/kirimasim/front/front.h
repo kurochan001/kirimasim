@@ -149,6 +149,9 @@ struct CompileOptions {
     bool foreignEnabled = false;
     /// A DPI-C library is loaded, whose context imports can call VPI (35.5.3).
     bool dpiLibrary = false;
+    /// The HDL access functions of UVM are there (--uvm-dpi), which find what
+    /// the design declares by name, also the members of structures.
+    bool hdlAccess = false;
     bool unresolvedTasks = false;  ///< A VPI callback observes unregistered system task calls.
     /// Preserve and mark runtime conditions for --cond-x diagnostics.
     bool condX = false;

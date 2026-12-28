@@ -4850,6 +4850,8 @@ CompileResult compileWithStartup(std::span<const std::string> args, CompileOptio
     // Reflection alone, as for what UVM reads and writes by name, needs no rows.
     if (options.foreignEnabled || options.dpiLibrary)
         lowerer.buildObjectModel(compilation->getRoot());
+    else if (options.hdlAccess)
+        lowerer.buildStructureTypes(compilation->getRoot());
     // The one gate of SIR (docs/notes/verified-design.md): the verifier,
     // activation scopes and pattern layouts, reported as before.
     auto design = lowerer.takeDesign();

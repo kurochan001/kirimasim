@@ -256,7 +256,48 @@ public:
         classes();
     }
 
+    /// Only what the names of the members of structures need: the variables
+    /// and the nets that have some, with their types.
+    void structures(const ast::RootSymbol& root) {
+        compilation_ = &root.getCompilation();
+        for (const auto* top : root.topInstances)
+            structures(top->body);
+        for (const auto* package : root.getCompilation().getPackages())
+            structures(*package);
+    }
+
 private:
+    void structures(const ast::Scope& owner) {
+        using K = ast::SymbolKind;
+        for (const auto& member : owner.members())
+            switch (member.kind) {
+                case K::Instance: structures(member.as<ast::InstanceSymbol>().body); break;
+                case K::InstanceArray:
+                case K::GenerateBlockArray:
+                case K::StatementBlock:
+                case K::Subroutine: structures(member.as<ast::Scope>()); break;
+                case K::GenerateBlock:
+                    if (!member.as<ast::GenerateBlockSymbol>().isUninstantiated)
+                        structures(member.as<ast::Scope>());
+                    break;
+                case K::Variable:
+                    // One of a frame has no value by its name.
+                    if (member.as<ast::VariableSymbol>().lifetime ==
+                        ast::VariableLifetime::Automatic)
+                        break;
+                    [[fallthrough]];
+                case K::Net:
+                    if (hasMembers(member.as<ast::ValueSymbol>().getType()))
+                        (void)declared(member, typeOfValue(member));
+                    break;
+                default: break;
+            }
+    }
+    static bool hasMembers(const ast::Type& type) {
+        const auto& shape = type.getCanonicalType();
+        return shape.isArray() ? hasMembers(*shape.getArrayElementType())
+                               : shape.isStruct() || shape.isUnion();
+    }
     /// 39.3.1: what a label names is the assertion itself, and slang has a
     /// block there, which an argument of a control task stands for.
     void joinLabels() {
@@ -4923,5 +4964,8 @@ private:
 };
 void Lowerer::buildObjectModel(const ast::RootSymbol& root) {
     if (foreignEnabled_) ObjectModel(*this).build(root);
+}
+void Lowerer::buildStructureTypes(const ast::RootSymbol& root) {
+    if (foreignEnabled_) ObjectModel(*this).structures(root);
 }
 }  // namespace kirimasim::front

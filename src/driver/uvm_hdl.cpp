@@ -1,8 +1,12 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "uvm_hdl.h"
+#include "kirimasim/kernel/vpi.h"
 #include "kirimasim/kernel/vpi_host.h"
 #include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -68,12 +72,33 @@ bool transfer(UvmHdl op, vpiHandle object, svLogicVecVal* data, std::uint32_t wi
     }
     return true;
 }
+/// The object of a path, whose last index may be a part-select. Such a name is
+/// none of VPI's, so the vector is found by its name and the part by its bounds.
+vpiHandle named(std::string path) {
+    const auto open = path.rfind('['), colon = path.rfind(':');
+    if (!path.ends_with(']') || open == std::string::npos || colon == std::string::npos ||
+        colon < open)
+        return vpi_handle_by_name(path.data(), nullptr);
+    std::int64_t left = 0, right = 0;
+    const auto number = [&](std::size_t from, std::size_t to, std::int64_t& value) {
+        const auto* last = path.data() + to;
+        const auto [end, error] = std::from_chars(path.data() + from, last, value);
+        return error == std::errc{} && end == last;
+    };
+    if (!number(open + 1, colon, left) || !number(colon + 1, path.size() - 1, right))
+        return nullptr;
+    path.resize(open);
+    const auto whole = vpi_handle_by_name(path.data(), nullptr);
+    const auto part = whole ? kernel::vpiPartOf(whole, left, right) : nullptr;
+    if (whole) vpi_release_handle(whole);
+    return part;
+}
 }  // namespace
 
 bool uvmHdl(UvmHdl operation, const char* path, svLogicVecVal* data, std::uint32_t width) {
     if (!path || !*path) return false;
     if (std::string_view{path}.starts_with("$root.")) path += 6;
-    const auto object = vpi_handle_by_name(const_cast<char*>(path), nullptr);
+    const auto object = named(path);
     if (!object) return false;
     const bool ok = transfer(operation, object, data, width);
     vpi_release_handle(object);

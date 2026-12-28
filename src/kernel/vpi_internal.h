@@ -432,6 +432,7 @@ struct Vpi::Impl {
     /// call only, so its parts follow its storage.
     vpiHandle lasting(vpiHandle);
     vpiHandle packedMember(vpiHandle whole, std::uint32_t field);
+    vpiHandle partOf(vpiHandle whole, std::int64_t left, std::int64_t right);
     vpiHandle storedMember(vpiHandle whole, std::size_t position, std::uint32_t field);
     /// The members, or the one of a name; nothing for what can have none.
     std::optional<std::vector<vpiHandle>> members(vpiHandle, std::string_view only = {});

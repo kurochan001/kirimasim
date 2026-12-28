@@ -199,6 +199,10 @@ struct VpiStructure {
 /// The VPI type of a variable or a net of a type, by the number of its
 /// typespec (IEEE 1800-2023 37.16, 37.17).
 [[nodiscard]] int vpiDeclaredType(int typespec, bool net) noexcept;
+/// The part-select [left:right] of a vector (11.5.1) as an object that has a
+/// value, for the HDL access functions of UVM. The names of VPI have none. NULL
+/// where the declaration has no such part.
+[[nodiscard]] vpiHandle vpiPartOf(vpiHandle whole, std::int64_t left, std::int64_t right);
 /// Where some bits of an element of an interconnect net are (IEEE 1800-2023
 /// 6.6.8): in a net with a type.
 struct VpiNetPlace {

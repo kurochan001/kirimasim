@@ -23,6 +23,7 @@
 - `--libmap=<file>` で、ソースファイルを名前の付いたライブラリに分けるライブラリマップを読めます。`-L <ライブラリ>` で、探す順を指定できます（33.3、33.8.1、#231、[CLI](docs/spec/CLI.ja.md) 2.1）。
 - `--stop=suspend` を付けると、`$stop` が実行を一時停止します。標準入力の `continue` の行で同じ時刻から続け、`finish` の行で終わります（20.2、#233、[CLI](docs/spec/CLI.ja.md) 2.2）。VPI のアプリケーションは、停止と再開を `cbEnterInteractive` と `cbExitInteractive` で受け取れます。
 - `--isystem=<dir>` で `` `include <file> `` の探索先（22.4）を指定できます。`--keywords=<版>` で、全部のファイルの既定のキーワード集合（22.14）を選べます。`+<パターン>` を付けると一部のファイルだけが対象になります。例：`--keywords=1364-2005+*.v`（#233、[CLI](docs/spec/CLI.ja.md) 2.1）。
+- `--uvm-dpi` で、`uvm_hdl_check_path`、`uvm_hdl_read`、`uvm_hdl_deposit`、`uvm_hdl_force`、`uvm_hdl_release` が、`top.dut.ctrl.mode` のような packed 構造体のメンバーと、`top.dut.w[5:2]` のようなパートセレクトも扱えます（#457、[CLI](docs/spec/CLI.ja.md) 2.3）。
 - `--allow-system` を付けた実行で、`$system` がホストのコマンドを実行します。付けずに呼び出すと、エラーで実行を終えます（20.17.1、[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 10.5）。
 - `std::randomize` に、配列、キュー、unpacked 構造体、クラスのハンドルを渡せます。例：`std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }`（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。
 - `randcase` の重みは 32 ビットを超えてもかまいません（18.16。[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) 13.3）。

@@ -473,6 +473,8 @@ public:
     using Parts = std::unordered_map<const ast::Expression*, Val>;
     /// The rows of the VPI object model (object_model.cpp).
     void buildObjectModel(const ast::RootSymbol& root);
+    /// The part of it that finds the members of structures by name.
+    void buildStructureTypes(const ast::RootSymbol& root);
     /// What an expression that an application reaches is.
     struct Judgement {
         /// The state of the design alone gives it, outside any process: it

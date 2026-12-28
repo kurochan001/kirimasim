@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--libmap=<file>` reads library map files, which put source files into named libraries, and `-L <library>` gives an order in which to search them (33.3, 33.8.1; #231; [CLI](docs/spec/CLI.md) 2.1).
 - `--stop=suspend` makes `$stop` suspend the run until the standard input has a line `continue`, which goes on at the same time, or `finish` (20.2, #233; [CLI](docs/spec/CLI.md) 2.2). A VPI application hears of both with `cbEnterInteractive` and `cbExitInteractive`.
 - `--isystem=<dir>` names the directories in which `` `include <file> `` finds files (22.4), and `--keywords=<version>` the default set of keywords (22.14) of all files, or with `+<pattern>` of some, as `--keywords=1364-2005+*.v` (#233; [CLI](docs/spec/CLI.md) 2.1).
+- With `--uvm-dpi`, `uvm_hdl_check_path`, `uvm_hdl_read`, `uvm_hdl_deposit`, `uvm_hdl_force` and `uvm_hdl_release` find members of packed structures, as `top.dut.ctrl.mode`, and part-selects, as `top.dut.w[5:2]` (#457; [CLI](docs/spec/CLI.md) 2.3).
 - `$system` runs a command of the host when the run has `--allow-system`; without the option a call ends the run with an error (20.17.1; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md) 10.5).
 - `std::randomize` takes arrays, queues, unpacked structures and class handles, as in `std::randomize(row, cfg) with { foreach (row[i]) row[i] inside {[0:cfg.max]}; }` ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - `randcase` takes weights wider than 32 bits (18.16; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md), 13.3).
