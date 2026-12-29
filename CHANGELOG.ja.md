@@ -11,6 +11,7 @@
 
 ### 追加
 
+- シミュレーションの結果ファイルの `error_places` に、エラーの発生箇所ごとの最初のメッセージ、時刻、報告件数を最大 100 か所まで記録します（[CLI](docs/spec/CLI.ja.md) 2.8、#471）。
 - Linux と macOS の配布アーカイブに、複数回の実行のカバレッジを併合する `share/kirimasim/tools/merge_coverage.py` を同梱します（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#merge-coverage)、#473）。
 - ランダム変数と制約の中の値が、64 ビットを超えてもよくなりました。`rand bit [511:0] data;` のビットの制約、比較、和、シフト、`inside`、`unique` が使え、構造体や配列の中でも、`std::randomize` でも動きます（#349、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。このような値の積、`dist`、関数は、これまでどおり未対応として報告します。
 - 64 ビットを超える coverpoint が、`default` ビンと遷移のビンを持てるようになりました（#349、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。

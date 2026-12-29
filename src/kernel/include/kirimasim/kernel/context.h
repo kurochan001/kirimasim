@@ -86,6 +86,7 @@ public:
     void setCollection(Collection mode) noexcept { collection_ = mode; }
     [[nodiscard]] Collection collection() const noexcept { return collection_; }
     const SeverityReports& reports() const { return reports_; }
+    void collectErrorPlaces() { reports_.places.emplace(); }
     void report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
                 std::string_view message, bool knownErrorOrigin = true);
     /// While an application asks for a value, evaluating it is no part of the

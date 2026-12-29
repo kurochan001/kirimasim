@@ -27,6 +27,14 @@ def matrix(exe, root):
 
     def read(args, code):
         data = json.loads(path.read_text())
+        if data["stage"] == "simulation":
+            places = data["error_places"]
+            if places:
+                assert places[0] == dict(data["first_error"], count=places[0]["count"]), data
+            else:
+                assert data["reports"]["error"] == data["reports"]["fatal"] == 0, data
+        else:
+            assert "error_places" not in data and "error_reports_omitted" not in data, data
         assert data["schema"] == "kirimasim.result/1" and data["exit_code"] == code, data
         assert data["args"] == list(args) and data["tool"]["name"] == "kirimasim", data
         assert all(data["tool"][key] for key in ("version", "commit", "slang")), data
@@ -59,6 +67,57 @@ def matrix(exe, root):
             assert d["stage"] == "simulation" and d["end"]["reason"] == reason, d
             assert d["end"]["time"]["steps"].isdigit() and d["end"]["time"]["precision"] == "1ps", d
             assert d.get("first_error", {}).get("kind") == kind, d
+
+    # One statement can report different values in different instances.
+    # On one line the column distinguishes the two statements.
+    source.write_text("""`timescale 1ns/1ps
+module unit #(parameter N=0);
+  initial begin
+    #(N+1);
+    repeat (3) begin $error("sample %0d", $time); #4; end
+  end
+endmodule
+module top;
+  unit #(0) a();
+  unit #(1) b();
+  initial begin
+    #3 $warning("warning");
+    #1 assert(0) else $display("handled");
+    #1 assert(0);
+    #1 $error("first"); $error("second");
+    #10 $fatal(1,"end");
+  end
+endmodule
+""")
+    saved = root / "places.sir"
+    saved.write_text(run("--dump-sir=1", "top.sv").stdout)
+    for model in ("top.sv", "--load-sir=places.sir"):
+        data, _ = pair(model, code=1)[0]
+        places = data["error_places"]
+        assert data["reports"] == dict(info=0, warning=1, error=9, fatal=1, assertion_failures=1)
+        assert "error_reports_omitted" not in data
+        assert all(p["file"] == "top.sv" for p in places), places
+        assert [(p["kind"], p["line"], p["scope"], p["count"], p["message"], p["time"]["steps"])
+                for p in places] == [
+            ("error", 5, "top.a", 3, "sample 1", "1000"),
+            ("error", 5, "top.b", 3, "sample 2", "2000"),
+            ("error", 14, "top", 1, "Assertion failed", "5000"),
+            ("error", 15, "top", 1, "first", "6000"),
+            ("error", 15, "top", 1, "second", "6000"),
+            ("fatal", 16, "top", 1, "end", "16000")], places
+        assert places[3]["column"] < places[4]["column"], places
+
+    # A second pass after filling the table must keep counting existing places.
+    for size in (99, 100, 101, 103):
+        design("initial repeat (2) begin\n" + '$error("same");\n' * size + "end")
+        data, _ = pair("--fail-on-error", "top.sv", code=1)[0]
+        places = data["error_places"]
+        assert len(places) == min(100, size) and data["reports"]["error"] == size * 2
+        assert all(p["count"] == 2 and p["line"] == 4 + i for i, p in enumerate(places))
+        if size > 100:
+            assert data["error_reports_omitted"] == (size - 100) * 2
+        else:
+            assert "error_reports_omitted" not in data
 
     # Include generated combinational logic even though the reporting tasks run in initial/final.
     logic = "bit a; bit b; always_comb b = !a;\n"

@@ -1922,6 +1922,7 @@ void runJob(Job& job) {
         }
         job.context.emplace(kirimasim::kernel::OutputDestinations{stdout, stderr, job.log.get()},
                             stdin);
+        if (!job.report.path.empty()) job.context->collectErrorPlaces();
         if (job.report.waveform)
             job.wave.attach(job.context->dump(), job.report.path, job.options.coverageFile,
                             job.options.logFile);

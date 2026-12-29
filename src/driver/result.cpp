@@ -26,6 +26,43 @@ std::string timeJson(std::uint64_t ticks, int precision) {
            ",\"text\":" + jsonText(sir::timeText(ticks, precision)) + "}";
 }
 
+std::string_view reportKind(kirima_report_kind kind) {
+    if (kind == KIRIMA_REPORT_FATAL) return "fatal";
+    if (kind == KIRIMA_REPORT_ERROR) return "error";
+    return "runtime";
+}
+
+// The first error and the per-place records use the same coordinates
+// and keep the same fields absent when the source is unknown.
+void appendError(std::string& out, std::string_view kind, const auto& error, std::string_view scope,
+                 std::optional<std::uint64_t> when, int precision,
+                 std::optional<std::uint64_t> count = std::nullopt) {
+    out += "{\"kind\":" + jsonText(kind) + ",\"message\":" + jsonText(error.message);
+    if (!error.file.empty()) out += ",\"file\":" + jsonText(error.file);
+    if (error.line) out += ",\"line\":" + std::to_string(error.line);
+    if (error.column) out += ",\"column\":" + std::to_string(error.column);
+    if (!scope.empty()) out += ",\"scope\":" + jsonText(scope);
+    if (when) out += ",\"time\":" + timeJson(*when, precision);
+    if (count) out += ",\"count\":" + std::to_string(*count);
+    out += '}';
+}
+
+void appendPlaces(std::string& out, const kernel::SeverityReports& reports, int precision) {
+    const auto append = [&](const kernel::FirstError& e) {
+        appendError(out, reportKind(e.kind), e, e.scope, e.time, precision, e.count);
+    };
+    out += ",\"error_places\":[";
+    if (reports.first) append(*reports.first);
+    if (reports.places)
+        for (const auto& other : reports.places->others) {
+            out += ',';
+            append(other);
+        }
+    out += ']';
+    if (reports.places && reports.places->omitted)
+        out += ",\"error_reports_omitted\":" + std::to_string(reports.places->omitted);
+}
+
 }  // namespace
 
 bool writeReportFile(const std::string& path, const std::string& text) {
@@ -125,9 +162,7 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
         out += '}';
         if (r.first) {
             const auto& e = *r.first;
-            kind = e.kind == KIRIMA_REPORT_FATAL   ? "fatal"
-                   : e.kind == KIRIMA_REPORT_ERROR ? "error"
-                                                   : "runtime";
+            kind = reportKind(e.kind);
             problem = front::InputError{e.message, e.file, e.line, e.column};
             scope = e.scope;
             when = e.time;
@@ -156,15 +191,10 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
         out += ",\"diagnostics\":{\"errors\":" + std::to_string(diagnostics->first) +
                ",\"warnings\":" + std::to_string(diagnostics->second) + "}";
     if (problem) {
-        out += ",\"first_error\":{\"kind\":" + jsonText(kind) +
-               ",\"message\":" + jsonText(problem->message);
-        if (!problem->file.empty()) out += ",\"file\":" + jsonText(problem->file);
-        if (problem->line) out += ",\"line\":" + std::to_string(problem->line);
-        if (problem->column) out += ",\"column\":" + std::to_string(problem->column);
-        if (!scope.empty()) out += ",\"scope\":" + jsonText(scope);
-        if (when) out += ",\"time\":" + timeJson(*when, precision);
-        out += '}';
+        out += ",\"first_error\":";
+        appendError(out, kind, *problem, scope, when, precision);
     }
+    if (context && stage == "simulation") appendPlaces(out, context->reports(), precision);
     out += ",\"files\":{\"waveforms\":[";
     if (waveform) {
         if (!waveform->path.empty()) appendJsonString(out, waveform->path);

@@ -371,10 +371,14 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 | `reports` | 実行された `$info`・`$warning`・`$error`・`$fatal` の呼び出しの数（重さごと）と、`assertion_failures`。P6 の M3 からは、報告したタイミング違反の数 `timing_violations` も（2026-12-05 に承認） | `stage` が `simulation` のとき |
 | `diagnostics` | エラボレーションと SIR の生成のエラーと警告の数 | エラボレーションを実行したとき |
 | `first_error` | 最初のエラー。`kind` は、重大度のタスクなら `error` か `fatal`、設計が起こす実行時の誤りのうち実行を終えないものも `error`、終えるものなら `runtime`、slang の診断なら `input`、未対応の構文なら `unsupported`、そのほか `command_line`、`native_build`、実行を終わらせた上限の `limit`、`internal`。`message`。位置があるときは `file`、`line`、`column`。実行中のエラーには `scope` と `time` | エラーがあったとき |
+| `error_places` | 初めて報告した順に並べたエラーの箇所。各項目は `first_error` と同じフィールドと、正の整数 `count` を持つ。下記を参照。 | `stage` が `simulation` のとき。空の配列の場合もある。旧版にはない。 |
+| `error_reports_omitted` | 先頭 100 か所に含まれなかった箇所からの報告の延べ件数 | 0 でないときだけ |
 | `files` | `--wave` と `$dumpfile` の波形ファイル（パスは与えられたとおり）と、カバレッジのファイル（できてから） | 常に（空のこともある） |
 | `files.coverage_sha256` | 書き込みに成功した各カバレッジファイルの SHA-256 を `files.coverage` と同じ順に並べた配列 | カバレッジを書いたとき。旧版の結果にはない |
 | `files.waveforms_sha256` | `files.waveforms` の各パスに対応する SHA-256 または `null` を同じ順に並べた配列 | `--wave-digest=sha256` 指定時だけ |
 | `timing` | プロセスの実時間と CPU 時間（秒） | 常に |
+
+**エラーの箇所（[#471](https://github.com/kurochan001/kirimasim/issues/471)、メンテナの継続的な承認のもとで 2026-12-30 に承認）。** シミュレーション中の `error`、`fatal`、`runtime` を、種類、ファイル、行、列、スコープごとにまとめる。位置情報が欠けた項目は、同じ項目が欠けたものとだけ一致する。各箇所の最初のメッセージと時刻を保持する。アサーションの既定のエラーも含む。警告、エラーを報告しないアクション、終了理由だけの場合は含めない。100 か所に達した後も先頭の 100 か所は集計を続け、ほかの箇所からの報告は繰り返しも含めて `error_reports_omitted` に数える。この上限は `reports`、`first_error`、終了コードには影響しない。
 
 **ソースの座標（[#279](https://github.com/kurochan001/kirimasim/issues/279)）。** フロントエンドの診断と実行時の報告のどちらでも、`first_error.line` と `first_error.column` は SIR_SPEC 1 に従い、1 始まりの行とバイト単位で 1 始まりの列を使う。取得できない座標は省く。列がなく行だけがあるときは、その行だけを指す。マクロとインクルードの位置の規則は変えない。0 始まりの UTF-16 の位置に直すには、行頭から指定されたバイトの直前までを UTF-16 のコード単位で数える。
 

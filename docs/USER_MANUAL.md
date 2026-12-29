@@ -908,6 +908,10 @@ kirimasim --result=result.json --fail-on-error tb.sv
 
 The testbench continues through `final`. One or more errors change a successful exit to code 1.
 The JSON records the first error, severity counts and the reason the simulation ended.
+For errors at several places, read `error_places`. Each entry gives the first message and
+time at that location and the number of reports there. Two instances of a module have
+separate entries. After 100 places, `error_reports_omitted` counts the reports from other
+places. The first 100 counts continue to grow.
 Create the destination directory before starting the run.
 
 The numeric argument to `$finish` or `$stop` selects a reporting level, not
