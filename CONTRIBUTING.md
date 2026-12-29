@@ -208,11 +208,12 @@ expectations, and the README counts) in one go:
 python3 tools/local_ci.py
 ```
 
-CI runs on Linux and macOS after a push. Run `tools/local_ci.py` before
-pushing, to find failures first. CI also builds and tests with the oldest
-compilers kirimasim supports (the README's "Building" names them), which
-`tools/local_ci.py` does not, as a development machine seldom has them;
-and the nightly run builds and tests kirimasim as C++26.
+Run `tools/local_ci.py` on macOS at the commit you push to `main`.
+GitHub checks each commit and runs the dev suite on Ubuntu 24.04 with
+Clang 23 in one job. Pull requests and manual runs also cover macOS and
+the oldest supported compilers. Before publishing a release, run the
+full CI workflow manually on the release candidate. The nightly run
+also builds and tests kirimasim as C++26.
 
 The counts in the READMEs (this repository's tests, sv-tests and the own
 suite's P1 population) come from `docs/counts.json`, which

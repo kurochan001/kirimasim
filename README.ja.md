@@ -261,8 +261,9 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 - [UVM 2020.3.2 の夜間実行](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.ja.md)（2026-12-17、kirimasim `00e538d1`、試験群 `6be5a23`、DPI 無効）では **2,826 件中 2,277 件（80.6%）** が期待値と一致しました。内訳は実行結果の一致 2,178 件、期待どおりの拒否 99 件です。不一致 379 件の内訳はライブラリ実装 314 件、規格解釈 65 件です。未対応 170 件には DPI 必須の 61 件を含みます。[最新の夜間結果](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.ja.md)で分類と実行条件を確認できます。
 
 releaseは既定のイベント上限の検査が1件多くなります。`tools/local_ci.py` は、
-dev・release・ASan・UBSan、静的規則、format、clang-tidy（LLVM 23）を手元のマシンで検査します。
-CI は、push のたびに Linux と macOS で検査します。
+dev・release・ASan・UBSan、静的規則、format、clang-tidy（LLVM 23）を `main` への push 前に手元の Mac で検査します。
+GitHub では push のたびに Ubuntu 24.04 と Clang 23 で dev の全試験を実行します。
+プルリクエストと手動実行では Linux と macOS の全構成を検査します。
 マシンごとの日付付きの実行は[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)にあります。
 suiteにスキップはありません。これらは日付付きの外部比較とは別の結果です。
 元seedと混合後seedの区別、corpusの引継ぎと現在のバイナリによる再評価も検証ガイドに記載しています。

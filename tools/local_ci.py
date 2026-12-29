@@ -4,9 +4,10 @@
 
 """Runs the CI checks on the local machine, before a push.
 
-Run this script on macOS before pushing to main. GitHub Actions runs the
-Linux jobs and the oldest supported Apple Clang build on each push. Pull
-requests also run the full macOS matrix there. This script runs, in order:
+Run this script on macOS before pushing to main. On each push, one GitHub
+Actions job checks each commit and runs the dev suite on Ubuntu 24.04
+with Clang 23. Pull requests and manual runs cover the full Linux and
+macOS matrix. This script runs, in order:
 
 1. configure, build and ctest for each preset (default: dev, release,
    asan, ubsan),

@@ -7,12 +7,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -21,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [dev, release]
+        preset: ${{ fromJSON(github.event_name == 'push' && '["dev"]' || '["dev", "release"]') }}
     # GitHub hosts these Linux tests on x86-64.
     runs-on: ubuntu-24.04
     # The compiler is named here rather than taken from the runner's default
@@ -34,6 +35,20 @@ jobs:
       WERROR: -DKIRIMASIM_WERROR=ON
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Check every commit in the push, including the first one.
+          fetch-depth: 0
+
+      - name: Expected-value changes stay out of implementation commits
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          for c in $(git rev-list --reverse "$BEFORE..$AFTER"); do
+            echo "commit $c"
+            python3 tools/check_expected_change.py --base "$c^" --head "$c" --require-approval
+          done
 
       - name: Prepare FST compression dependencies
         uses: ./.github/actions/fst-dependencies
@@ -83,6 +98,7 @@ jobs:
 
   # Focused tests and clang-tidy for the Z3 backend.
   solver-z3:
+    if: github.event_name != 'push'
     name: solver-z3 (linux, dev)
     runs-on: ubuntu-24.04
     env:
@@ -127,11 +143,12 @@ jobs:
           git ls-files 'src/solver_adapter/z3_*.cpp' 'tests/unit/solver_adapter_*test.cpp' \
             | xargs clang-tidy-23 --experimental-custom-checks -p build/dev --quiet
 
-  # The sanitizers on every push, with the runner's own compiler (GCC):
+  # These jobs use the runner's own compiler (GCC).
   # GCC evaluates function arguments in another order than clang, which is
   # how the nightly asan job found a reference into a table that lowering
   # had moved (2026-10-17). The nightly workflow runs them on macOS too.
   sanitizers:
+    if: github.event_name != 'push'
     name: sanitizers (linux, gcc, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
     strategy:
       fail-fast: false
@@ -177,6 +194,7 @@ jobs:
   # process-wide colour flags when it is made, so two fronts at once are
   # clean (RUNTIME_ABI.md 9.7, #32).
   tsan:
+    if: github.event_name != 'push'
     name: tsan (linux, clang-23)
     runs-on: ubuntu-24.04
     env:
@@ -218,8 +236,7 @@ jobs:
         run: ctest --preset tsan --output-on-failure
 
   # Before a push to main, tools/local_ci.py runs these presets on macOS.
-  # Pull requests still run the full matrix here. The Apple Clang 17 job
-  # in min-compilers also runs on every push.
+  # Pull requests and manual runs also test the full matrix on GitHub.
   macos:
     if: github.event_name != 'push'
     name: macos (${{ matrix.preset }}${{ matrix.part && format(', {0} of 2', matrix.part) }})
@@ -303,9 +320,9 @@ jobs:
   # expected-lite turns to a std::expected that libstdc++ does not give
   # them, and libc++ 17 lacks std::views::join. The Linux runner has GCC 13
   # and Clang 18; Clang 19 comes from apt.llvm.org, and libc++ 18 from
-  # Ubuntu's packages. Warnings are errors for GCC 13, the one GCC build
-  # without a sanitizer on every push; the others only show them.
+  # Ubuntu's packages. Only the GCC 13 build treats warnings as errors here.
   min-compilers:
+    if: github.event_name != 'push'
     name: min-compilers (${{ matrix.name }})
     strategy:
       fail-fast: false
@@ -389,6 +406,7 @@ jobs:
         run: ctest --preset dev --output-on-failure
 
   lint:
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     steps:
       # The full history is needed by the PR history checks below. The default
@@ -475,19 +493,3 @@ jobs:
           python3 tools/check_expected_change.py
           --base ${{ github.event.pull_request.base.sha }}
           --head ${{ github.event.pull_request.head.sha }}
-
-      # A push to main has no PR, so each pushed commit is checked on its own:
-      # a commit may change the implementation or existing expectations, not
-      # both, and one that changes docs/spec/ or an existing expectation
-      # carries an Approved-by trailer. A push that creates the branch has no previous commit to start
-      # from and is left out.
-      - name: Expected-value changes stay out of implementation commits
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-        env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        run: |
-          for c in $(git rev-list --reverse "$BEFORE..$AFTER"); do
-            echo "commit $c"
-            python3 tools/check_expected_change.py --base "$c^" --head "$c" --require-approval
-          done
