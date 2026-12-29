@@ -1,7 +1,7 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""unr-targets against the simulator of the same build (ASSERTION_COVERAGE_SPEC, code-1).
+"""unr-targets against the simulator of the same build (ASSERTION_COVERAGE_SPEC, code-1 and code-2).
 
 Each condition of a table becomes a cover property on the line of endmodule, so that no
 measured position moves. In one run, the cover must succeed exactly as often as the point
@@ -30,6 +30,11 @@ FF = "  always_ff @(posedge clk) "
 DESIGNS = {
     "if": HEAD + "  logic [1:0] q = 0;\n" + FF + "begin\n    if (en) q <= d; else q <= 0;\n"
           "    if (en && q == 2'd1) q <= 2'd3;\n  end\nendmodule\n",
+    "wire binding": HEAD + "  wire go = en ^ d[1], ok = go & d[0]; logic q = 0;\n" + FF +
+                    "if (ok) q <= go;\nendmodule\n",
+    "mask": HEAD + "  logic q = 0;\n" + FF + "if ((~d & 2'd2) == 2'd2) q <= en;\nendmodule\n",
+    "default parameters": HEAD.replace("dut(", "dut #(parameter W = 2, parameter logic [W-1:0] M = 2'd1)(") +
+                          "  logic q = 0;\n" + FF + "if ((d & M) == M) q <= en;\nendmodule\n",
     "nested": HEAD + "  logic a = 0, b = 0;\n" + FF + "if (en) begin\n    a <= d[0]; if (a) b <= 1'b1;\n"
               "    else if (d[1]) b <= 1'b0;\n  end\nendmodule\n",
     "case": HEAD + "  localparam logic [1:0] LAST = 2'd2;\n  logic [1:0] s = 0;\n" + FF +
@@ -50,6 +55,8 @@ CYCLES = {("line", 4, ""): [8], ("branch", 4, "true"): [5], ("branch", 4, "false
           ("line", 5, ""): [8], ("branch", 5, "true"): [0], ("branch", 5, "false"): [8]}
 BODY = HEAD + "  logic [1:0] q = 0; logic x = 0;\n" + FF + "begin\n    {}\n  end\nendmodule\n"
 REFUSED = {
+    "anonymous input": HEAD.replace("input logic [1:0] d", "input enum logic [1:0] {A,B} d") +
+                       "  logic x = 0;\n" + FF + "x <= en;\nendmodule\n",
     "blocking": BODY.format("x = en;"),
     "delay": BODY.format("x <= #1 en;"),
     "width": BODY.format("if (d == 3'd1) x <= en;"),
@@ -62,6 +69,13 @@ REFUSED = {
     "macro": "`define E en\n" + BODY.format("if (en) x <= en;"),
     "two clocks": HEAD + "  logic x = 0;\n  always_ff @(posedge en) x <= d[0];\nendmodule\n",
     "latch": HEAD + "  logic x = 0, l;\n  always_comb if (en) l = d[0];\n" + FF + "x <= l;\nendmodule\n",
+    "net delay": HEAD + "  wire #1 w = en; logic q = 0;\n" + FF + "if (w) q <= en;\nendmodule\n",
+    "net strength": HEAD + "  wire (strong0, weak1) w = en; logic q = 0;\n" + FF + "if (w) q <= en;\nendmodule\n",
+    "mixed drivers": HEAD + "  wire w = d[0]; assign w = en; logic q = 0;\n" + FF + "q <= w;\nendmodule\n",
+    "net loop": HEAD + "  wire a = b; wire b = a ^ en; logic q = 0;\n" + FF + "q <= a;\nendmodule\n",
+    "mask width": BODY.format("if ((d & 1'b1) == 2'd1) x <= en;"),
+    "widened mask": BODY.format("if ((~d & 2'd1) == 1) x <= en;"),
+    "unknown parameter": HEAD + "  parameter V = 2'bx1; logic q = 0;\n" + FF + "q <= en;\nendmodule\n",
     "comb loop": HEAD + "  logic x = 0; wire a, b;\n  assign a = b ^ b ^ en; assign b = a;\n" + FF +
                  "if (a) x <= en;\nendmodule\n",
     "not SystemVerilog": HEAD + "  nonsense\nendmodule\n",
@@ -83,7 +97,12 @@ def check_counts(simulator, tool, work, name, text):
     done = table(tool, work, text)
     assert done.returncode == 0 and not done.stderr, (name, done.stderr)
     assert done.stdout == table(tool, work, text).stdout, name
-    targets = {key(t): t["condition"] for t in json.loads(done.stdout)["targets"]}
+    doc = json.loads(done.stdout)
+    if name == "default parameters":
+        assert doc["default_parameters"] == {"W": "0" * 30 + "10", "M": "01"}
+    else:
+        assert "default_parameters" not in doc
+    targets = {key(t): t["condition"] for t in doc["targets"]}
     covers = {k: f"c{i}" for i, k in enumerate(targets)}
     monitors = "".join(f" {covers[k]}: cover property (@(posedge clk) ({c}));" for k, c in targets.items())
     before, last = text.rsplit("endmodule", 1)
@@ -107,10 +126,65 @@ def check_counts(simulator, tool, work, name, text):
     return measured
 
 
+def check_enum_input(simulator, tool, work):
+    # The external bench and the port use the same compilation-unit type.
+    src = ("typedef enum logic [1:0] {ZERO, ONE, TWO, THREE} digit;\n" +
+           HEAD.replace("logic [1:0] d", "digit d") +
+           "  logic x = 0;\n" + FF + "if (d == TWO) x <= en;\nendmodule\n")
+    result = table(tool, work, src)
+    assert result.returncode == 0, result.stderr
+    true, = [r for r in json.loads(result.stdout)["targets"] if r["arm"] == "true"]
+    watch = " goal: cover property (@(posedge clk) (" + true["condition"] + ")); "
+    (work/"dut.sv").write_text(src.replace("endmodule", watch + "endmodule"))
+    (work/"tb.sv").write_text(BENCH.replace("dut u(.*)", "dut u(.clk, .en, .d($unit::digit'(d)))"))
+    subprocess.run([simulator, "--single-unit", "--top=tb", "--code-coverage=branch", "--coverage=c.json",
+                    "dut.sv", "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+    cov = json.loads((work/"c.json").read_text())
+    counts = [p["count"] for p in cov["code"]["points"] if p["instance"] == "tb.u" and key(p) == key(true)]
+    assert counts == [2] and [p["successes"] for p in cov["directives"]] == [2]
+
+
+def check_toggles(simulator, tool, work):
+    # Count in the original DUT and sample the conditions in a separate copy.
+    for bounds in ("[1:0]", "[0:1]", "[4:3]"):
+        text = (HEAD + f"  logic {bounds} q = 2'd1; logic f = 0; wire w = d[0]; logic [1:0] c = 0;\n" + FF +
+                "begin\n    q <= ~q;\n    if (en) q <= d;\n    if (w) f <= !f;\n  end\n" + FF +
+                "if (en) c <= c + 1; else c <= c - 2'd1;\nendmodule\n")
+        done = table(tool, work, text, "--toggle", "dut", "clk")
+        assert done.returncode == 0 and not done.stderr, done.stderr
+        assert table(tool, work, text, "--toggle", "dut", "clk").stdout == done.stdout
+        doc = json.loads(done.stdout)
+        rows = doc["targets"]
+        assert doc["definitions"] == "code-2" and len(rows) == 10
+        assert [(r["signal"], r["arm"], r["ordinal"]) for r in rows] == [
+            (reg, f"{arm}@{i}", 2 * i + j) for reg, width in (("q", 2), ("f", 1), ("c", 2))
+            for i in range(width) for j, arm in enumerate(("rise", "fall"))]
+        monitors = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));" for r in rows)
+        (work/"tb.sv").write_text(BENCH)
+        for source in (text, text.replace("endmodule", monitors + " endmodule")):
+            (work/"dut.sv").write_text(source)
+            subprocess.run([simulator, "--top=tb", "--code-coverage=toggle", "--coverage=c.json", "dut.sv", "tb.sv"],
+                           cwd=work, check=True, capture_output=True, timeout=60)
+            cov = json.loads((work/"c.json").read_text())
+            if source == text:
+                counts = {key(p): p["count"] for p in cov["code"]["points"] if p["instance"] == "tb.u"}
+            else:
+                successes = {d["name"]: d["successes"] for d in cov["directives"]}
+                assert all(counts[key(r)] == successes["tb.u." + r["id"]] > 0 for r in rows), (bounds, counts)
+    for text in (BODY.format("q[0] <= en;"), BODY.format("q <= q / d;"),
+                 BODY.format("q <= q + en;"), BODY.format("q <= q - 3'd2;"),
+                 BODY.format("q <= d;").replace("always_ff", "always"),
+                 HEAD + "  wire w = en;\nendmodule\n"):
+        result = table(tool, work, text, "--toggle", "dut", "clk")
+        assert result.returncode == 2 and not result.stdout, result
+
+
 def main():
     simulator, tool = (str(Path(arg).resolve()) for arg in sys.argv[1:])
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        check_enum_input(simulator, tool, work)
+        check_toggles(simulator, tool, work)
         for name, text in DESIGNS.items():
             measured = check_counts(simulator, tool, work, name, text)
             if name == "if":

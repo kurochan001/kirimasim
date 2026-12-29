@@ -14,8 +14,11 @@ struct Table {
     std::string error;
 };
 
+enum class Measure { Statements, Toggles };
+
 // Reads the text of one self-contained design whose only top is `top`, clocked by the rising
 // edge of its input `clock`. A design outside the checked subset gives an error and no table.
-Table generate(std::string_view top, std::string_view clock, std::string_view text);
+Table generate(std::string_view top, std::string_view clock, std::string_view text,
+               Measure measure = Measure::Statements);
 
 }  // namespace kirimasim::targets

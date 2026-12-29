@@ -1,7 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// The execution condition of each statement and branch arm that code-1 counts, as the
+// The conditions of statements and branch arms (code-1) or register toggles (code-2), as the
 // target table that kirimasim-unr reads (docs/notes/unr-targets-proposal.md). Everything
 // outside the checked subset is refused, since a wrong condition could hide a reachable point.
 
@@ -81,6 +81,10 @@ string digest(string_view text) {
 class Producer {
     const SourceManager& source;
     string_view clock;
+    Measure measure;
+    std::set<const Symbol*> ports;
+    std::set<const Symbol*> writtenHere;
+    std::map<const Symbol*, string> next;  // Values after the nonblocking updates of this edge.
     const Symbol* clockSymbol = nullptr;
     std::set<const Symbol*> signals;
     std::set<const Symbol*> inputs;
@@ -91,6 +95,7 @@ class Producer {
     Sources sources;
     Symbols targets;   // Of the always_comb being read.
     Sources assigned;  // On this path of it. A target without an entry has its old value.
+    std::map<string_view, string> defaults;
     JsonWriter json;
     size_t count = 0;
 
@@ -105,15 +110,19 @@ class Producer {
     }
 
     string point(SourceLocation loc, string_view condition, string_view arm = {},
-                 string_view parent = {}, size_t ordinal = 0) {
+                 string_view parent = {}, size_t ordinal = 0, string_view reg = {}) {
+        if (measure == Measure::Toggles && reg.empty()) return {};
         require(loc.valid() && source.isFileLoc(loc), "statement has no file location");
         const auto line = source.getLineNumber(loc);
         const auto column = source.getColumnNumber(loc);
-        const string id = "s" + std::to_string(line) + "_" + std::to_string(column) +
-                          (arm.empty() ? "" : "_" + string(arm));
+        const string place = std::to_string(line) + "_" + std::to_string(column);
+        const string id = reg.empty() ? "s" + place + (arm.empty() ? "" : "_" + string(arm))
+                                      : "t" + place + "_" + std::to_string(ordinal);
+        require(condition.size() <= 1000, "target condition exceeds 1000 characters");
         json.startObject();
         field("id", id);
-        field("kind", arm.empty() ? "line" : "branch");
+        field("kind", reg.empty() ? (arm.empty() ? "line" : "branch") : "toggle");
+        if (!reg.empty()) field("signal", reg);
         field("instance", "");
         number("line", line);
         number("column", column);
@@ -126,7 +135,8 @@ class Producer {
         return id;
     }
 
-    // A localparam or a value of an enum, which are the same in every instance.
+    // A named constant of this elaboration. UNR checks the parameter defaults
+    // against the measured instance before using a parameterized table.
     static const ConstantValue* named(const Expression& expr) {
         if (expr.kind != ExpressionKind::NamedValue) return nullptr;
         const auto& symbol = expr.as<NamedValueExpression>().symbol;
@@ -178,13 +188,13 @@ class Producer {
     // A constant index of a named vector. Outside the declared range it reads X.
     int32_t index(const Expression& vector, const Expression& selector) const {
         reference(vector);
-        // The simulator numbers the bits of an enum from zero. Require its base to do so too.
+        // Check that slang and the base type agree on the numbering of enum bits.
         const bool isEnum = vector.type->isEnum();
         const auto& type =
             isEnum ? vector.type->getCanonicalType().as<EnumType>().baseType.getCanonicalType()
                    : vector.type->getCanonicalType();
         require(!isEnum || type.getFixedRange() == vector.type->getFixedRange(),
-                "expected an enum with bits numbered down to zero");
+                "enum bit range differs from its base type");
         constexpr string_view vectors = "expected a vector with constant indices";
         require(type.isPackedArray() && type.getArrayElementType()->isScalar(), vectors);
         const auto value = needed(constant(selector), vectors);
@@ -303,7 +313,8 @@ class Producer {
             const auto& u = expr.as<UnaryExpression>();
             if (u.op == UnaryOperator::LogicalNot) return "!(" + expression(u.operand()) + ")";
             if (u.op == UnaryOperator::BitwiseNot) {
-                require(width(u.operand()) == 1, "bitwise operators require one-bit operands");
+                require(width(u.operand()) == expr.type->getBitWidth(),
+                        "a bitwise operand would be widened");
                 return "~(" + expression(u.operand()) + ")";
             }
             if (const auto op = reduction(u.op); !op.empty())
@@ -318,8 +329,9 @@ class Producer {
                        (b.op == BinaryOperator::LogicalAnd ? " && " : " || ") +
                        expression(b.right()) + ")";
             if (const auto op = bitwise(b.op); !op.empty()) {
-                require(width(b.left()) == 1 && width(b.right()) == 1,
-                        "bitwise operators require one-bit operands");
+                require(width(b.left()) == width(b.right()) &&
+                            width(b.left()) == expr.type->getBitWidth(),
+                        "bitwise operators require matching widths without widening");
                 return "(" + expression(b.left()) + string(op) + expression(b.right()) + ")";
             }
         }
@@ -454,6 +466,60 @@ class Producer {
         if (branch.defaultCase) statement(*branch.defaultCase, fallback, id);
     }
 
+    // Capture just the low bits of a counter update. Addition and subtraction
+    // preserve these bits if we size a fitting unsized constant to the register.
+    string updateValue(const Expression& left, const Expression& right) const {
+        if (const auto number = sized(right, left)) return *number;
+        const auto& expr = right.unwrapImplicitConversions();
+        if (expr.kind == ExpressionKind::BinaryOp) {
+            const auto& b = expr.as<BinaryExpression>();
+            if (b.op == BinaryOperator::Add || b.op == BinaryOperator::Subtract) {
+                const auto operand = [&](const Expression& input) {
+                    if (const auto number = sized(input, left)) return *number;
+                    require(width(input) == width(left), "counter operand width mismatch");
+                    return expression(input);
+                };
+                return "(" + operand(b.left()) + (b.op == BinaryOperator::Add ? " + " : " - ") +
+                       operand(b.right()) + ")";
+            }
+        }
+        require(width(expr) == width(left) && !expr.type->isSigned(),
+                "expected an unsigned update of the register width");
+        return expression(expr);
+    }
+
+    // Each RHS and guard reads the pre-edge state. The last enabled
+    // nonblocking assignment in a process wins. A missing update holds.
+    void update(const Symbol* target, const AssignmentExpression& a, const string& guard) {
+        if (ports.contains(target)) return;
+        writtenHere.insert(target);
+        const string rhs = updateValue(a.left(), a.right());
+        auto& after = next.try_emplace(target, target->name).first->second;
+        after = guard == "1'b1" ? rhs : "((" + guard + ") ? (" + rhs + ") : (" + after + "))";
+        require(after.size() <= 1000, "register update exceeds the condition length limit");
+    }
+
+    void toggles(const Symbol& target, const string& after) {
+        const auto width = target.as<ValueSymbol>().getType().getBitWidth();
+        for (size_t i = 0; i < width; ++i) {
+            const auto offset = std::to_string(i);
+            // The simulator numbers by distance from the LSB even for [0:N].
+            const auto bit = [&](string_view value) {
+                return "(((" + string(value) + ") >> " + offset + ") & 1'b1)";
+            };
+            const auto before = bit(target.name);
+            const auto now = bit(after);
+            string rise = "!" + before;
+            rise += " && ";
+            rise += now;
+            string fall = before;
+            fall += " && !";
+            fall += now;
+            point(target.location, rise, "rise@" + offset, {}, 2 * i, target.name);
+            point(target.location, fall, "fall@" + offset, {}, 2 * i + 1, target.name);
+        }
+    }
+
     void statement(const Statement& stmt, const string& guard, const string& parent) {
         using K = StatementKind;
         if (stmt.kind == K::List) {
@@ -476,6 +542,7 @@ class Producer {
             require(!inputs.contains(target), "cannot assign an input");
             require(!driven.contains(target), "expected one driver of an assigned signal");
             value(a.right());
+            if (measure == Measure::Toggles) update(target, a, guard);
             return;
         }
         if (stmt.kind == K::Case) return cases(stmt.as<CaseStatement>(), guard, loc);
@@ -502,12 +569,18 @@ class Producer {
                     reference(event.expr) == clockSymbol,
                 "expected posedge of the requested clock");
         statement(timed.stmt, "1'b1", "");
+        // No register may get its next value from two processes.
+        driven.insert(writtenHere.begin(), writtenHere.end());
+        writtenHere.clear();
     }
 
     // The one driver of a signal that is a function of others.
     void drive(const Symbol* target) {
         require(!inputs.contains(target), "cannot assign an input");
-        require(driven.insert(target).second && !target->as<ValueSymbol>().getInitializer(),
+        // An initializer on a variable is an extra writer. On a net it is
+        // itself a continuous driver, registered below just like assign.
+        require(driven.insert(target).second && (target->kind == SymbolKind::Net ||
+                                                 !target->as<ValueSymbol>().getInitializer()),
                 "expected one driver of an assigned signal");
     }
 
@@ -610,6 +683,21 @@ class Producer {
                     "combinational loop");
     }
 
+    // Net declaration assignments and explicit continuous assignments have
+    // the same restrictions, including cycles that cross between the two.
+    void continuous(const Symbol* target, const Expression& rhs) {
+        if (target->kind == SymbolKind::Net) {
+            const auto& net = target->as<NetSymbol>();
+            const auto [strength0, strength1] = net.getDriveStrength();
+            require(net.netType.netKind == NetType::Wire && !net.getDelay() && !strength0 &&
+                        !strength1,
+                    "expected a wire without delay or strength");
+        }
+        drive(target);
+        value(rhs, false);
+        read(rhs, sources[target]);
+    }
+
     // kirimasim measures nothing here, but the conditions can read the target.
     void assign(const ContinuousAssignSymbol& symbol) {
         const auto [strength0, strength1] = symbol.getDriveStrength();
@@ -618,14 +706,7 @@ class Producer {
                     expr.kind == ExpressionKind::Assignment,
                 "expected an assign without delay or strength");
         const auto& a = expr.as<AssignmentExpression>();
-        const auto* target = signal(a.left());
-        // Another net type, or a second driver, can give the target another value or X.
-        require(target->kind == SymbolKind::Variable ||
-                    target->as<NetSymbol>().netType.netKind == NetType::Wire,
-                "expected a wire or a variable");
-        drive(target);
-        value(a.right(), false);
-        read(a.right(), sources[target]);
+        continuous(signal(a.left()), a.right());
     }
 
     void declare(const Symbol& symbol) {
@@ -633,8 +714,16 @@ class Producer {
         if (symbol.kind == K::ProceduralBlock || symbol.kind == K::ContinuousAssign) return;
         identifier(symbol.name);
         if (symbol.kind == K::Parameter) {
-            require(symbol.as<ParameterSymbol>().isLocalParam(),
-                    "parameters are not supported, only localparams");
+            const auto& param = symbol.as<ParameterSymbol>();
+            if (param.isLocalParam()) return;
+            const auto& value = param.getValue();
+            require(!param.isOverridden() && !param.isImplicitString({}) && value.isInteger() &&
+                        !value.integer().hasUnknown() && value.integer().getBitWidth() <= 64,
+                    "expected an integral parameter with a known default up to 64 bits");
+            const auto& bits = value.integer();
+            auto& binary = defaults[symbol.name];
+            for (auto i = bits.getBitWidth(); i > 0; --i)
+                binary += static_cast<bool>(bits[static_cast<int32_t>(i - 1)]) ? '1' : '0';
             return;
         }
         if (symbol.kind == K::Port) {
@@ -643,6 +732,7 @@ class Producer {
                         (port.direction == ArgumentDirection::In ||
                          port.direction == ArgumentDirection::Out),
                     "expected a simple input or output");
+            ports.insert(port.internalSymbol);
             if (port.direction == ArgumentDirection::In) {
                 inputs.insert(port.internalSymbol);
                 if (port.name == clock) clockSymbol = port.internalSymbol;
@@ -658,22 +748,26 @@ class Producer {
         require(symbol.kind == K::Variable || symbol.kind == K::Net, "unsupported module member");
         const auto& signal = symbol.as<ValueSymbol>();
         const auto& type = signal.getType();
-        // A replay drives the inputs from plain vectors, which an enum does not take.
-        require(!type.isEnum() || !inputs.contains(&symbol),
-                "inputs of an enum type are not supported");
+        // A replay can cast the bits to a named enum visible in the same
+        // compilation unit. An anonymous or module-local type is not visible.
+        if (type.isEnum() && inputs.contains(&symbol)) {
+            require(symbol.name != clock && type.isAlias() && type.getParentScope() &&
+                        type.getParentScope()->asSymbol().kind == K::CompilationUnit,
+                    "expected an enum input with a compilation-unit typedef");
+            identifier(type.name);
+        }
         require((type.isScalar() || type.isPackedArray() || type.isEnum()) && type.isFourState() &&
                     !type.isSigned() && type.getBitWidth() <= 64,
                 "expected unsigned four-state signals up to 64 bits");
         if (symbol.name == clock) require(type.isScalar(), "expected a scalar clock");
-        if (const auto* init = signal.getInitializer()) {
-            require(symbol.kind == K::Variable, "net initializer is not supported");
-            require(known(*init), "expected a constant initial value");
-        }
+        if (symbol.kind == K::Variable && signal.getInitializer())
+            require(known(*signal.getInitializer()), "expected a constant initial value");
         signals.insert(&symbol);
     }
 
 public:
-    Producer(const SourceManager& source, string_view clock) : source(source), clock(clock) {}
+    Producer(const SourceManager& source, string_view clock, Measure measure)
+        : source(source), clock(clock), measure(measure) {}
 
     string generate(const InstanceSymbol& instance, string_view text) {
         for (const auto& member : instance.body.members())
@@ -685,17 +779,29 @@ public:
         json.startObject();
         field("name", "unr-targets");
         field("version",
-              "0.1/" GENERATOR_HASH "/slang-pin-" SLANG_PIN "/" + VersionInfo::getVersionString());
+              "0.2/" GENERATOR_HASH "/slang-pin-" SLANG_PIN "/" + VersionInfo::getVersionString());
         json.endObject();
-        field("definitions", "code-1");
+        if (!defaults.empty()) {
+            json.writeProperty("default_parameters");
+            json.startObject();
+            for (const auto& [name, bits] : defaults)
+                field(name, bits);
+            json.endObject();
+        }
+        field("definitions", measure == Measure::Toggles ? "code-2" : "code-1");
         field("top", instance.name);
         field("clock", clock);
         field("source_sha256", digest(text));
         json.writeProperty("targets");
         json.startArray();
-        for (const auto& member : instance.body.members())
+        for (const auto& member : instance.body.members()) {
             if (member.kind == SymbolKind::ContinuousAssign)
                 assign(member.as<ContinuousAssignSymbol>());
+            else if (member.kind == SymbolKind::Net) {
+                if (const auto* init = member.as<NetSymbol>().getInitializer())
+                    continuous(&member, *init);
+            }
+        }
         const auto processes = instance.body.membersOfType<ProceduralBlockSymbol>();
         const auto isComb = [](const auto& p) {
             return p.procedureKind == ProceduralBlockKind::AlwaysComb;
@@ -705,6 +811,13 @@ public:
         acyclic();
         for (const auto& proc : processes)
             if (!isComb(proc)) process(proc);
+        if (measure == Measure::Toggles) {
+            // Declaration order is stable across builds and allocations.
+            for (const auto& member : instance.body.members()) {
+                if (auto it = next.find(&member); it != next.end()) toggles(member, it->second);
+            }
+            require(count, "no internal registers updated by always_ff");
+        }
         require(count, "no executable statements");
         json.endArray();
         json.endObject();
@@ -713,7 +826,7 @@ public:
 };
 }  // namespace
 
-Table generate(string_view top, string_view clock, string_view text) try {
+Table generate(string_view top, string_view clock, string_view text, Measure measure) try {
     identifier(top);
     identifier(clock);
     require(!text.contains('`') && !text.contains('\0') && !text.contains('\\'),
@@ -727,7 +840,7 @@ Table generate(string_view top, string_view clock, string_view text) try {
             "slang rejected the DUT");
     require(root.topInstances.size() == 1 && root.topInstances[0]->name == top,
             "expected exactly the requested top");
-    return {Producer(source, clock).generate(*root.topInstances[0], text), {}};
+    return {Producer(source, clock, measure).generate(*root.topInstances[0], text), {}};
 } catch (const std::exception& error) {
     return {{}, error.what()};
 }

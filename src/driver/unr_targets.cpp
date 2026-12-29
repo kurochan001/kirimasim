@@ -7,19 +7,25 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #include "kirimasim/targets/targets.h"
 
 int main(int argc, char** argv) try {
-    std::string error = "usage: unr-targets TOP CLOCK DUT.sv";
-    if (argc == 4) {
-        std::ifstream input(argv[3], std::ios::binary);
+    using kirimasim::targets::Measure;
+    std::string error = "usage: unr-targets [--toggle] TOP CLOCK DUT.sv";
+    const bool toggles = argc > 1 && std::string_view(argv[1]) == "--toggle";
+    const int top = toggles ? 2 : 1;
+    if (argc == top + 3) {
+        std::ifstream input(argv[top + 2], std::ios::binary);
         std::ostringstream text;
         text << input.rdbuf();
         if (!input || !text) {
             error = "cannot read DUT";
         } else {
-            const auto table = kirimasim::targets::generate(argv[1], argv[2], text.str());
+            const auto table =
+                kirimasim::targets::generate(argv[top], argv[top + 1], text.str(),
+                                             toggles ? Measure::Toggles : Measure::Statements);
             error = table.error;
             if (error.empty() &&
                 (std::fputs(table.json.c_str(), stdout) < 0 || std::fflush(stdout)))
