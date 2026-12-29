@@ -357,6 +357,21 @@ C のアプリケーションは、同じ計数を VPI で読み、制御でき�
 
 スレッド数の上限が 2 のとき、シミュレーションを進めるスレッドに加えてワーカーを 1 つ使えます。小さな設計では 1 スレッドだけで動くこともあります。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
 
+<a id="merge-coverage"></a>
+
+### 複数回の実行のカバレッジを併合する
+
+同じ設計とカバレッジ設定で実行します。例えば `--seed=11` と `--seed=17` の結果を
+`--coverage` でそれぞれ `seed-11.json` と `seed-17.json` に保存します。
+配布アーカイブを展開したディレクトリで、Python 3.10 以降を使って次のように実行します。
+
+```sh
+python3 share/kirimasim/tools/merge_coverage.py -o merged.json seed-11.json seed-17.json
+```
+
+ソースツリーでは `tools/merge_coverage.py` にあります。対応する測定点の回数を足し合わせ、
+互換性のないファイルの併合はエラーにします。
+
 <a id="vpi-plugin"></a>
 
 

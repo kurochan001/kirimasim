@@ -11,6 +11,7 @@
 
 ### 追加
 
+- Linux と macOS の配布アーカイブに、複数回の実行のカバレッジを併合する `share/kirimasim/tools/merge_coverage.py` を同梱します（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#merge-coverage)、#473）。
 - ランダム変数と制約の中の値が、64 ビットを超えてもよくなりました。`rand bit [511:0] data;` のビットの制約、比較、和、シフト、`inside`、`unique` が使え、構造体や配列の中でも、`std::randomize` でも動きます（#349、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。このような値の積、`dist`、関数は、これまでどおり未対応として報告します。
 - 64 ビットを超える coverpoint が、`default` ビンと遷移のビンを持てるようになりました（#349、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 - ビンが実行時の値を読めるようになりました。`g = new(cfg.lo, cfg.hi);` のような定数でない covergroup の引数と、`new` が値を決めるオブジェクトの定数です。`bins`、`ignore_bins`、`illegal_bins`、`default` のビンの、値、範囲、ワイルドカードのパターン、`bins b[] = q;` のような集合の式、`with` 節（オブジェクトのメソッドを呼ぶものも含む）、配列の大きさ、遷移の要素とその繰り返しの回数で使え、構築ごとに自分のビンを配置します。クロスのビンでも、`intersect` の並び、`with` 節、集合の式、`matches` の数で使えます（#433、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。

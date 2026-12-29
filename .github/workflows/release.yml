@@ -148,6 +148,8 @@ jobs:
           grep -q 'vpi_register_systf$' exported-staged.txt
           diff exported-built.txt exported-staged.txt
           cp src/kernel/include/svdpi.h "dist/$ROOT/include/"
+          mkdir -p "dist/$ROOT/share/kirimasim/tools"
+          cp tools/merge_coverage.py "dist/$ROOT/share/kirimasim/tools/"
           cp -R docs/examples/user_manual "dist/$ROOT/share/kirimasim/examples/"
           # files.f names the example by its paths in the repository.
           rm "dist/$ROOT/share/kirimasim/examples/user_manual/files.f"
@@ -263,6 +265,30 @@ jobs:
           "$EXE" --tier=native --top=tb -I "$EXAMPLE/include" \
             "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
           grep -q '^t=50 ns q=4$' native.txt
+
+      - name: Merge coverage from two seeds with the unpacked tools
+        run: |
+          ROOT="dist/kirimasim-${TAG#v}-${{ matrix.platform }}"
+          EXAMPLE="$ROOT/share/kirimasim/examples/user_manual"
+          for seed in 11 17; do
+            "$ROOT/bin/kirimasim" --seed="$seed" --top=tb -I "$EXAMPLE/include" \
+              --code-coverage=line --coverage="seed-$seed.json" \
+              "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
+          done
+          python3 "$ROOT/share/kirimasim/tools/merge_coverage.py" \
+            -o merged.json seed-11.json seed-17.json
+          python3 - <<'END'
+          import json
+          def points(name):
+              with open(name) as stream:
+                  return json.load(stream)["code"]["points"]
+
+          first, second, merged = map(points, ("seed-11.json", "seed-17.json", "merged.json"))
+          assert any(p["count"] for p in first) and any(p["count"] for p in second)
+          for a, b, total in zip(first, second, merged, strict=True):
+              assert a == dict(b, count=a["count"])
+              assert total == dict(a, count=a["count"] + b["count"])
+          END
 
       # The table names the points that the simulator of the archive counts:
       # each statement and arm of the design has a row in both.

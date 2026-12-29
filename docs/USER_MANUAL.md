@@ -364,6 +364,20 @@ For a row with `"source":[2,17,5]`, look up `sources[2]` at the top of the file.
 
 The two-thread limit allows one worker in addition to the simulation thread. A small design can run entirely on the simulation thread. [Execution options](REFERENCE_MANUAL.md#p3-execution-options)
 
+<a id="merge-coverage"></a>
+
+### Merge coverage from several runs
+
+Use the same design and coverage options for each run. For example, save the files from
+`--seed=11` and `--seed=17` as `seed-11.json` and `seed-17.json` with `--coverage`.
+From the root of the unpacked release, run the following with Python 3.10 or later.
+
+```sh
+python3 share/kirimasim/tools/merge_coverage.py -o merged.json seed-11.json seed-17.json
+```
+
+In a source checkout the script is at `tools/merge_coverage.py`. It adds the counts at
+matching points and rejects incompatible files.
 
 ### Use a C plugin through VPI
 
