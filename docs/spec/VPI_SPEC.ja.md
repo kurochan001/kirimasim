@@ -487,7 +487,7 @@ q = '{1, 2}             q[1] がまたある             値は 2
 | `vpiVirtualInterfaceVar` | `vpiExpr`、`vpiActual`、`vpiTypespec` | | 37.29 |
 | `vpiInterfaceTypespec` | `vpiParent` | `vpiParamAssign` | 37.30 |
 
-**オブジェクトのスコープ。** `vpiScope` は、オブジェクトを宣言する最も近いスコープです。インスタンス、パッケージ、generate ブロック、タスクと関数、名前付きのブロック、何かを宣言する名前のないブロック、clocking ブロックのどれかになります。generate ブロック、clocking ブロック、インターフェース、プログラムの中のオブジェクトは、`vpi_handle(vpiGenScope, object)` のように、そのスコープを型でも返します。スコープの型が違えば NULL です。
+**オブジェクトのスコープ。** `vpiScope` は、オブジェクトを宣言する最も近いスコープを返します。インスタンス、パッケージ、generate ブロック、タスクや関数、名前付きのブロック、何かを宣言する名前のないブロック、clocking ブロック、modport のいずれかです。generate ブロック、clocking ブロック、インターフェース、modport、プログラムの中のオブジェクトは、そのスコープを型でも返します。例えば `vpi_handle(vpiModport, io)` は、入出力宣言 `vpiIODecl` が属する modport を返します（37.7、37.13）。別の種類のスコープに属する宣言なら NULL を返します。
 
 **clocking ブロック。** 名前のないもの（14.3）は `vpiName` も `vpiFullName` も持たず、それを宣言するスコープからたどります。`vpiInputSkew` と `vpiOutputSkew` は遅延制御を返し、その `vpiDelay` は書いたとおりの定数です。`#1step` の定数の型は `vpiOneStepConst` です。`vpiInputEdge` と `vpiOutputEdge` は、skew のエッジです。どれも宣言を表します。自分の skew を持たない信号は NULL と `vpiNoEdge` を返し、既定値はブロックが返します。`vpiDefaultClocking` と `vpiDefaultDisableIff` は、そのインスタンスで効くものです（14.12、16.15）。`vpiGlobalClocking` は、14.14 に従ってそのインスタンスか上の階層に見つかる clocking ブロックです。
 

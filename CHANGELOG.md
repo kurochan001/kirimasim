@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A constructor that sets an instance constant after it constructs the covergroup whose bins read it, or in the body of a loop or a `fork`-`join_none` that constructs it too, is an error (19.5). The bins silently took the value 0 of the constant (#467).
 - A modport that imports by its name alone a task or function that another module defines, as `modport m(import send);`, is an error: 25.7 asks for the full prototype, `import task send(input int n)` (#468).
 - In VPI, all ports that take one array of interfaces have the declared array as their `vpiActual`, whatever their ranges are. Each had an array of its own without elements, which was not the declared one (#469; [VPI](docs/spec/VPI_SPEC.md)).
+- In VPI, `vpi_handle(vpiModport, io)` now returns the modport that declared the input or output. It used to return NULL (#474, [VPI](docs/spec/VPI_SPEC.md)).
 
 ## [0.7.5] - 2026-12-28
 
