@@ -59,6 +59,8 @@ READERS = {
                      "a const variable of the module"),
     "property": ("k", False, ("class",), {"class": "    int k = 1;"},
                  "a property of the class that is not const"),
+    "this_property": ("this.k", False, ("class",), {"class": "    int k = 1;"},
+                      "a non-constant property through this"),
     "other_class": ("other::K", False, ("module", "class"),
                     {"module": "  class other;\n    static const int K = 1;\n  endclass"},
                     "a constant of another class"),
@@ -94,7 +96,7 @@ def message(reader, place):
         return SLANG_SAMPLE
     if place == "size" and reader in ("module_variable", "property"):
         return SLANG_SIZE
-    name = expression.split("::")[-1]
+    name = expression.split("::")[-1].removeprefix("this.")
     return (f"error: a covergroup expression that reads '{name}', which is not a constant "
             "expression, a constant of the enclosing class or an argument of the covergroup "
             "(19.5)")
