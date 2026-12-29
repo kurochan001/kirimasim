@@ -16,7 +16,6 @@
 #include <cstddef>
 #include <map>
 #include <set>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -123,13 +122,17 @@ struct Drivers : ast::ASTVisitor<Drivers, ast::VisitFlags::Symbols> {
             namedNets(a->left(), driven);
     }
     void handle(const ast::PrimitiveInstanceSymbol& primitive) {
-        // An output of a gate comes as the left side of an assignment; the
-        // two sides of a switch that conducts both ways (28.8) come as they
-        // are, and so does an input, here only the control of such a switch.
-        const bool both = primitive.primitiveType.name.find("tran") != std::string_view::npos;
-        for (const auto* terminal : primitive.getPortConnections())
-            if (terminal != nullptr && (both || outputPlace(terminal) != terminal))
+        // A gate output is the left side of an assignment. A switch can
+        // drive both inout terminals, but never its control input (28.8).
+        const auto terminals = primitive.getPortConnections();
+        const auto ports = primitive.primitiveType.ports;
+        for (std::size_t i = 0; i < terminals.size(); ++i) {
+            const auto* terminal = terminals[i];
+            const bool inout =
+                i < ports.size() && ports[i]->direction == ast::PrimitivePortDirection::InOut;
+            if (terminal != nullptr && (inout || outputPlace(terminal) != terminal))
                 namedNets(*outputPlace(terminal), driven);
+        }
     }
     void handle(const ast::NetAliasSymbol& alias) {
         for (const auto* net : alias.getNetReferences())

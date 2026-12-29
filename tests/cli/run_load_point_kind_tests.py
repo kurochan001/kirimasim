@@ -111,6 +111,55 @@ def charge(case):
     return select != "none" and kind == "trireg"
 
 
+def extra_drivers(exe, root, tier, only):
+    # 23.3.3.1: only another driver on w makes the force reach back
+    # through the output port. Either end of a switch can drive w,
+    # but the control input of a conditional switch only reads w.
+    drivers = {
+        "none": "wire w;",
+        "initializer": "wire w = 1'b1;",
+        "assign": "wire w; assign w = 1'b1;",
+        "gate": "wire w; buf (w, 1'b1);",
+        "switch_left": "wire w, a = 1'b1; tran (w, a);",
+        "switch_right": "wire w, a = 1'b1; tran (a, w);",
+        "alias": "wire w, a = 1'b1; alias w = a;",
+        "part": "input wire w;",
+    }
+    for gate in ("tranif0", "tranif1", "rtranif0", "rtranif1"):
+        drivers[f"control_{gate}"] = f"wire w, a = 1'b1, b; {gate} (a, b, w);"
+    for name, decl in drivers.items():
+        if only not in "extra_driver_" + name:
+            continue
+        part = name == "part"
+        source = root / f"extra_driver_{name}.sv"
+        source.write_text(f"""module source(output wire p);
+  assign p = 1'b0;
+endmodule
+module sink{'(w)' if part else ''};
+  {decl}
+  source u(w);
+  initial begin
+    #1 $display("%b%b", w, u.p);
+    force w = 1'b1;
+    #1 $display("%b%b", w, u.p);
+    release w;
+    #1 $display("%b%b", w, u.p);
+  end
+endmodule
+module top;
+  wire [1:0] pair = 2'b01;
+  sink s({'pair[0]' if part else ''});
+endmodule
+""")
+        reads = name == "none" or name.startswith("control_")
+        want = "00\n10\n00\n" if reads else "xx\n11\nxx\n"
+        for option in ([], ["--vpi-delays"]):
+            done = subprocess.run([exe, f"--tier={tier}", "--top=top", *option, str(source)],
+                                  cwd=root, capture_output=True, text=True, timeout=300)
+            assert done.returncode == 0 and done.stdout == want, (name, option, done)
+        yield name
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kirimasim", required=True)
@@ -126,6 +175,7 @@ def main():
              and (levels < 3 or direction == "input")]
     cases = [c for c in cases if args.only in "_".join(map(str, c))]
     with tempfile.TemporaryDirectory() as tmp:
+        extra = list(extra_drivers(exe, Path(tmp).resolve(), args.tier, args.only))
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             results = dict(zip(cases, pool.map(
                 lambda c: check(exe, Path(tmp).resolve(), args.tier, c), cases)))
@@ -143,8 +193,8 @@ def main():
             failures.append(f"{'_'.join(map(str, case))}: {len(wrong)} lines unlike whole nets\n"
                             + "\n".join(wrong[:4]))
     print("\n".join(failures[:20]))
-    print(f"load points and kinds: {len(cases)} designs, {len(failures)} failures")
-    return bool(failures) or not cases
+    print(f"load points and kinds: {len(cases) + len(extra)} designs, {len(failures)} failures")
+    return bool(failures) or not (cases or extra)
 
 
 if __name__ == "__main__":
