@@ -1485,6 +1485,20 @@ TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
             diagnosed |= error.message == "declared variable type does not fit storage";
         EXPECT_TRUE(diagnosed) << name << " " << static_cast<int>(kind);
     }
+    // SIR_SPEC 3.5: only a net can take its value through a port. A logic
+    // variable and a wire have the same declared variable kind here.
+    for (const auto& [name, kind] : expected) {
+        auto design = compiled.design();
+        for (auto& object : design.foreignObjects)
+            if (object.name == name) object.throughPort = true;
+        const auto errors = s::verify(design);
+        if (name == "top.w")
+            EXPECT_TRUE(errors.empty()) << name;
+        else
+            EXPECT_TRUE(std::ranges::contains(errors, "only a net takes its value through a port",
+                                              &s::VerifyError::message))
+                << name;
+    }
 }
 
 // IEEE 1800-2023 37.26: a structure whose members have the storage is a row

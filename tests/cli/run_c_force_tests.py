@@ -206,6 +206,30 @@ def check_writes(run):
     assert warnings(done.stderr) == [WARNING.format(n, n) for n in ('top.p.i', 'top.b')], done.stderr
 
 
+def check_release_first(run):
+    # A release on its own writes nothing. The warnings follow the order
+    # of the first actual writes, even after a release of the same net.
+    (run.work / 't.sv').write_text(IMPORTS + '''
+module leaf(input wire a, b);
+endmodule
+module top;
+  wire x = 0, y = 1;
+  leaf l(x, y);
+  initial begin
+    #1 called(uvm_hdl_release("top.l.a"));
+    #1 $display("%b%b %b%b", x, y, l.a, l.b);
+    called(uvm_hdl_force("top.l.b", 0));
+    called(uvm_hdl_force("top.l.a", 1));
+    #1 $display("%b%b %b%b", x, y, l.a, l.b);
+  end
+endmodule
+''')
+    for tier in ('vm', 'native'):
+        done = run('--uvm-dpi', '--tier=' + tier, 't.sv')
+        assert done.stdout == '01 01\n10 10\n', done.stdout
+        assert warnings(done.stderr) == [WARNING.format(n, n) for n in ('top.l.b', 'top.l.a')], done.stderr
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -218,6 +242,7 @@ def main():
             for file in sorted((ROOT / 'tests/suite/ports').glob('forced_ports_*.sv'))]
     assert len(jobs) > 60, len(jobs)
     jobs.append(('writes', check_writes))
+    jobs.append(('release_first', check_release_first))
 
     def same(run, file, options, tier):
         ran = []
