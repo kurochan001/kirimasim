@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         preset: [dev, release]
-    # GitHub's Linux (x86-64) runners; the macos job below covers macOS.
+    # GitHub hosts these Linux tests on x86-64.
     runs-on: ubuntu-24.04
     # The compiler is named here rather than taken from the runner's default
     # c++, so that the build uses LLVM 23, the version lint uses and the
@@ -217,10 +217,11 @@ jobs:
       - name: Test
         run: ctest --preset tsan --output-on-failure
 
-  # GitHub's standard macOS (arm64) runners, which this public repository
-  # can use, with the runner's Apple clang: the platform of the development
-  # Mac. tools/local_ci.py still runs the same checks before a push.
+  # Before a push to main, tools/local_ci.py runs these presets on macOS.
+  # Pull requests still run the full matrix here. The Apple Clang 17 job
+  # in min-compilers also runs on every push.
   macos:
+    if: github.event_name != 'push'
     name: macos (${{ matrix.preset }}${{ matrix.part && format(', {0} of 2', matrix.part) }})
     strategy:
       fail-fast: false

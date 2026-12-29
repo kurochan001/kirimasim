@@ -4,9 +4,9 @@
 
 """Runs the CI checks on the local machine, before a push.
 
-CI runs them on GitHub's Linux and macOS runners after a push; main takes
-direct pushes, so this script is the check that comes first. It runs, in
-order:
+Run this script on macOS before pushing to main. GitHub Actions runs the
+Linux jobs and the oldest supported Apple Clang build on each push. Pull
+requests also run the full macOS matrix there. This script runs, in order:
 
 1. configure, build and ctest for each preset (default: dev, release,
    asan, ubsan),
@@ -21,7 +21,7 @@ order:
    upstream branch yet, as CI checks each pushed commit (nothing to check
    without an upstream branch),
 7. tools/readme_counts.py check on the dev preset's tests (when it is
-   included), as CI does.
+   included), as the macOS job does on pull requests.
 
 clang-format and clang-tidy are taken from --llvm-bin, then from PATH,
 then from Homebrew's LLVM (/opt/homebrew/opt/llvm/bin). A missing tool is
