@@ -60,6 +60,10 @@ static PLI_INT32 names_call(PLI_BYTE8* unused) {
         value.format = vpiIntVal;
         vpi_get_value(arg, &value);
         vpi_printf(" %s", vpi_get_str(vpiFullName, arg));
+        if (vpi_get(vpiType, arg) == vpiRefObj) {
+            vpiHandle actual = vpi_handle(vpiActual, arg);
+            vpi_printf("->%s", actual ? vpi_get_str(vpiFullName, actual) : "-");
+        }
         vpi_printf("=%d", (int)value.value.integer);
     }
     vpi_printf("\n");
@@ -218,8 +222,7 @@ static void startup(void) {
         {"$edge_errors", errors, NULL},      {"$edge_later", timer, "later"},
         {"$edge_expire", timer, "expire"},   {"$edge_lifecycle", lifecycle, NULL},
         {"$edge_finish", finish_call, NULL}, {"$edge_sync", sync_call, NULL},
-        {"$edge_names", names_call, NULL},
-        {"$edge_args", args_call, NULL},
+        {"$edge_names", names_call, NULL},   {"$edge_args", args_call, NULL},
         {"$edge_class", class_call, NULL}};
     for (unsigned i = 0; i < sizeof(entries) / sizeof(entries[0]); ++i) {
         s_vpi_systf_data data = {0};

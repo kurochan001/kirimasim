@@ -31,6 +31,7 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
     int is_scalar = integer(vpi_scan(iterator)), is_integer = integer(vpi_scan(iterator));
     int is_signed = integer(vpi_scan(iterator)), width = integer(vpi_scan(iterator));
     int four = integer(vpi_scan(iterator));
+    int reference = integer(vpi_scan(iterator));
     while (vpi_scan(iterator)) {
     }
     int errors = vpi_get(vpiSize, object) != width;
@@ -41,7 +42,15 @@ static PLI_INT32 inspect(PLI_BYTE8* mode) {
     /* The type of the declared variable (VPI_SPEC.md, "Objects and iteration"). */
     const int type =
         is_integer ? (four ? vpiIntegerVar : vpiIntVar) : (four ? vpiLogicVar : vpiBitVar);
-    errors += vpi_get(vpiType, object) != type;
+    /* 37.15: a use of a ref formal is a reference with the declared type. */
+    if (reference) {
+        const int spec = is_integer ? (four ? vpiIntegerTypespec : vpiIntTypespec)
+                                    : (four ? vpiLogicTypespec : vpiBitTypespec);
+        vpiHandle declared = vpi_handle(vpiTypespec, object);
+        errors += vpi_get(vpiType, object) != vpiRefObj;
+        errors += !declared || vpi_get(vpiType, declared) != spec;
+    } else
+        errors += vpi_get(vpiType, object) != type;
     errors += vpi_get(vpiSigned, object) != is_signed;
     if (*mode == 'c') {
         if (errors)

@@ -32,12 +32,12 @@ def programs():
         local = f"{declaration} value='1;"
         # Positive constants are available to compiletf even when a negative
         # bound's unary expression would require runtime evaluation.
-        call = (f'$decl(value,{left + 1024},{right + 1024},{int(scalar)},{int(integer)},'
-                f'{int(signed)},{width},{int(four)});')
         # The plugin clears the declared left bit; all other bits stay one.
         check = ('if(value === (' + str(width) + "'b" + '0' + '1' * (width - 1) +
                  ')) $display("hdl ok"); else $display("hdl BAD");')
         for context in CONTEXTS:
+            call = (f'$decl(value,{left + 1024},{right + 1024},{int(scalar)},{int(integer)},'
+                    f'{int(signed)},{width},{int(four)},{int(context == "ref")});')
             body = call + check
             if context == 'static':
                 source = f'module top;{local} initial begin {body} end endmodule'
