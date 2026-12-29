@@ -1438,4 +1438,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_EXE_LINKER_FLAGS MATCHES "-fsani
     if(TEST cli/random_indexes)
         set_tests_properties(cli/random_indexes PROPERTIES TIMEOUT 1200)
     endif()
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND CMAKE_EXE_LINKER_FLAGS MATCHES "-fsanitize=address")
+    set_tests_properties(cli/run_time_bins PROPERTIES TIMEOUT 600)
 endif()
