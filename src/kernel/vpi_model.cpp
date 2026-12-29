@@ -571,12 +571,15 @@ const VpiModelObject* Vpi::Impl::modelOf(const Object& object) {
     return object.row < model.size() ? &model[object.row] : nullptr;
 }
 
-vpiHandle Vpi::Impl::writtenReference(vpiHandle handle) {
+vpiHandle Vpi::Impl::writtenReference(vpiHandle handle, bool comparing) {
     const auto* object = get(handle);
-    if (object && object->kind == Kind::Argument)
-        if (const auto* source = modelOf(*object); source && source->type == vpiRefObj)
-            return modelHandle(static_cast<std::uint32_t>(source - model.data()));
-    return handle;
+    if (!object || object->kind != Kind::Argument) return handle;
+    const auto* source = modelOf(*object);
+    if (!source || source->type != vpiRefObj) return handle;
+    // 38.3: a formal has no fixed actual. Compare its current binding,
+    // even when the two formals have different write permissions.
+    if (comparing && linked(*source, vpiActual) == UINT32_MAX) return handle;
+    return modelHandle(static_cast<std::uint32_t>(source - model.data()));
 }
 
 bool Vpi::Impl::modelHidden(const VpiModelObject& source) const {

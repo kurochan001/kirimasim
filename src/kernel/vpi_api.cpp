@@ -21,6 +21,7 @@ namespace {
 using Host = kirimasim::kernel::Vpi::Impl;
 using Kind = Host::Kind;
 bool sameReference(Host& host, vpiHandle left, vpiHandle right);
+vpiHandle boundActual(Host& host, const Host::Object& object);
 Host::Object* namedObject(Host& h, std::string_view name) {
     const auto found = h.firstNamed.find(std::string(name));
     return found == h.firstNamed.end() ? nullptr : h.objects[found->second].get();
@@ -532,7 +533,11 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 const auto terms = h.timingTerms(reference, h.info(reference), relation);
                 return terms.empty() ? vpiHandle{} : terms.front();
             }
-            if (const auto target = h.modelRelation(reference, relation)) return *target;
+            if (const auto target = h.modelRelation(reference, relation)) {
+                if (!*target && relation == vpiActual && object->kind == Kind::Argument)
+                    return boundActual(h, *object);
+                return *target;
+            }
             if (object->kind == Kind::Model) {
                 h.fail("unsupported VPI handle relation");
                 return vpiHandle{};
@@ -1920,6 +1925,19 @@ bool sameStorage(const Binding& a, const Binding& b) {
     if (a.sameActivation) return a.sameActivation(a, b);
     return a.first == b.first && a.second == b.second && a.generation == b.generation;
 }
+// 37.15: a formal has no fixed actual. Only the active call can supply
+// it, and only if the binding identifies the entire declared variable.
+vpiHandle boundActual(Host& host, const Host::Object& object) {
+    const auto* source = host.modelOf(object);
+    if (!source || source->type != vpiRefObj) return nullptr;
+    const auto* arg = host.argument(object, true);
+    if (!arg || !arg->binding.isSlot) return nullptr;
+    auto* target = namedObject(host, arg->name);
+    if (!target || !target->info.dimensions.empty() ||
+        !sameStorage(arg->binding, target->info.binding))
+        return nullptr;
+    return reinterpret_cast<vpiHandle>(target);
+}
 bool sameObject(const VpiObjectInfo& a, const VpiObjectInfo& b) {
     if (a.steps != b.steps || a.type != b.type) return false;
     const auto &x = a.binding, &y = b.binding;
@@ -1947,8 +1965,8 @@ View currentView(Host& host, Host::Object& object) {
 }
 
 bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
-    left = host.writtenReference(left);
-    right = host.writtenReference(right);
+    left = host.writtenReference(left, true);
+    right = host.writtenReference(right, true);
     if (const auto place = host.argumentObject(left)) left = place;
     if (const auto place = host.argumentObject(right)) right = place;
     left = host.modelWhole(left);

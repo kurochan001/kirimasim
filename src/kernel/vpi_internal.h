@@ -617,7 +617,7 @@ struct Vpi::Impl {
     std::vector<vpiHandle> modelAll(PLI_INT32 type);
     /// For identity and relations, a ref port passed to a system task is
     /// the reference in the design. Its value still uses the call's binding.
-    vpiHandle writtenReference(vpiHandle handle);
+    vpiHandle writtenReference(vpiHandle handle, bool comparing = false);
     /// Whether a row is the object that it reads, at one place that names it,
     /// and the handle of the object itself.
     bool occurrence(std::uint32_t row) const;
@@ -828,7 +828,7 @@ struct Vpi::Impl {
     Object* get(vpiHandle);
     VpiObjectInfo info(vpiHandle);
     VpiObjectInfo described(vpiHandle);
-    const VpiArgument* argument(Object&);
+    const VpiArgument* argument(const Object&, bool activeOnly = false);
     std::optional<VpiObjectInfo> argumentElement(Object&);
     vpiHandle argumentObject(vpiHandle);
     void nameSelect(VpiObjectInfo& argument, const VpiModelObject& written);

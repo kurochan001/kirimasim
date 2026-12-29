@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In a VPI system call, a `ref` port belongs to the instance that declares it, even when another instance holds the actual variable. Signals reached through interface ports and whole `ref` arguments of tasks and functions give reference objects too ([VPI_SPEC](docs/spec/VPI_SPEC.md), #475).
 - The conditional operator works on queues and dynamic arrays of a structure that has a fixed-size array member, as `q = c ? a : b;`; it ended in an internal error of the SIR verifier (#443).
 - It works on those of a structure that has a bounded queue as a member, too, as `struct {int n; int c[$:3];}`; it ended in an internal error of the SIR verifier (#445).
 - An array of transition bins over an item alone with a range of repetitions from 1, as `bins t[] = ([0:2] [*1:2]);`, compiles; it ended in an internal error of the SIR verifier. It has a bin for each value, too (#439).

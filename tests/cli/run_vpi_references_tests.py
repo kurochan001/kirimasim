@@ -219,6 +219,51 @@ endmodule
     return text, lines
 
 
+def signals(view):
+    """The same variable is a reference through a port and itself within its interface."""
+    text = f"""interface bus;
+  logic [2:0] v = 5;
+  wire n = v[0];
+  modport read(input v, n);
+  initial #1 $bindings(v);
+endinterface
+module child({view} s);
+  initial #2 $bindings(s.v, s.v[1], s.n);
+endmodule
+module top;
+  bus b();
+  child u(b);
+endmodule
+"""
+    return text, ["vpiReg top.b.v value 5",
+                  "vpiRefObj top.u.s.v -> top.b.v vpiLogicTypespec top.u.s value 5",
+                  "vpiRefObj top.u.s.v[1] -> top.b.v[1] vpiLogicTypespec top.u.s.v value 0",
+                  "vpiRefObj top.u.s.n -> top.b.n vpiLogicTypespec top.u.s value 1"]
+
+
+def formals(routine, unit):
+    """Each binding lasts only for that call. An element has a value but
+    cannot give the whole array as its actual."""
+    result = "void " if routine == "function" else ""
+    text = f"""{unit} middle;
+  int a = 3, b = 41, items[2];
+  {routine} automatic {result}update(ref int x);
+    ++x;
+    $bindings(x);
+  end{routine}
+  initial begin
+    items[1] = 15;
+    update(a); update(items[1]); update(b);
+    $display("%0d %0d %0d", a, items[1], b);
+  end
+end{unit}
+module top; middle u(); endmodule
+"""
+    actuals = [("top.u.a", 4), ("-", 16), ("top.u.b", 42)]
+    return text, [f"vpiRefObj top.u.update.x -> {name} vpiIntTypespec top.u.update "
+                  f"declared - value {value}" for name, value in actuals] + ["4 16 42"]
+
+
 def arguments():
     text = """module child(ref logic [7:0] r, ref int e, ref logic [7:0] m[2]);
   initial begin $argument(r); $argument(e); $argument(r[3:0]); $argument(m[1]); end
@@ -240,5 +285,8 @@ if __name__ == "__main__":
         "ports": ports(), "parts": parts(), "uses": uses(), "interfaces": interfaces(),
         "arrays": arrays(),
         "values": values(), "arguments": arguments(),
+        **{f"signals_{view}": signals(view) for view in ("bus", "interface", "bus.read")},
+        **{f"formals_{routine}_{unit}": formals(routine, unit)
+           for routine in ("task", "function") for unit in ("module", "interface")},
         **{f"owners_{unit}_{shared}": owners(unit, shared)
            for unit in ("module", "interface") for shared in (False, True)}}))

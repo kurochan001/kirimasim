@@ -138,10 +138,11 @@ Vpi::Impl::Object* Vpi::Impl::get(vpiHandle handle) {
     }
     return objects[found->second].get();
 }
-const VpiArgument* Vpi::Impl::argument(Object& object) {
+const VpiArgument* Vpi::Impl::argument(const Object& object, bool activeOnly) {
     for (auto i = stack.rbegin(); i != stack.rend(); ++i)
         if ((*i)->site == object.site && object.argument < (*i)->arguments.size())
             return &(*i)->arguments[object.argument];
+    if (activeOnly) return nullptr;
     if (object.site < sites.size() && object.argument < sites[object.site].arguments.size())
         return &sites[object.site].arguments[object.argument];
     fail("argument outside its VPI call");

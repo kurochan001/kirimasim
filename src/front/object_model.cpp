@@ -378,8 +378,8 @@ private:
     };
     std::vector<Computed> computed_;
     const ast::Expression* queue_ = nullptr;
-    /// The references of the ref ports, and whether the actual object of one
-    /// is being given.
+    /// The references of ref ports and arguments, and whether the actual
+    /// object of a reference is being given.
     std::map<const ast::Symbol*, Row> ports_;
     bool through_ = false;
     /// The assertions by the blocks that slang makes of their labels, and the
@@ -1647,7 +1647,7 @@ private:
         parts_.clear();
         judgements_.clear();
     }
-    /// The ref port that an expression names itself or a part of, if it does.
+    /// The port that gives a reference to a signal or a part of it.
     static const ast::Symbol* namedPort(const ast::Expression& e) {
         const auto* at = &e;
         for (;;) {
@@ -1663,7 +1663,29 @@ private:
                 break;
         }
         const auto* symbol = namedSymbol(*at);
+        if (const auto* path = at->as_if<ast::HierarchicalValueExpression>();
+            path && path->ref.isViaIfacePort() && symbol &&
+            (symbol->as_if<ast::NetSymbol>() || symbol->as_if<ast::VariableSymbol>() ||
+             symbol->as_if<ast::ModportPortSymbol>()))
+            return path->ref.path.front().symbol->as_if<ast::InterfacePortSymbol>();
         return symbol != nullptr && refConnection(*symbol) != nullptr ? symbol : nullptr;
+    }
+    /// 37.15, detail 1: the name through an interface port belongs to
+    /// the instance with the port. Its actual is in the interface.
+    Row signalReference(const ast::InterfacePortSymbol& port, const ast::Expression& e, Row scope) {
+        const auto known = references_.find(&port);
+        const auto parent = known == references_.end() ? kNoRow : known->second;
+        const auto row = make(vpi::RefObj, e.sourceRange.start(),
+                              parent == kNoRow ? scope : rows_[parent].scope);
+        rows_[row].name = nameWritten(e);
+        number(row, vpi::Generic, vpi::Undefined);
+        if (parent != kNoRow) {
+            link(row, vpi::Parent, parent);
+            text(row, vpi::FullName,
+                 port.getParentScope()->asSymbol().getHierarchicalPath() + "." + rows_[row].name);
+        }
+        standsFor(row, e, place_);
+        return row;
     }
     /// 37.15: a ref port, with what it is connected to as vpiActual.
     Row referencePort(const ast::Symbol& port) {
@@ -1714,10 +1736,14 @@ private:
         // An expression that names a ref port gives a reference; the actual
         // object that this stands for is asked for with through_.
         if (const auto* port = namedPort(e)) {
-            if (through_) {
-                if (namedSymbol(e) != nullptr) return expression(*refConnection(*port), scope);
-            } else
-                return namedSymbol(e) != nullptr ? referencePort(*port) : referencePart(e, scope);
+            if (!through_) {
+                if (namedSymbol(e) == nullptr) return referencePart(e, scope);
+                if (const auto* view = port->as_if<ast::InterfacePortSymbol>())
+                    return signalReference(*view, e, scope);
+                return referencePort(*port);
+            }
+            if (namedSymbol(e) != nullptr)
+                if (const auto* actual = refConnection(*port)) return expression(*actual, scope);
         }
         const auto at = e.sourceRange.start();
         using E = ast::ExpressionKind;
@@ -1765,6 +1791,9 @@ private:
                     (!symbol->name.empty() || e.type->isVirtualInterface()))
                     return interfaceExpression(e, scope);
                 if (symbol->name.empty()) return kNoRow;
+                if (symbol->kind == ast::SymbolKind::FormalArgument)
+                    if (const auto found = ports_.find(symbol); found != ports_.end())
+                        return found->second;
                 if (const auto* own = symbol->as_if<ast::LocalAssertionVarSymbol>();
                     own != nullptr && own->formalPort != nullptr)
                     return formal(symbol->name);
@@ -3577,8 +3606,11 @@ private:
         } else if (direction == ast::ArgumentDirection::Ref) {
             // 37.15: what a reference stands for differs from call to call.
             const auto reference = make(vpi::RefObj, inner.location, owner);
+            ports_.emplace(&inner, reference);
             rows_[reference].name = inner.name;
-            text(reference, vpi::FullName, inner.getHierarchicalPath());
+            number(reference, vpi::Generic, vpi::Undefined);
+            link(reference, vpi::Typespec, linkedTo(row, vpi::Typespec));
+            text(reference, vpi::FullName, l_.foreignPath(inner));
             link(reference, 0, row);
             link(row, vpi::Expr, reference);
             // In a frame it is a variable (37.43).

@@ -1,8 +1,8 @@
 /* Copyright (c) 2026 The kirimasim Authors
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  *
- * Prints the reference objects of ref ports (IEEE 1800-2023 37.15). Each task but $argument and $owners
- * takes the full names of instances or variables:
+ * Prints reference objects (IEEE 1800-2023 37.15). The first five tasks and
+ * $watch take the full names of instances or variables:
  * $ports      the ports of an instance with what each has inside and outside, and whether its
  *             declaration gives the same object
  * $names      the left side of each assignment of an instance's processes, with what it is a
@@ -12,6 +12,7 @@
  * $arrays     the array of interfaces that each port of an instance takes, with its elements,
  *             whether its full name leads to it, and the first port that takes the same one
  * $owners     the owner of each argument, its matching declaration and the ports below it
+ * $bindings   the references in a call, their actuals and their declarations
  * $argument   its argument, before and after it writes 9 to it
  * $watch      the element 1 of the port `a` of an instance, a value written to the port `r`, and
  *             a callback on the changes of that port */
@@ -188,8 +189,42 @@ static PLI_INT32 owners(PLI_BYTE8* data) {
         }
         kinds("ports", vpiPorts, arg);
         all = vpi_iterate(vpiPortInst, arg);
-        while (all && (port = vpi_scan(all))) full_name(vpi_handle(vpiInstance, port));
+        while (all && (port = vpi_scan(all)))
+            full_name(vpi_handle(vpiInstance, port));
         flush();
+    }
+    return 0;
+}
+static PLI_INT32 bindings(PLI_BYTE8* data) {
+    vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL)), arg;
+    (void)data;
+    while (args && (arg = vpi_scan(args))) {
+        s_vpi_value value = {vpiIntVal, {0}};
+        put(vpi_get_str(vpiType, arg));
+        full_name(arg);
+        if (is_reference(arg)) {
+            vpiHandle routine = vpi_handle(vpiTaskFunc, arg);
+            vpiHandle actual = vpi_handle(vpiActual, arg);
+            put(vpi_get(vpiGeneric, arg) == vpiUndefined ? " ->" : " generic");
+            full_name(actual);
+            put(" ");
+            put(vpi_get_str(vpiType, vpi_handle(vpiTypespec, arg)));
+            if (routine) {
+                vpiHandle all = vpi_iterate(vpiIODecl, routine), decl;
+                full_name(routine);
+                while (all && (decl = vpi_scan(all))) {
+                    vpiHandle ref = vpi_handle(vpiExpr, decl);
+                    if (!vpi_compare_objects(decl, vpi_handle(vpiIODecl, arg))) continue;
+                    put(" declared");
+                    full_name(vpi_handle(vpiActual, ref));
+                }
+            } else {
+                full_name(vpi_handle(vpiParent, arg));
+            }
+        }
+        vpi_get_value(arg, &value);
+        vpi_printf("%s value %d\n", line, (int)value.value.integer);
+        line[0] = 0;
     }
     return 0;
 }
@@ -234,7 +269,8 @@ static void arrays(vpiHandle scope) {
         snprintf(names[count], sizeof names[0], "%s.", vpi_get_str(vpiFullName, scope));
         strncat(names[count], vpi_get_str(vpiName, port), 30);
         taken[count] = array;
-        while (first < count && !vpi_compare_objects(taken[first], array)) ++first;
+        while (first < count && !vpi_compare_objects(taken[first], array))
+            ++first;
         vpi_get_value(vpi_handle(vpiLeftRange, array), &left);
         vpi_get_value(vpi_handle(vpiRightRange, array), &right);
         put(names[count++]);
@@ -275,5 +311,6 @@ static void start(void) {
     task("$watch", each, (void*)watch);
     task("$argument", argument, NULL);
     task("$owners", owners, NULL);
+    task("$bindings", bindings, NULL);
 }
 void (*vlog_startup_routines[])(void) = {start, 0};
