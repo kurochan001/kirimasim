@@ -615,6 +615,9 @@ struct Vpi::Impl {
     vpiHandle heldInterface(vpiHandle);
     vpiHandle modelClass(vpiHandle, const VpiModelObject&, PLI_INT32 relation);
     std::vector<vpiHandle> modelAll(PLI_INT32 type);
+    /// For identity and relations, a ref port passed to a system task is
+    /// the reference in the design. Its value still uses the call's binding.
+    vpiHandle writtenReference(vpiHandle handle);
     /// Whether a row is the object that it reads, at one place that names it,
     /// and the handle of the object itself.
     bool occurrence(std::uint32_t row) const;

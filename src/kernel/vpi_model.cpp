@@ -571,6 +571,14 @@ const VpiModelObject* Vpi::Impl::modelOf(const Object& object) {
     return object.row < model.size() ? &model[object.row] : nullptr;
 }
 
+vpiHandle Vpi::Impl::writtenReference(vpiHandle handle) {
+    const auto* object = get(handle);
+    if (object && object->kind == Kind::Argument)
+        if (const auto* source = modelOf(*object); source && source->type == vpiRefObj)
+            return modelHandle(static_cast<std::uint32_t>(source - model.data()));
+    return handle;
+}
+
 bool Vpi::Impl::modelHidden(const VpiModelObject& source) const {
     return source.scope < model.size() && unnamedScope(model[source.scope].type);
 }
@@ -792,6 +800,7 @@ vpiHandle Vpi::Impl::heldInterface(vpiHandle reference) {
 }
 
 std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32 relation) {
+    reference = writtenReference(reference);
     const auto* object = get(reference);
     if (object && object->info.kind == vpiVirtualInterfaceVar && relation == vpiActual)
         return heldInterface(reference);

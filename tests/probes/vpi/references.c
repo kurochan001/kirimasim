@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 The kirimasim Authors
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  *
- * Prints the reference objects of ref ports (IEEE 1800-2023 37.15). Each task but the last
+ * Prints the reference objects of ref ports (IEEE 1800-2023 37.15). Each task but $argument and $owners
  * takes the full names of instances or variables:
  * $ports      the ports of an instance with what each has inside and outside, and whether its
  *             declaration gives the same object
@@ -11,6 +11,7 @@
  * $met        the drivers, the loads and the ports of a variable
  * $arrays     the array of interfaces that each port of an instance takes, with its elements,
  *             whether its full name leads to it, and the first port that takes the same one
+ * $owners     the owner of each argument, its matching declaration and the ports below it
  * $argument   its argument, before and after it writes 9 to it
  * $watch      the element 1 of the port `a` of an instance, a value written to the port `r`, and
  *             a callback on the changes of that port */
@@ -166,6 +167,32 @@ static PLI_INT32 argument(PLI_BYTE8* data) {
     vpi_printf(" then %d\n", (int)value.value.integer);
     return 0;
 }
+static void full_name(vpiHandle h) {
+    put(" ");
+    put(h ? vpi_get_str(vpiFullName, h) : NULL);
+}
+static PLI_INT32 owners(PLI_BYTE8* data) {
+    vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL)), arg;
+    (void)data;
+    while (args && (arg = vpi_scan(args))) {
+        vpiHandle scope = vpi_handle(vpiScope, arg), parent = vpi_handle(vpiParent, arg);
+        vpiHandle all, port;
+        put(vpi_get_str(vpiName, arg));
+        full_name(scope);
+        full_name(vpi_handle(vpiInstance, arg));
+        full_name(vpi_handle(vpiModule, arg));
+        all = vpi_iterate(vpiIODecl, scope);
+        while (all && (port = vpi_scan(all))) {
+            vpiHandle declared = vpi_handle(vpiExpr, port);
+            if (vpi_compare_objects(declared, parent ? parent : arg)) full_name(declared);
+        }
+        kinds("ports", vpiPorts, arg);
+        all = vpi_iterate(vpiPortInst, arg);
+        while (all && (port = vpi_scan(all))) full_name(vpi_handle(vpiInstance, port));
+        flush();
+    }
+    return 0;
+}
 static PLI_INT32 changed(p_cb_data data) {
     vpi_printf("changed to %d\n", (int)data->value->value.integer);
     return 0;
@@ -247,5 +274,6 @@ static void start(void) {
     task("$arrays", each, (void*)arrays);
     task("$watch", each, (void*)watch);
     task("$argument", argument, NULL);
+    task("$owners", owners, NULL);
 }
 void (*vlog_startup_routines[])(void) = {start, 0};

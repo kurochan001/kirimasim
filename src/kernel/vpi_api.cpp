@@ -1947,6 +1947,8 @@ View currentView(Host& host, Host::Object& object) {
 }
 
 bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
+    left = host.writtenReference(left);
+    right = host.writtenReference(right);
     if (const auto place = host.argumentObject(left)) left = place;
     if (const auto place = host.argumentObject(right)) right = place;
     left = host.modelWhole(left);

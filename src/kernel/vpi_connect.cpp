@@ -668,6 +668,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
          relation != vpiPrimTerm && relation != vpiContAssign && relation != vpiPathTerm &&
          relation != vpiTchkTerm && relation != vpiUse))
         return std::nullopt;
+    reference = writtenReference(reference);
     const auto subject = info(reference);
     const bool fixed = subject.kind == vpiParameter || subject.kind == vpiSpecParam;
     if (errorPending) return std::nullopt;

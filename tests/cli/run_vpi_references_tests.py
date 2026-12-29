@@ -197,6 +197,28 @@ endmodule
                   "changed to 9", "v 9"]
 
 
+def owners(unit, shared):
+    """A port and its parts belong to the instance that declares it. Even ports
+    that share an actual have distinct declarations and distinct uses below."""
+    text = f"""{unit} leaf(ref logic [3:0] x); end{unit}
+{unit} middle(ref logic [3:0] a, b);
+  leaf one(a), two(a), other(b);
+  initial #1 $owners(a, a[0], b, b[0]);
+end{unit}
+module top;
+  logic [3:0] x = 1, y = 2;
+  middle u(x, {'x' if shared else 'y'});
+endmodule
+"""
+    module = "top.u" if unit == "module" else "top"
+    lines = []
+    for port, children in (("a", "top.u.one top.u.two"), ("b", "top.u.other")):
+        for part in ("", "[0]"):
+            lines.append(f"{port}{part} top.u top.u {module} top.u.{port} ports vpiPort:{port} "
+                         f"{children}")
+    return text, lines
+
+
 def arguments():
     text = """module child(ref logic [7:0] r, ref int e, ref logic [7:0] m[2]);
   initial begin $argument(r); $argument(e); $argument(r[3:0]); $argument(m[1]); end
@@ -217,4 +239,6 @@ if __name__ == "__main__":
     sys.exit(vpi_designs.main(__doc__, "references", {
         "ports": ports(), "parts": parts(), "uses": uses(), "interfaces": interfaces(),
         "arrays": arrays(),
-        "values": values(), "arguments": arguments()}))
+        "values": values(), "arguments": arguments(),
+        **{f"owners_{unit}_{shared}": owners(unit, shared)
+           for unit in ("module", "interface") for shared in (False, True)}}))

@@ -13509,6 +13509,12 @@ MUTANTS = [
     ("VPI: the own port of a reference uses it", "src/kernel/vpi_connect.cpp",
      "        if (use.owner == last || own != (relation == vpiPorts) ||\n",
      "        if (use.owner == last ||\n"),
+    ("VPI: a ref argument belongs to the instance of its actual", "src/kernel/vpi_model.cpp",
+     "    reference = writtenReference(reference);\n", ""),
+    ("VPI: a ref argument has no ports below it", "src/kernel/vpi_connect.cpp",
+     "    reference = writtenReference(reference);\n", ""),
+    ("VPI: a ref argument loses its identity", "src/kernel/vpi_api.cpp",
+     "    right = host.writtenReference(right);\n", ""),
     ("VPI: a reference has no size", "src/kernel/vpi_api.cpp",
      "        if (const auto actual = h.referred(handle); actual != handle)\n"
      "            return propertyOf(property, actual, edition);\n", ""),
