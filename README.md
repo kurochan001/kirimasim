@@ -413,6 +413,12 @@ In four-state mode kirimasim 0.7.5 native finished in **1.555 s**, about the sam
 
 Median times of seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. The kirimasim executables are those of the release archives. The figure shows kirimasim with `--tier=native`. The VM, which runs without that option, takes [about 16 s](docs/BENCHMARKS.md#ibex-0-7-5), and Icarus Verilog took [49 s](docs/BENCHMARKS.md#ibex-0-7-4) on December 26; bars that long would make the others hard to compare. [Method, versions and earlier results](docs/BENCHMARKS.md#ibex-0-7-5) · [What made 0.7.4 faster](docs/SPEEDUPS.md#from-073-to-074)
 
+**Simulator comparison on CVA6 / CoreMark (2026-12-29 – 2026-12-30)**
+
+On the CVA6 synthesis view, kirimasim 0.7.5 native took **44.793 s** in four-state mode and **44.610 s** in two-state mode for one CoreMark iteration. Single-threaded Verilator took 0.863 s in two-state mode. The chart shows the median and range of five runs per setting on the same Apple M5 Max used for Ibex. In both modes the medians for 0.7.5 and 0.7.4 differ by less than 0.5%, and the ranges overlap.
+
+[![CVA6 / CoreMark runtime · 2026-12-29 – 2026-12-30 · One iteration · 1,051,805 cycles · Median of five runs per setting · Shorter is faster. Four-state kirimasim 0.7.5 native 44.793 s, kirimasim 0.7.4 native 44.994 s. Two-state Verilator 5.054 0.863 s, kirimasim 0.7.5 native 44.610 s, kirimasim 0.7.4 native 44.713 s.](docs/diagrams/cva6-coremark-0.7.5.svg)](docs/BENCHMARKS.md#cva6-0-7-5)
+
 **CoreMark runtimes on Ibex and CVA6 (2026-12-26)**
 
 CVA6 is a larger processor, which runs Linux. The table shows median times on the same computer, seven runs per configuration for Ibex and five for CVA6. Verilator used one thread.

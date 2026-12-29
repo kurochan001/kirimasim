@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 482" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">CVA6 / CoreMark runtime</title>
+  <desc id="description">CVA6 / CoreMark runtime · 2026-12-29 – 2026-12-30 · One iteration · 1,051,805 cycles · Median of five runs per setting · Shorter is faster. Four-state kirimasim 0.7.5 native 44.793 s, kirimasim 0.7.4 native 44.994 s. Two-state Verilator 5.054 0.863 s, kirimasim 0.7.5 native 44.610 s, kirimasim 0.7.4 native 44.713 s.</desc>
+  <style>text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; }</style>
+  <rect x="1.000" y="1" width="998.000" height="480" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text x="30.00" y="43" font-size="27" font-weight="700" fill="#162f42" text-anchor="start">CVA6 / CoreMark runtime</text>
+  <text x="969.00" y="41" font-size="16" font-weight="500" fill="#40596b" text-anchor="end">2026-12-29 – 2026-12-30</text>
+  <text x="31.00" y="74" font-size="16" font-weight="450" fill="#40596b" text-anchor="start">One iteration · 1,051,805 cycles · Median of five runs per setting · Shorter is faster.</text>
+  <rect x="20.000" y="96" width="960.000" height="35" rx="5" fill="#edf3f7" stroke="none"/>
+  <text x="32.00" y="120" font-size="18" font-weight="700" fill="#162f42" text-anchor="start">Four-state</text>
+  <text x="825.00" y="119" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Median (s)</text>
+  <text x="965.00" y="119" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Range (s)</text>
+  <path d="M286.0 131 L286.0 222" stroke="#d8e3e8"/>
+  <text x="286.00" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">0</text>
+  <path d="M366.4 131 L366.4 222" stroke="#d8e3e8"/>
+  <text x="366.40" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">10</text>
+  <path d="M446.8 131 L446.8 222" stroke="#d8e3e8"/>
+  <text x="446.80" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">20</text>
+  <path d="M527.2 131 L527.2 222" stroke="#d8e3e8"/>
+  <text x="527.20" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">30</text>
+  <path d="M607.6 131 L607.6 222" stroke="#d8e3e8"/>
+  <text x="607.60" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">40</text>
+  <path d="M688.0 131 L688.0 222" stroke="#d8e3e8"/>
+  <text x="688.00" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">50</text>
+  <text x="32.00" y="163" font-size="18" font-weight="700" fill="#194a91" text-anchor="start">kirimasim 0.7.5 native</text>
+  <rect x="286.000" y="147" width="360.133" height="19" rx="3" fill="#285fb5" stroke="none"/>
+  <text x="825.00" y="163" font-size="18" font-weight="700" fill="#194a91" text-anchor="end">44.793</text>
+  <text x="965.00" y="163" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">44.449–46.057</text>
+  <text x="32.00" y="207" font-size="18" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.4 native</text>
+  <rect x="286.000" y="191" width="361.751" height="19" rx="3" fill="#9db4cf" stroke="none"/>
+  <text x="825.00" y="207" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">44.994</text>
+  <text x="965.00" y="207" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">44.750–46.312</text>
+  <rect x="20.000" y="245" width="960.000" height="35" rx="5" fill="#edf3f7" stroke="none"/>
+  <text x="32.00" y="269" font-size="18" font-weight="700" fill="#162f42" text-anchor="start">Two-state</text>
+  <text x="825.00" y="268" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Median (s)</text>
+  <text x="965.00" y="268" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Range (s)</text>
+  <path d="M286.0 280 L286.0 415" stroke="#d8e3e8"/>
+  <text x="286.00" y="268" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">0</text>
+  <path d="M366.4 280 L366.4 415" stroke="#d8e3e8"/>
+  <text x="366.40" y="268" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">10</text>
+  <path d="M446.8 280 L446.8 415" stroke="#d8e3e8"/>
+  <text x="446.80" y="268" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">20</text>
+  <path d="M527.2 280 L527.2 415" stroke="#d8e3e8"/>
+  <text x="527.20" y="268" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">30</text>
+  <path d="M607.6 280 L607.6 415" stroke="#d8e3e8"/>
+  <text x="607.60" y="268" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">40</text>
+  <path d="M688.0 280 L688.0 415" stroke="#d8e3e8"/>
+  <text x="688.00" y="268" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">50</text>
+  <text x="32.00" y="312" font-size="18" font-weight="500" fill="#162f42" text-anchor="start">Verilator 5.054</text>
+  <rect x="286.000" y="296" width="6.939" height="19" rx="3" fill="#127b73" stroke="none"/>
+  <text x="825.00" y="312" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">0.863</text>
+  <text x="965.00" y="312" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">0.858–0.881</text>
+  <text x="32.00" y="356" font-size="18" font-weight="700" fill="#194a91" text-anchor="start">kirimasim 0.7.5 native</text>
+  <rect x="286.000" y="340" width="358.662" height="19" rx="3" fill="#285fb5" stroke="none"/>
+  <text x="825.00" y="356" font-size="18" font-weight="700" fill="#194a91" text-anchor="end">44.610</text>
+  <text x="965.00" y="356" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">44.532–46.027</text>
+  <text x="32.00" y="400" font-size="18" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.4 native</text>
+  <rect x="286.000" y="384" width="359.494" height="19" rx="3" fill="#9db4cf" stroke="none"/>
+  <text x="825.00" y="400" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">44.713</text>
+  <text x="965.00" y="400" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">44.520–45.608</text>
+  <path d="M30.0 434 L970.0 434" stroke="#d8e3e8"/>
+  <text x="30.00" y="463" font-size="15" font-weight="450" fill="#40596b" text-anchor="start">Apple M5 Max  ·  macOS 27.3 arm64</text>
+  <text x="970.00" y="463" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">Models built before timing · Single thread</text>
+</svg>

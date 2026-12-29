@@ -69,6 +69,24 @@ We repeated the [runs with 0.7.4](#ibex-0-7-4) with the published macOS archives
 
 The warm-up runs filled the caches, so the times contain no compilation. All 91 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 433,198. The one-minute load at the start and end of each accepted sample ranged from 4.69 to 8.88. [Samples, loads and hashes](measurements/2026-12-29/ibex-coremark-0.7.5.json)
 
+<a id="cva6-0-7-5"></a>
+
+### One CoreMark iteration on CVA6 with 0.7.5 (2026-12-29 – 2026-12-30)
+
+We used the [same CVA6 synthesis view, firmware and single-threaded Verilator model](#cva6-0-7-4) with the published macOS archives of kirimasim 0.7.5 and 0.7.4 on an Apple M5 Max. After warming the caches, we ran five rounds with one simulator at a time and one simulation thread. We rotated the first engine and alternated the order of the full and one-cycle runs. Times include startup and exclude compilation.
+
+| Engine | States | Full median (s) | Range (s) | One-cycle median (s) | Host instructions per cycle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| kirimasim 0.7.5 native | 4 | 44.793 | 44.449–46.057 | 0.575 | 707,206 |
+| kirimasim 0.7.4 native | 4 | 44.994 | 44.750–46.312 | 0.570 | 706,559 |
+| Verilator 5.054 | 2 | 0.863 | 0.858–0.881 | 0.016 | 21,931 |
+| kirimasim 0.7.5 native | 2 | 44.610 | 44.532–46.027 | 0.560 | 719,086 |
+| kirimasim 0.7.4 native | 2 | 44.713 | 44.520–45.608 | 0.557 | 718,469 |
+
+[![CVA6 / CoreMark runtime · 2026-12-29 – 2026-12-30 · One iteration · 1,051,805 cycles · Median of five runs per setting · Shorter is faster. Four-state kirimasim 0.7.5 native 44.793 s, kirimasim 0.7.4 native 44.994 s. Two-state Verilator 5.054 0.863 s, kirimasim 0.7.5 native 44.610 s, kirimasim 0.7.4 native 44.713 s.](diagrams/cva6-coremark-0.7.5.svg)](diagrams/cva6-coremark-0.7.5.svg)
+
+All 25 accepted full runs matched the five CRCs, firmware exit code 0 and final cycle 1,051,805. One-minute load ranged from 2.62 to 4.96 at the boundaries of accepted samples. [Samples, loads and hashes](measurements/2026-12-29/cva6-coremark-0.7.5.json)
+
 <a id="ibex-0-7-4"></a>
 
 ## Ibex / CoreMark with kirimasim 0.7.4 (2026-12-26)

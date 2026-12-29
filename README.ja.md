@@ -384,6 +384,12 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。kirimasim は、公開したアーカイブの実行ファイルです。図の kirimasim は `--tier=native` での時間です。このオプションを付けないときに動く VM は[約 16 秒](docs/BENCHMARKS.ja.md#ibex-0-7-5)、Icarus Verilog は 12 月 26 日の測定で[約 49 秒](docs/BENCHMARKS.ja.md#ibex-0-7-4)でした。棒が長く、ほかを比べにくくなるので、図には載せていません。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-0-7-5) · [0.7.4 が速くなった理由](docs/SPEEDUPS.ja.md#073-から-074-へ)
 
+**CVA6 / CoreMark でのシミュレータ比較（2026-12-29 – 2026-12-30）**
+
+CVA6 の合成用モデルで CoreMark を 1 反復したとき、kirimasim 0.7.5 native の完走時間は 4 値で **44.793 秒**、2 値で **44.610 秒**でした。Verilator は 2 値、1 スレッドで 0.863 秒でした。Ibex と同じ Apple M5 Max で各条件を 5 回測り、中央値と範囲を図に示しました。 4 値、2 値ともに 0.7.5 と 0.7.4 の中央値の差は 0.5% 未満で、測定範囲は重なっています。
+
+[![CVA6 / CoreMark の実行時間 · 2026-12-29 – 2026-12-30 · 1 反復・1,051,805 サイクル。各条件 5 回の中央値。短いほど高速です。 4 値 kirimasim 0.7.5 native 44.793 秒、kirimasim 0.7.4 native 44.994 秒。 2 値 Verilator 5.054 0.863 秒、kirimasim 0.7.5 native 44.610 秒、kirimasim 0.7.4 native 44.713 秒。](docs/diagrams/cva6-coremark-0.7.5.ja.svg)](docs/BENCHMARKS.ja.md#cva6-0-7-5)
+
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-26）**
 
 CVA6 は、Linux が動く、より大きなプロセッサです。表は同じ PC での完走時間の中央値で、Ibex は各条件 7 回、CVA6 は 5 回測りました。Verilator は 1 スレッドで実行しました。
