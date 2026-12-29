@@ -5,7 +5,7 @@
 the scope that holds it.
 
 A design is a tree of scopes. Its source and what an application must find
-come from the same tree (IEEE 1800-2023 37.5 to 37.10, 37.12, 37.27, 37.29,
+come from the same tree (IEEE 1800-2023 37.5 to 37.10, 37.12, 37.13, 37.27, 37.29,
 37.48, 37.76, 37.85). tests/probes/vpi/scopes.c walks a design."""
 
 # The relations in the order in which the application asks them.
@@ -263,6 +263,23 @@ def bus(path):
     return scope
 
 
+def modports(design, scope):
+    """The same signals in opposite directions, in two instances of one interface."""
+    design.definitions.insert(0, '''interface link;
+logic data, ready;
+modport source(output data, input ready);
+modport sink(input data, output ready);
+endinterface''')
+    for name in ('left', 'right'):
+        link = Scope('interface', scope.local(name))
+        for port, data, ready in (('source', 'Output', 'Input'), ('sink', 'Input', 'Output')):
+            view = Scope('modport', link.local(port))
+            view.add('io', f'data vpi{data} of data')
+            view.add('io', f'ready vpi{ready} of ready')
+            link.add('modport', port, '', view)
+        scope.add('interface', f'{name} vpiInterface of link index none', f'link {name}();', link)
+
+
 def views(design, scope):
     design.definitions.insert(0, BUS)
     holder = scope if scope.kind not in ('begin', 'task', 'program') else design.top
@@ -409,6 +426,7 @@ CONTENTS = {declarations: MODULES + ('package', 'unit', 'begin', 'task'),
             clocking: MODULES,
             inherited: ('module',),
             nameless: MODULES,
+            modports: ('module', 'interface', 'generate'),
             views: ('module', 'generate', 'begin', 'task', 'program'),
             instances: ('module', 'interface', 'generate'),
             imports: MODULES + ('unit', 'begin', 'task'),

@@ -55,7 +55,7 @@ constexpr bool patternType(int type) noexcept {
 // The scopes that what they hold can ask for by their type.
 constexpr bool scopeOnly(PLI_INT32 relation) noexcept {
     return relation == vpiGenScope || relation == vpiClockingBlock || relation == vpiInterface ||
-           relation == vpiProgram;
+           relation == vpiModport || relation == vpiProgram;
 }
 
 // 37.3.1: an arrow without a label is followed by the type of its target, or
@@ -799,7 +799,7 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
         return prefixOf(reference);
     if (object && scopeOnly(relation) && object->kind != Kind::Iterator &&
         (arrowsOf(object->info.kind, relation) & kOne) == 0) {
-        // 37.6, 37.48, 37.85: what a scope holds has an arrow back to it.
+        // 37.6, 37.7, 37.13, 37.48, 37.85: what a scope holds has an arrow back to it.
         const auto scope = vpi_handle(vpiScope, reference);
         return scope && get(scope)->info.kind == relation ? scope : vpiHandle{};
     }

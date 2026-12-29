@@ -51,8 +51,10 @@ static PLI_INT32 show(PLI_BYTE8* data) {
             vpi_printf(" result %s", part ? text(vpiType, part) : "-");
         }
         declarations = vpi_iterate(vpiIODecl, routine);
-        while (declarations && (part = vpi_scan(declarations)))
+        while (declarations && (part = vpi_scan(declarations))) {
             vpi_printf(" %s:%d", text(vpiName, part), (int)vpi_get(vpiDirection, part));
+            if (vpi_handle(vpiModport, part)) vpi_printf(" !modport");
+        }
         vpi_printf("\n");
     }
     return 0;

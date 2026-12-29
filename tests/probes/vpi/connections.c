@@ -184,6 +184,7 @@ static PLI_INT32 ports(PLI_BYTE8 *unused) {
         while (items && (item = vpi_scan(items)) != NULL) {
             vpiHandle object = vpi_handle(vpiExpr, item);
             vpi_printf("    declares %s %s", direction(item), text(vpiName, item));
+            if (vpi_handle(vpiModport, item)) vpi_printf(" !modport");
             if (vpi_get(vpiType, object) == vpiRefObj)
                 vpi_printf(" reference");
             else

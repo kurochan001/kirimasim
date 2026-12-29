@@ -216,6 +216,8 @@ static void describe(vpiHandle h, vpiHandle scope) {
         vpi_printf(" !gen scope");
     if (kind(scope) == CLOCK && !vpi_compare_objects(vpi_handle(vpiClockingBlock, h), scope))
         vpi_printf(" !clocking block");
+    if (kind(scope) == MODPORT && !vpi_compare_objects(vpi_handle(vpiModport, h), scope))
+        vpi_printf(" !modport");
     one = kind(scope) & (INST | PACK) ? scope : vpi_handle(vpiInstance, scope);
     if (!vpi_compare_objects(vpi_handle(vpiInstance, h), one)) vpi_printf(" !instance");
     one = vpi_get(vpiType, scope) == vpiModule ? scope : vpi_handle(vpiModule, scope);
