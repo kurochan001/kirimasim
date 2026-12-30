@@ -3596,7 +3596,6 @@ private:
     void declaration(Row owner, const ast::Symbol& inner, ast::ArgumentDirection direction) {
         const auto row = make(vpi::IODecl, inner.location, owner);
         rows_[row].name = inner.name;
-        number(row, vpi::Direction, directionNumber(direction));
         if (const auto* value = inner.as_if<ast::ValueSymbol>())
             link(row, vpi::Typespec, typespec(value->getType()));
         if (refConnection(inner) != nullptr) {
@@ -3617,6 +3616,11 @@ private:
             declared(inner, typeOfValue(inner));
         } else
             link(row, vpi::Expr, declared(inner, typeOfValue(inner)));
+        // 37.13, detail 3 concerns the expression of the declaration.
+        // An argument passed by reference has a ref object here.
+        const auto expr = linkedTo(row, vpi::Expr);
+        const bool virt = expr != kNoRow && rows_[expr].type == vpi::VirtualInterfaceVar;
+        number(row, vpi::Direction, virt ? vpi::Undefined : directionNumber(direction));
         link(owner, 0, row);
     }
     /// 37.29: an interface or a modport where a virtual interface can be. The

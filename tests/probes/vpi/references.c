@@ -195,6 +195,21 @@ static PLI_INT32 owners(PLI_BYTE8* data) {
     }
     return 0;
 }
+static PLI_INT32 directions(PLI_BYTE8* data) {
+    const char* names[] = {"top.plain", "top.view", "top.byref", "top.send"};
+    (void)data;
+    for (size_t i = 0; i < sizeof names / sizeof *names; ++i) {
+        vpiHandle scope = vpi_handle_by_name((PLI_BYTE8*)names[i], NULL);
+        vpiHandle all = scope ? vpi_iterate(vpiIODecl, scope) : NULL, decl;
+        while (all && (decl = vpi_scan(all))) {
+            vpiHandle expr = vpi_handle(vpiExpr, decl);
+            int direction = vpi_get(vpiDirection, decl);
+            int virt = vpi_get(vpiType, expr) == vpiVirtualInterfaceVar;
+            vpi_printf("%s %s %d %d\n", names[i], vpi_get_str(vpiName, decl), virt, direction);
+        }
+    }
+    return 0;
+}
 static PLI_INT32 bindings(PLI_BYTE8* data) {
     vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL)), arg;
     (void)data;
@@ -312,5 +327,6 @@ static void start(void) {
     task("$argument", argument, NULL);
     task("$owners", owners, NULL);
     task("$bindings", bindings, NULL);
+    task("$directions", directions, NULL);
 }
 void (*vlog_startup_routines[])(void) = {start, 0};

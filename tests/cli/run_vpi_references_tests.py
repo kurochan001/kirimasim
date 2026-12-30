@@ -264,6 +264,33 @@ module top; middle u(); endmodule
                   f"declared - value {value}" for name, value in actuals] + ["4 16 42"]
 
 
+def directions(routine, explicit):
+    # 37.13, details 1 and 3. The direction of an I/O declaration can
+    # differ from the argument passing mode of a virtual interface.
+    result = "void " if routine == "function" else ""
+    text = f"""interface link_bus;
+  logic data;
+  modport reader(input data);
+endinterface
+module sink(link_bus b); endmodule
+module monitor(link_bus.reader r); endmodule
+module holder(ref logic x); endmodule
+module top;
+  link_bus bus();
+  logic value;
+  sink plain(bus);
+  monitor view(bus);
+  holder byref(value);
+  {routine} automatic {result}send({"input " if explicit else ""}virtual link_bus dst, input int code);
+    $directions;
+  end{routine}
+  initial send(bus, 1);
+endmodule
+"""
+    return text, ["top.plain b 0 -1", "top.view r 0 -1", "top.byref x 0 6",
+                  "top.send dst 1 -1", "top.send code 0 1"]
+
+
 def arguments():
     text = """module child(ref logic [7:0] r, ref int e, ref logic [7:0] m[2]);
   initial begin $argument(r); $argument(e); $argument(r[3:0]); $argument(m[1]); end
@@ -285,6 +312,8 @@ if __name__ == "__main__":
         "ports": ports(), "parts": parts(), "uses": uses(), "interfaces": interfaces(),
         "arrays": arrays(),
         "values": values(), "arguments": arguments(),
+        **{f"directions_{routine}_{explicit}": directions(routine, explicit)
+           for routine in ("task", "function") for explicit in (False, True)},
         **{f"signals_{view}": signals(view) for view in ("bus", "interface", "bus.read")},
         **{f"formals_{routine}_{unit}": formals(routine, unit)
            for routine in ("task", "function") for unit in ("module", "interface")},
