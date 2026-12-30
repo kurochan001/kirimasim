@@ -230,6 +230,36 @@ endmodule
         assert warnings(done.stderr) == [WARNING.format(n, n) for n in ('top.l.b', 'top.l.a')], done.stderr
 
 
+def check_cell_output(run):
+    # A port with a module path stays collapsed even with --public,
+    # so the warning suggesting that option does not apply.
+    warning = WARNING.format('top.w', 'top.w')
+    for path, told in [('', [warning]), ('specify (d => p) = 1; endspecify', [])]:
+        (run.work / 't.sv').write_text(IMPORTS + f'''
+module leaf(input wire d, output wire p);
+  buf (p, d);
+  {path}
+endmodule
+module top;
+  logic d = 0;
+  wire w;
+  leaf u(d, w);
+  initial begin
+    #3 called(uvm_hdl_force("top.w", 1));
+    #3 $display("%b%b", w, u.p);
+    called(uvm_hdl_release("top.w"));
+    #3 $display("%b%b", w, u.p);
+  end
+endmodule
+''')
+        for tier in ('vm', 'native'):
+            for extra in ([], ['--public=top.w']):
+                done = run('--uvm-dpi', '--tier=' + tier, *extra, 't.sv')
+                want = '10\n00\n' if extra and not path else '11\n00\n'
+                assert done.stdout == want, (path, extra, done.stdout)
+                assert warnings(done.stderr) == ([] if extra else told), done.stderr
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--kirimasim', type=Path, required=True)
@@ -243,6 +273,7 @@ def main():
     assert len(jobs) > 60, len(jobs)
     jobs.append(('writes', check_writes))
     jobs.append(('release_first', check_release_first))
+    jobs.append(('cell_output', check_cell_output))
 
     def same(run, file, options, tier):
         ran = []
