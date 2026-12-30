@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The VPI header selects the 2012 entry points for 1800-2017 and 1800-2023 and rejects conflicting version selectors (#479).
+- In VPI 1800-2005 and 1800-2009 modes, `vpiInterfaceDecl` iteration now covers class definitions and returns references (#478).
 - `vpi_get(vpiCompatibilityMode, NULL)` now reports the selected IEEE 1364, IEEE 1800-2005 or IEEE 1800-2009 mode (#477).
 - An I/O declaration whose expression is a virtual interface variable now reports `vpiUndefined` for `vpiDirection` (#476).
 - Forcing a net that controls a `tranif` or `rtranif` switch no longer forces the output port driving it when the net has no other driver.

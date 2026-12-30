@@ -157,6 +157,52 @@ def version_cases(args, root, results):
         yield name, 'module top; endmodule\n', expected, plugin, ()
 
 
+def interface_cases(args, root):
+    # 36.12.1, Table 36-10, items 8 and 9. One declaration, its
+    # specialization and a module use the same iteration selector.
+    source = """interface channel; logic ready; endinterface
+module top;
+  channel bus();
+  virtual channel link;
+  class reader_t;
+    int other;
+    virtual channel port;
+    virtual channel pair[1:0];
+  endclass
+  reader_t reader;
+  initial begin
+    reader = new;
+    reader.port = bus;
+    link = bus;
+    $fields;
+  end
+endmodule
+"""
+    clients = {}
+    for edition in ('', *VERSIONS):
+        name = 'interfaces_' + (edition or 'default')
+        plugin = root / (name + '.vpi')
+        flags = [selector(edition)] if edition else []
+        if edition == '1800v2009':
+            flags.append('-DFIELD_TASK="$old_fields"')
+        build_plugin(args.cc, ROOT / 'tests/probes/vpi/interface_iteration.c', plugin, flags)
+        legacy = edition in ('1800v2005', '1800v2009')
+        expected = ('class 1 3 3 0 3\ntype 1 3 3 0 3\nmodule 1 1 1 0 1\n' if legacy else
+                    'class 1 0 0 0 0\ntype 1 3 0 3 3\nmodule 1 1 0 1 1\n')
+        clients[edition] = plugin, expected
+        design = source.replace('$fields', '$old_fields') if edition == '1800v2009' else source
+        for tier in ('vm', 'native'):
+            yield name + '_' + tier, design, expected, plugin, ('--tier=' + tier,)
+    # Viewing a member from an earlier edition must leave it intact for a
+    # second application in the very same simulation.
+    current, modern = clients['']
+    older, previous = clients['1800v2009']
+    both = source.replace('$fields;', '$old_fields; $fields; $old_fields;')
+    for tier in ('vm', 'native'):
+        yield ('mixed_interfaces_' + tier, both, previous + modern + previous,
+               current, ('--tier=' + tier, '--vpi=' + str(older)))
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim',type=Path,required=True)
@@ -262,6 +308,7 @@ endmodule
                               f'mode {mode} module 1 net {kind} again {mode}\n',
                               selected, ('--tier=' + tier,)))
         cases.extend(version_cases(args, root, results))
+        cases.extend(interface_cases(args, root))
         for name,source,expected,selected,options in cases:
             if args.case and name not in args.case:continue
             path=root/(name+'.sv');path.write_text(source)

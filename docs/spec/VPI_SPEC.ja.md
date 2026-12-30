@@ -255,6 +255,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **版の選択（36.12.2.1、附属書 L.2、#479）。** アプリケーションとコールバックの全体で指定できる VPI 互換版は一つまでとする。ヘッダーは複数版の指定を検出してから、1800-2017 と 1800-2023 を 1800-2012 の入口に対応付ける。指定を省くと版の付かない関数名を使う。
 
+**仮想インターフェースの列挙（36.12.1、表 36-10 項目 8・9、#478）。** 1800-2005 と 1800-2009 ではクラス定義からも仮想インターフェースを列挙できる。この 2 版では列挙で `vpiRefObj` を返す。現行の扱いではクラス定義からの列挙はできず、クラスの型仕様から列挙すると `vpiVirtualInterfaceVar` を返す。
+
 **互換モード（36.12.2.1、附属書 M.2、#477）。** `vpi_get(vpiCompatibilityMode, NULL)` は呼び出した関数に結び付いた版を返す。IEEE 1364 の 1995・2001・2005 年版と IEEE 1800 の 2005・2009 年版では、対応する `vpiMode` 定数を返す。無指定と 1800-2012 の入口は従来どおり 0 を返す。
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType`、`vpiAccessType`、`vpiDPICStr`、`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode` に定数の名前を返します。

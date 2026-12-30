@@ -195,6 +195,7 @@ struct Vpi::Impl {
         Call,
         Argument,
         Iterator,
+        InterfaceReference,  ///< The pre-2012 view of an iterated virtual interface.
         Callback,
         Constant,
         Event,
@@ -242,9 +243,10 @@ struct Vpi::Impl {
         std::uint32_t row = UINT32_MAX;     ///< Of the object model.
         std::uint32_t member = UINT32_MAX;  ///< The row of its vpiTypespecMember.
         std::uint64_t ticks = 0;
-        std::uint64_t thread = 0, frame = 0;  ///< What it is, or is a part of.
-        std::uint64_t instance = 0;           ///< The same for an object of a class.
-        vpiHandle prefix = nullptr;           ///< The class variable that led to a property.
+        std::uint64_t thread = 0, frame = 0;     ///< What it is, or is a part of.
+        std::uint64_t instance = 0;              ///< The same for an object of a class.
+        vpiHandle interfaceReference = nullptr;  ///< Cached for the lifetime of this variable.
+        vpiHandle prefix = nullptr;              ///< The class variable that led to a property.
         /// The number of what it ends with, or 0.
         [[nodiscard]] std::uint64_t holder() const noexcept {
             return frame != 0      ? frame

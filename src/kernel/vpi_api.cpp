@@ -523,6 +523,8 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 h.fail("unsupported VPI handle relation");
                 return vpiHandle{};
             }
+            if (object->kind == Kind::InterfaceReference)
+                return vpi_handle(relation, object->parent);
             if (relation == vpiUserSystf)
                 if (const auto* routine = routineOf(h, *object)) return routine->handle;
             if (relation == vpiUse && object->kind == Kind::Iterator) return object->parent;
@@ -683,6 +685,20 @@ int editionType(Edition edition, const VpiObjectInfo& info) {
     }
     return info.kind;
 }
+// Table 36-10, item 9: only the result of this iteration is a reference.
+// Keep the variable itself intact for other clients of the same design.
+vpiHandle interfaceReference(Host& host, vpiHandle variable) {
+    auto* target = host.get(variable);
+    if (!target) return nullptr;
+    if (!target->interfaceReference) {
+        Host::Object view;
+        view.kind = Kind::InterfaceReference;
+        view.info.kind = vpiRefObj;
+        view.parent = variable;
+        target->interfaceReference = host.add(std::move(view));
+    }
+    return target->interfaceReference;
+}
 vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
     // One table of (parent, relation) to what it gives (VPI_SPEC.md,
     // "Objects and iteration"); a pair outside it fails with a reason.
@@ -702,6 +718,12 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
         };
         auto modelled = kind == vpiCallback ? callbacksOf(h, parent) : h.runningItems(parent, kind);
         if (source && source->kind == Kind::Running && !modelled) return unsupported();
+        const bool legacyInterfaces =
+            kind == vpiInterfaceDecl && (edition == Edition::SV2005 || edition == Edition::SV2009);
+        // Table 36-10, item 8: the earlier editions also walk lexical classes.
+        if (legacyInterfaces && info.kind == vpiClassDefn && source)
+            if (const auto* definition = h.modelOf(*source))
+                modelled = h.modelTargets(*definition, parent, kind);
         if (source && !modelled) modelled = h.modelItems(parent, kind);
         if (source && !modelled) modelled = h.connections(parent, kind);
         if (!modelled && (kind == vpiAssertion || kind == vpiConcurrentAssertion))
@@ -899,6 +921,9 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                     return h.get(item)->info.kind != vpiPackage;
                 });
         }
+        if (legacyInterfaces)
+            for (auto& item : iterator.items)
+                item = interfaceReference(h, item);
         return iterator.items.empty() ? vpiHandle{} : h.add(std::move(iterator));
     });
 }
@@ -1064,6 +1089,9 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             return h.precision;
         auto* object = h.get(handle);
         if (!object) return 0;
+        if (object->kind == Kind::InterfaceReference)
+            return property == vpiType ? PLI_INT32{vpiRefObj}
+                                       : propertyOf(property, object->parent, edition);
         if (property == vpiIsProtected) return 0;  // Only unprotected source is elaborated.
         if (property == vpiIteratorType && object->kind == Kind::Iterator)
             return static_cast<PLI_INT32>(object->selector);
@@ -1685,6 +1713,8 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
     return checked<PLI_BYTE8*>(nullptr, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return static_cast<char*>(nullptr);
+        if (object->kind == Kind::InterfaceReference && property != vpiType)
+            return stringProperty(property, object->parent, edition);
         if (property == vpiName && (object->kind == Kind::Routine || object->kind == Kind::Call)) {
             const auto index =
                 object->kind == Kind::Call ? h.sites[object->site].routine : object->site;
