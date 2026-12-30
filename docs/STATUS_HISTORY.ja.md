@@ -10,6 +10,10 @@ kirimasim の現在の状況は[README](../README.ja.md)にあります。この
 各区切りの詳しい記録は[P1の進捗](notes/p1-icarus-progress.ja.md)に、利用者から見た変更は
 [CHANGELOG](../CHANGELOG.ja.md)にあります。
 
+## カバレッジの集計とエラーの発生箇所（2027-01-01）
+
+[0.7.6](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.6) では Linux と macOS の配布物に `merge_coverage.py` を同梱しました。結果ファイルでエラーを発生箇所ごとに確認できます。インクルードの探索順と modport の変更は[変更履歴](../CHANGELOG.ja.md)にあります。
+
 ## テストベンチの対応範囲の拡大と、ランダム化の高速化（2026-12-28）
 
 [0.7.5](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.5) では、`ref` ポート、covergroup の継承、制約の中の関数と配列、DPI-C の構造体の引数、プロパティのクロックに書く任意のイベント制御など、使える書き方を大きく増やしました。制約付きの `randomize()` の命令数は、普通の制約で 100 分の 1 から 1,600 分の 1 になりました（[仕組み](SPEEDUPS.ja.md#ランダムな値)）。報告のあったバグを 30 件以上直しました。[変更履歴](../CHANGELOG.ja.md)

@@ -35,13 +35,13 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[Latest release 0.7.5](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.5) · [P15 and P16 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
+[Latest release 0.7.6](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.6) · [P15 and P16 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-**Release 0.7.5 (2026-12-28)** accepts many more legal forms in test benches and assertions, makes [`randomize()` under constraints](docs/SPEEDUPS.md#random-values) much faster and fixes more than 30 reported bugs. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
+**Release 0.7.6 (2027-01-01)** groups simulation errors by location, includes a [coverage merge tool](docs/USER_MANUAL.md#merge-coverage) and supports random variables wider than 64 bits. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
 
 [P7 exit record](docs/notes/p7-exit.md) · [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
 
-[![P0–P7, P15 and P16 are complete. Version 0.7.5 brings much faster constrained randomization, any event as the clock of a property, ref ports, DPI-C structures and covergroup inheritance. It also has the native speed of 0.7.4, design inspection, schematics and code coverage. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
+[![P0–P7, P15 and P16 are complete. Version 0.7.6 adds coverage merging, error reports grouped by location, wider random variables and library maps. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
 
 <details>
 <summary>P2–P6 milestones through 0.6.1</summary>
@@ -172,7 +172,14 @@ In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all 
 
 [External UVM timing](docs/measurements/2026-12-19/p7-exit/README.md#external-comparison-pending) is pending. Verilator 5.054 rejected two SPI sequence references. Xezim 0.11.7 dev matched the scoreboard but transferred different data at all four widths.
 
-**Changes in 0.7.5** ([changelog](CHANGELOG.md))
+**Changes in 0.7.6** ([changelog](CHANGELOG.md))
+
+- Use `error_places` in the simulation result file to find the first message, time and report count for each of up to 100 locations.
+- [Merge coverage](docs/USER_MANUAL.md#merge-coverage) from several runs of the same design. Both archives include `merge_coverage.py`.
+- Use arrays, queues, unpacked structures and class handles with `std::randomize`. See [test bench speedups](docs/SPEEDUPS.md#from-075-to-076).
+- **When upgrading**, check for duplicate header names. `` `include "file" `` searches the working directory first, then `+incdir+` and `-I` paths in order, then the including file’s directory. A modport importing a method defined in another module needs a full prototype such as `modport m(import task send(input int n));`.
+
+**Changes in 0.7.5**
 
 - **Randomization.** `randomize()` with more than 16 random bits under constraints takes [100 to 1,600 times fewer instructions](docs/SPEEDUPS.md#random-values) for usual constraints, with the same values for a seed. Constraints can call functions and use arrays, and arrays and structures can be random.
 - **Assertions.** Any event control can be the [clock of a property](docs/P1_FEATURES.md#clocks-of-concurrent-properties). Properties read elements of queues and associative arrays, select at run time and call functions that keep no state.

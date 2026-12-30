@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P7、P15、P16 は完了しました。0.7.5 では、制約付きランダム化が大幅に速くなり、任意のイベントをクロックにするプロパティ、ref ポート、DPI-C の構造体、covergroup の継承が加わりました。0.7.4 で速くなったネイティブ実行、設計照会、回路図、コードカバレッジも使えます。他のシミュレータとの UVM 速度比較は保留中です。</desc>
+  <desc id="desc">P0〜P7、P15、P16 は完了しました。0.7.6 では、カバレッジの集計、発生箇所ごとのエラー報告、64 ビットを超えるランダム変数、ライブラリマップに対応しました。他のシミュレータとの UVM 速度比較は保留中です。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -15,7 +15,7 @@
   <rect x="1" y="1" width="678" height="623" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">開発の進捗</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-28</text>
+  <text x="655" y="44" class="date" text-anchor="end">2027-01-01</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
   <text x="56" y="99" class="phase">P0–P7</text>
@@ -28,19 +28,19 @@
   <circle cx="470" cy="93" r="5.5" fill="#007461"/>
   <text x="484" y="99" class="phase">P8、P14</text>
   <text x="644" y="99" class="status active" text-anchor="end">M1 完了</text>
-  <text x="25" y="150" class="section">0.7.5 の新機能</text>
+  <text x="25" y="150" class="section">0.7.6 の新機能</text>
   <path d="M24 162h632" stroke="#bdccce"/>
-  <text x="26" y="187" class="name">制約付きランダム化</text>
-  <text x="654" y="187" class="status active" text-anchor="end">命令数が 100 分の 1 から 1,600 分の 1</text>
+  <text x="26" y="187" class="name">カバレッジ</text>
+  <text x="654" y="187" class="status active" text-anchor="end">merge_coverage.py で複数回の結果を集計</text>
   <path d="M24 197h632" stroke="#dce4e4"/>
-  <text x="26" y="220" class="name">アサーション</text>
-  <text x="654" y="220" class="status" text-anchor="end">任意のイベントのクロック・キューの要素・関数</text>
+  <text x="26" y="220" class="name">エラー報告</text>
+  <text x="654" y="220" class="status" text-anchor="end">error_places に最大 100 か所を記録</text>
   <path d="M24 230h632" stroke="#dce4e4"/>
-  <text x="26" y="253" class="name">言語</text>
-  <text x="654" y="253" class="status" text-anchor="end">ref ポート・extern タスク・suspend</text>
+  <text x="26" y="253" class="name">ランダム化</text>
+  <text x="654" y="253" class="status" text-anchor="end">64 ビットを超える変数</text>
   <path d="M24 263h632" stroke="#dce4e4"/>
-  <text x="26" y="286" class="name">カバレッジと DPI-C</text>
-  <text x="654" y="286" class="status" text-anchor="end">covergroup の継承・C の構造体</text>
+  <text x="26" y="286" class="name">ライブラリマップ</text>
+  <text x="654" y="286" class="status" text-anchor="end">--libmap と -L</text>
   <path d="M24 296h632" stroke="#dce4e4"/>
   <text x="25" y="327" class="section">そのほかの収録機能</text>
   <path d="M24 339h632" stroke="#bdccce"/>
@@ -52,7 +52,7 @@
   <path d="M24 407h632" stroke="#dce4e4"/>
   <text x="25" y="438" class="section">配布</text>
   <path d="M24 450h632" stroke="#bdccce"/>
-  <text x="26" y="475" class="name">0.7.5 の対応環境</text>
+  <text x="26" y="475" class="name">0.7.6 の対応環境</text>
   <text x="654" y="475" class="status" text-anchor="end">Linux x86-64・macOS arm64</text>
   <path d="M24 485h632" stroke="#dce4e4"/>
   <text x="26" y="508" class="name">GitHub Actions での導入</text>

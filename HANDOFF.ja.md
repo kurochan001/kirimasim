@@ -2,10 +2,10 @@
 
 [English](HANDOFF.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-**2026-12-28 時点の状況。** 以下の日付別の記録と 11 月 29 日の作業一覧はこれまでの経緯です。
+**2027-01-01 時点の状況。** 以下の日付別の記録と 11 月 29 日の作業一覧はこれまでの経緯です。
 
 - **P7 は完了しました。** 条件ごとの結果と継続する作業は[完了記録](docs/notes/p7-exit.ja.md)にあります。
-- **最新のリリースは 0.7.5 です。** 修正の一覧は[変更履歴](CHANGELOG.ja.md)、検証が残る項目は[今後の課題](docs/notes/composition-proposal.ja.md#今後の課題)にあります。
+- **最新のリリースは 0.7.6 です。** 修正の一覧は[変更履歴](CHANGELOG.ja.md)、検証が残る項目は[今後の課題](docs/notes/composition-proposal.ja.md#今後の課題)にあります。
 - **P15 と P16 は完了しました。** 結果と残っているものは、[P15](docs/notes/p15-exit.ja.md) と [P16](docs/notes/p16-exit.ja.md) の終了記録にあります。残っている高速化の案には、新しい計画が必要です。
 - **P18 は、測定の M0 が終わりました。** [結果](docs/notes/native-testbench-m0-measurements.ja.md)は、生成コードより先にカーネルを速くすること（K1〜K4）を勧めています。[テストベンチのネイティブ実行](docs/notes/native-testbench-proposal.ja.md)は、保守者が M1 を承認するまで、`src/` に何も入れません。
 
