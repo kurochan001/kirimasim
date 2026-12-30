@@ -199,6 +199,28 @@ endmodule
                           registration, ('--tier=' + tier,)))
             cases.append(('channels_' + tier, channel_source, '/end\nn=42\ncomplete\n',
                           channels, ('--tier=' + tier, '--logfile', 'current.log')))
+        # Bind the same calls through each public entry point (36.12.2.1).
+        mode_source = """module drive(output wire p);
+  assign p = 1'b1;
+endmodule
+module top;
+  interconnect n;
+  drive u(n);
+  initial $mode;
+endmodule
+"""
+        for edition, mode in [('1364v1995', 1), ('1364v2001', 2), ('1364v2005', 3),
+                              ('1800v2005', 4), ('1800v2009', 5), ('1800v2012', 0), ('', 0)]:
+            label = 'mode_' + (edition or 'default')
+            selected = root / (label + '.vpi')
+            flags = ['-DVPI_COMPATIBILITY_VERSION_' + edition + '=1'] if edition else []
+            build_plugin(args.cc, ROOT / 'tests/probes/vpi/compatibility.c', selected, flags)
+            # An interconnect appears as a net to a 1364 application (37.16).
+            kind = 36 if edition.startswith('1364') else 533
+            for tier in ('vm', 'native'):
+                cases.append((label + '_' + tier, mode_source,
+                              f'mode {mode} module 1 net {kind} again {mode}\n',
+                              selected, ('--tier=' + tier,)))
         for name,source,expected,selected,options in cases:
             if args.case and name not in args.case:continue
             path=root/(name+'.sv');path.write_text(source)

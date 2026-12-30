@@ -656,13 +656,25 @@ extern "C" vpiHandle vpi_handle_multi(PLI_INT32 kind, vpiHandle from, vpiHandle 
 namespace {
 // The edition belongs to an individual API entry, not the design. Thus
 // applications compiled for different editions can share a Context.
-enum class Edition { V1995, V2001, V2005, SV };
+// Annex M.2 defines five mode numbers. The unversioned and 1800-2012
+// entries use the current SystemVerilog view without a mode number.
+enum class Edition : PLI_INT32 {
+    SV = 0,
+    V1995 = vpiMode1364v1995,
+    V2001 = vpiMode1364v2001,
+    V2005 = vpiMode1364v2005,
+    SV2005 = vpiMode1800v2005,
+    SV2009 = vpiMode1800v2009
+};
+bool systemVerilog(Edition edition) {
+    return edition == Edition::SV || edition == Edition::SV2005 || edition == Edition::SV2009;
+}
 bool legacyVariable(int kind) {
     return kind == vpiIntegerVar || kind == vpiTimeVar || kind == vpiRealVar;
 }
 int editionType(Edition edition, const VpiObjectInfo& info) {
     if (info.selected) return vpiVarSelect;
-    if (edition == Edition::SV) return info.kind;
+    if (systemVerilog(edition)) return info.kind;
     if (netType(info.kind)) return array(info) ? vpiNetArray : vpiNet;
     if (variableArray(info) && legacyVariable(info.elementKind)) return info.elementKind;
     if (edition == Edition::V1995 || edition == Edition::V2001) {
@@ -849,7 +861,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 ((kind == vpiModPath || kind == vpiTchk) && !instanceType(info.kind)))
                 return unsupported();
             const auto asked = [&](const VpiObjectInfo& member) {
-                if (edition == Edition::SV || (kind != vpiVariables && kind != vpiRegArray &&
+                if (systemVerilog(edition) || (kind != vpiVariables && kind != vpiRegArray &&
                                                kind != vpiIntNet && !legacyVariable(kind)))
                     return row->gives(kind, member);
                 const auto type = editionType(edition, member);
@@ -1047,6 +1059,7 @@ extern "C" vpiHandle vpi_handle_by_multi_index(vpiHandle handle, PLI_INT32 count
 namespace {
 PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
     return checked<PLI_INT32>(0, [&](Host& h) {
+        if (!handle && property == vpiCompatibilityMode) return static_cast<PLI_INT32>(edition);
         if (!handle && (property == vpiTimeUnit || property == vpiTimePrecision))
             return h.precision;
         auto* object = h.get(handle);
@@ -2765,8 +2778,8 @@ extern "C" PLI_INT32 vpi_control(PLI_INT32 operation, ...) {
 KIRIMASIM_VPI_VARIANTS(_1364v1995, Edition::V1995)
 KIRIMASIM_VPI_VARIANTS(_1364v2001, Edition::V2001)
 KIRIMASIM_VPI_VARIANTS(_1364v2005, Edition::V2005)
-KIRIMASIM_VPI_VARIANTS(_1800v2005, Edition::SV)
-KIRIMASIM_VPI_VARIANTS(_1800v2009, Edition::SV)
+KIRIMASIM_VPI_VARIANTS(_1800v2005, Edition::SV2005)
+KIRIMASIM_VPI_VARIANTS(_1800v2009, Edition::SV2009)
 KIRIMASIM_VPI_VARIANTS(_1800v2012, Edition::SV)
 #undef KIRIMASIM_VPI_VARIANTS
 

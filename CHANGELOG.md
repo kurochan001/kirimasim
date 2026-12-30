@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `vpi_get(vpiCompatibilityMode, NULL)` now reports the selected IEEE 1364, IEEE 1800-2005 or IEEE 1800-2009 mode (#477).
 - An I/O declaration whose expression is a virtual interface variable now reports `vpiUndefined` for `vpiDirection` (#476).
 - Forcing a net that controls a `tranif` or `rtranif` switch no longer forces the output port driving it when the net has no other driver.
 - In a VPI system call, a `ref` port belongs to the instance that declares it, even when another instance holds the actual variable. Signals reached through interface ports and whole `ref` arguments of tasks and functions give reference objects too ([VPI_SPEC](docs/spec/VPI_SPEC.md), #475).
