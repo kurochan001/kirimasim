@@ -5,6 +5,17 @@
 #ifndef VPI_COMPATIBILITY_H
 #define VPI_COMPATIBILITY_H
 #ifndef KIRIMASIM_VPI_HOST
+// Check the application's choice before sharing the 2012 ABI (36.12.2.1).
+#if 1 < defined(VPI_COMPATIBILITY_VERSION_1364v1995) +                                             \
+            defined(VPI_COMPATIBILITY_VERSION_1364v2001) +                                         \
+            defined(VPI_COMPATIBILITY_VERSION_1364v2005) +                                         \
+            defined(VPI_COMPATIBILITY_VERSION_1800v2005) +                                         \
+            defined(VPI_COMPATIBILITY_VERSION_1800v2009) +                                         \
+            defined(VPI_COMPATIBILITY_VERSION_1800v2012) +                                         \
+            defined(VPI_COMPATIBILITY_VERSION_1800v2017) +                                         \
+            defined(VPI_COMPATIBILITY_VERSION_1800v2023)
+#error "Choose only one VPI_COMPATIBILITY_VERSION selector"
+#endif
 #if defined(VPI_COMPATIBILITY_VERSION_1364v1995) && VPI_COMPATIBILITY_VERSION_1364v1995
 #define KIRIMASIM_VPI_EDITION _1364v1995
 #elif defined(VPI_COMPATIBILITY_VERSION_1364v2001) && VPI_COMPATIBILITY_VERSION_1364v2001
@@ -15,7 +26,9 @@
 #define KIRIMASIM_VPI_EDITION _1800v2005
 #elif defined(VPI_COMPATIBILITY_VERSION_1800v2009) && VPI_COMPATIBILITY_VERSION_1800v2009
 #define KIRIMASIM_VPI_EDITION _1800v2009
-#elif defined(VPI_COMPATIBILITY_VERSION_1800v2012) && VPI_COMPATIBILITY_VERSION_1800v2012
+#elif (defined(VPI_COMPATIBILITY_VERSION_1800v2012) && VPI_COMPATIBILITY_VERSION_1800v2012) ||     \
+    (defined(VPI_COMPATIBILITY_VERSION_1800v2017) && VPI_COMPATIBILITY_VERSION_1800v2017) ||       \
+    (defined(VPI_COMPATIBILITY_VERSION_1800v2023) && VPI_COMPATIBILITY_VERSION_1800v2023)
 #define KIRIMASIM_VPI_EDITION _1800v2012
 #endif
 #ifdef KIRIMASIM_VPI_EDITION

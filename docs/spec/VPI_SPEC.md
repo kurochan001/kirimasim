@@ -294,6 +294,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error. A net with a delay in its declaration gives the expression of this delay by `vpiDelay` (37.16), and a bit of a continuous assignment that of the assignment (37.47).
 
+**Version selection (36.12.2.1, Annex L.2, #479).** Define at most one VPI compatibility version across the application and its callbacks. The header rejects multiple definitions before mapping 1800-2017 and 1800-2023 to the 1800-2012 entry points. With no version selected, calls keep their unversioned names.
+
 **Compatibility mode (36.12.2.1, Annex M.2, #477).** `vpi_get(vpiCompatibilityMode, NULL)` reports the mode bound to the entry point. The IEEE 1364-1995, 1364-2001, 1364-2005, 1800-2005 and 1800-2009 entries return the corresponding `vpiMode` constant. The unversioned and 1800-2012 entries keep returning zero.
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType`, `vpiFuncType`, `vpiAccessType`, `vpiDPICStr`, `vpiDefNetType`, `vpiUnconnDrive` and `vpiDefDelayMode`.

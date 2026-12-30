@@ -253,6 +253,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **遅延（38.10）。** 継続的代入、プリミティブ、遅延制御の `vpi_get_delays` は、定数の遅延を書いたとおり、立ち上がり、立ち下がり、ターンオフの順に返します。`vpi_put_delays` はエラーです。宣言に遅延のあるネットは、その遅延の式を `vpiDelay` で返します（37.16）。継続的代入のビットは、代入の遅延の式を返します（37.47）。
 
+**版の選択（36.12.2.1、附属書 L.2、#479）。** アプリケーションとコールバックの全体で指定できる VPI 互換版は一つまでとする。ヘッダーは複数版の指定を検出してから、1800-2017 と 1800-2023 を 1800-2012 の入口に対応付ける。指定を省くと版の付かない関数名を使う。
+
 **互換モード（36.12.2.1、附属書 M.2、#477）。** `vpi_get(vpiCompatibilityMode, NULL)` は呼び出した関数に結び付いた版を返す。IEEE 1364 の 1995・2001・2005 年版と IEEE 1800 の 2005・2009 年版では、対応する `vpiMode` 定数を返す。無指定と 1800-2012 の入口は従来どおり 0 を返す。
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType`、`vpiAccessType`、`vpiDPICStr`、`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode` に定数の名前を返します。

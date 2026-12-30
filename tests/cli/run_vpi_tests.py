@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Native VPI execution using an original C plugin and independent source cases."""
 import argparse
+from itertools import combinations
 import json
 from pathlib import Path
 import subprocess
@@ -117,6 +118,45 @@ EDGE_CASES = [
     ('nba_sync_regions', 'module top;int a=1;initial begin a<=2;$edge_sync(a);#1 $display("hdl %0d",a);end endmodule', 'rw 2\nro 7\nhdl 7\n'),
 ]
 
+# 36.12.2.1 and Annex L.2. Compile the application and its callback
+# separately. Conflicting selectors include pairs sharing a linkage name.
+VERSIONS = ('1364v1995', '1364v2001', '1364v2005', '1800v2005', '1800v2009',
+            '1800v2012', '1800v2017', '1800v2023')
+
+
+def selector(edition):
+    return '-DVPI_COMPATIBILITY_VERSION_' + edition + '=1'
+
+
+def version_cases(args, root, results):
+    probes = ROOT / 'tests/probes/vpi'
+    for first, second in combinations(VERSIONS, 2):
+        name = f'conflict_{first}_{second}'
+        if args.case and name not in args.case:
+            continue
+        ran = bounded_run.run([args.cc, '-std=c11', '-fsyntax-only',
+                               '-I' + str(ROOT / 'src/kernel/include'),
+                               selector(first), selector(second), str(probes / 'versions.c')],
+                              timeout=30)
+        passed = ran.returncode != 0 and 'VPI_COMPATIBILITY_VERSION' in ran.stderr
+        results.append(dict(name=name, passed=passed, exit=ran.returncode,
+                            stdout=ran.stdout, diagnostics=ran.stderr))
+        print(name, 'passed' if passed else 'FAILED', flush=True)
+    for edition in ('', *VERSIONS):
+        name = 'version_' + (edition or 'default')
+        if args.case and name not in args.case:
+            continue
+        plugin = root / (name + '.vpi')
+        flags = [selector(edition)] if edition else []
+        build_plugin(args.cc, probes / 'versions.c', plugin,
+                     [*flags, str(probes / 'version_callback.c')])
+        bound = '1800v2012' if edition in ('1800v2017', '1800v2023') else edition
+        suffix = '_' + bound if bound else ''
+        expected = (f'start vpi_get{suffix} vpi_register_cb{suffix}\n'
+                    f'callback vpi_get{suffix} vpi_handle_by_name{suffix} 1\n')
+        yield name, 'module top; endmodule\n', expected, plugin, ()
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim',type=Path,required=True)
@@ -221,6 +261,7 @@ endmodule
                 cases.append((label + '_' + tier, mode_source,
                               f'mode {mode} module 1 net {kind} again {mode}\n',
                               selected, ('--tier=' + tier,)))
+        cases.extend(version_cases(args, root, results))
         for name,source,expected,selected,options in cases:
             if args.case and name not in args.case:continue
             path=root/(name+'.sv');path.write_text(source)
