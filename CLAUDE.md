@@ -135,3 +135,5 @@ Do not fill in by guessing what has not been checked: version numbers, licences,
 ## Changes that disagree with the specification
 
 When a change that disagrees with the detailed specifications in `docs/spec/` is needed, propose it to a person as an amendment of the specification before implementing, and implement after it is approved. Documents with official wording (licences, codes of conduct and so on) are not written from memory but fetched from the official source. When adding a new dependency, or when a new tool needs to be installed, stop and ask a person.
+
+@AGENTS.md

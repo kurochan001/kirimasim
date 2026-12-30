@@ -26,3 +26,9 @@ Show the proposal and its diff, and wait, before changing any of these: the spec
 Push only when a person says so, after running `python3 tools/local_ci.py`, and report its summary.
 
 Do not post to another project's issues or pull requests without a person's go.
+
+## AI assistance and verification evidence
+
+Follow the [AI policy](AI_POLICY.md). Record AI assistance with `Assisted-by: <tool>:<model and version>`. Do not credit AI as a co-author. Separate changes to existing test expectations from implementation.
+
+Do not run, compare, reverse engineer or inspect commercial simulators or other commercial programs for comparison or verification, or ask others to do so. Do not use or post their output or diagnostics, including third-party results, anonymized summaries, attachments or links. Cite the relevant clause and provide your own minimal example.
