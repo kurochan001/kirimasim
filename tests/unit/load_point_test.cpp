@@ -811,6 +811,25 @@ TEST(LoadPoints, AForceOnTheNetReachesEveryRow) {
     for (const std::uint32_t o : {0U, 1U})
         EXPECT_EQ(ctx.strengthDrivers().origin(o).value_or(k::StrengthOriginState{}).committed, one)
             << o;
+
+    // A force on the first load point reaches both the next point
+    // and the one inside it, without changing the net outside them.
+    Loads l;
+    auto& nested = l.ctx.scheduler();
+    ASSERT_EQ(nested.configureModulePaths(l.paths()), E::None);
+    ASSERT_TRUE(nested.configureLoadPoints(kChain));
+    ASSERT_EQ(nested.startStrengthDrivers(), E::None);
+    ASSERT_EQ(nested.writeLoadPoint(2, delay(5), {}), E::None);
+    const k::StrengthForceUpdate held{0, std::optional<k::W4>{{1U, 0U}}};
+    ASSERT_EQ(nested.setStrengthForces({&held, 1}).error, E::None);
+    // The innermost delay starts with the force, before the next evaluation.
+    ASSERT_TRUE(l.ctx.strengthDrivers().origin(2).value_or(k::StrengthOriginState{}).hasPending);
+    EXPECT_EQ(nested.run(), k::EndReason::Quiescent);
+    EXPECT_EQ(nested.time(), 5U);
+    for (unsigned i = 0; i < 3; ++i)
+        EXPECT_EQ(l.read(i), one) << i;
+    const R zero{-6, -6};
+    EXPECT_EQ(l.read(3), zero);
 }
 
 }  // namespace
