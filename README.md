@@ -312,7 +312,7 @@ it also covers original/mixed fuzz seeds and corpus carry-over with current-bina
 
 ## Building
 
-Requirements: CMake 3.28+, Ninja, Python 3.10+, `make` for libffi, and a C++23 compiler:
+Requirements: CMake 3.28+, Ninja, Python 3.12+, `make` for libffi, and a C++23 compiler:
 GCC 13+; Clang 18+ with libc++ 18+, or Clang 19+ with libstdc++ 13+;
 or Apple clang 17+ (Xcode 26). Clang 17/18 with libstdc++ cannot build slang
 as C++23. Linux and macOS are supported build platforms.

@@ -38,7 +38,7 @@ Version 0.7.5 defaults to the tier 1 four-state VM with static islands enabled. 
 Run the commands below in a POSIX shell on Linux or macOS. You need:
 
 - Git and network access for the initial source and dependency downloads.
-- CMake 3.28 or later, Ninja, Python 3.10 or later, and `make`, which builds libffi.
+- CMake 3.28 or later, Ninja, Python 3.12 or later, and `make`, which builds libffi.
 - A supported C++23 compiler: GCC 13 or later; Clang 18 or later with libc++
   18 or later; Clang 19 or later with libstdc++ 13 or later; or Apple clang
   17 or later with Xcode 26. Clang 17/18 with libstdc++ cannot build the
@@ -370,7 +370,7 @@ The two-thread limit allows one worker in addition to the simulation thread. A s
 
 Use the same design and coverage options for each run. For example, save the files from
 `--seed=11` and `--seed=17` as `seed-11.json` and `seed-17.json` with `--coverage`.
-From the root of the unpacked release, run the following with Python 3.10 or later.
+From the root of the unpacked release, run the following with Python 3.12 or later.
 
 ```sh
 python3 share/kirimasim/tools/merge_coverage.py -o merged.json seed-11.json seed-17.json

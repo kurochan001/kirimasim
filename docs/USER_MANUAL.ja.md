@@ -38,7 +38,7 @@ counter、bit query、メモリ、強度、VCD/FSTの小規模な例を`kirimasi
 次のとおりです。
 
 - Gitと、初回のソースコード・依存ライブラリの取得に必要なネットワーク接続。
-- CMake 3.28以上、Ninja、Python 3.10以上と、libffi のビルドに使う `make`。
+- CMake 3.28以上、Ninja、Python 3.12以上と、libffi のビルドに使う `make`。
 - 対応するC++23コンパイラ。GCC 13以上、Clang 18以上とlibc++ 18以上の組、
   Clang 19以上とlibstdc++ 13以上の組、またはApple clang 17以上とXcode 26です。
   Clang 17・18とlibstdc++の組み合わせでは、固定バージョンのslangをC++23として
@@ -363,7 +363,7 @@ C のアプリケーションは、同じ計数を VPI で読み、制御でき�
 
 同じ設計とカバレッジ設定で実行します。例えば `--seed=11` と `--seed=17` の結果を
 `--coverage` でそれぞれ `seed-11.json` と `seed-17.json` に保存します。
-配布アーカイブを展開したディレクトリで、Python 3.10 以降を使って次のように実行します。
+配布アーカイブを展開したディレクトリで、Python 3.12 以降を使って次のように実行します。
 
 ```sh
 python3 share/kirimasim/tools/merge_coverage.py -o merged.json seed-11.json seed-17.json

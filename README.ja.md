@@ -292,7 +292,7 @@ suiteにスキップはありません。これらは日付付きの外部比較
 
 ## ビルド
 
-必要なものは CMake 3.28 以上、Ninja、Python 3.10 以上、libffi のビルドに使う `make`、C++23 compiler です。
+必要なものは CMake 3.28 以上、Ninja、Python 3.12 以上、libffi のビルドに使う `make`、C++23 compiler です。
 GCC 13 以上、Clang 18 以上と libc++ 18 以上、Clang 19 以上と libstdc++ 13 以上、
 または Apple clang 17 以上（Xcode 26）を使います。Clang 17/18 と libstdc++ の組では slang を C++23 として
 ビルドできません。Linux・macOS に対応します。
