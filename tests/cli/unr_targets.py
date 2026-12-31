@@ -382,6 +382,63 @@ def check_children(simulator, tool, work):
             assert sorted(counts["tb.u", key(r)] for r in rows if r["kind"] == "branch") == [3, 5]
 
 
+def check_instance_targets(simulator, tool, work):
+    # Repeated definitions, including an intermediate level. Each source
+    # coordinate occurs twice. The two enables differ at every clock.
+    ports = "(input logic clk, en, input logic [1:0] d)"
+    leaf = (f"module cell_ff{ports};\n  logic q = 0;\n" + FF +
+            "if (en) begin\n    if (d[0] && !q) q <= 1;\n    else q <= 0;\n"
+            "    case (d[1:0]) 2'd0: q <= 0; default: q <= d[1]; endcase\n  end\nendmodule\n")
+    middle = f"module lane{ports}; cell_ff inner(.clk(clk), .en(en), .d(d)); endmodule\n"
+    args = ("--with-children", "dut", "clk")
+    (work/"tb.sv").write_text(BENCH)
+    for module, suffix in (("cell_ff", ""), ("lane", ".inner")):
+        for swap in (False, True):
+            first, second = ("!en", "en") if swap else ("en", "!en")
+            text = (leaf + (middle if suffix else "") + HEAD +
+                    f"  {module} a(clk,{first},d), b(clk,{second},~d);\nendmodule\n")
+            generated = table(tool, work, text, *args)
+            assert generated.returncode == 0 and not generated.stderr, generated.stderr
+            assert generated.stdout == table(tool, work, text, *args).stdout
+            rows = json.loads(generated.stdout)["targets"]
+            paths = {"a" + suffix, "b" + suffix}
+            assert {r["instance"] for r in rows} == paths
+            by_id = {r["id"]: r for r in rows}
+            assert len(rows) == len(by_id)
+            for r in rows:
+                if "parent" in r:
+                    assert by_id[r["parent"]]["instance"] == r["instance"]
+            monitors = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));" for r in rows)
+            before, after = text.rsplit("endmodule", 1)
+            for source in (text, before + monitors + " endmodule" + after):
+                (work/"dut.sv").write_text(source)
+                subprocess.run([simulator, "--top=tb", "--code-coverage=line,branch", "--coverage=c.json",
+                                "dut.sv", "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+                doc = json.loads((work/"c.json").read_text())
+                counts = {(p["instance"], key(p)): p["count"] for p in doc["code"]["points"]}
+                if source == text:
+                    original = counts
+            assert counts == original
+            hits = {d["name"]: d["successes"] for d in doc["directives"]}
+            assert len(hits) == len(rows)
+            for r in rows:
+                assert hits["tb.u." + r["id"]] == original["tb.u." + r["instance"], key(r)], r
+            selected = {r["instance"]: hits["tb.u." + r["id"]] for r in rows
+                        if r["arm"] == "true" and r["line"] == 3}
+            assert selected == {"a" + suffix: 3 if swap else 5, "b" + suffix: 5 if swap else 3}
+            assert {("tb.u." + r["instance"], key(r)) for r in rows if r["kind"] == "branch"} == {
+                k for k in counts if k[1][0] == "branch"}
+
+    for bad in (text.replace("posedge clk", "negedge clk"), text.replace("b(clk,", "b(en,"),
+                text.replace(".clk(clk)", ".clk(!clk)"), text.replace("b(clk,", "b(,"),
+                text.replace("cell_ff inner", "absent inner")):
+        done = table(tool, work, bad, *args)
+        assert done.returncode == 2 and not done.stdout, done
+    for flag in ("--with-children", "--top-only", "--toggle", "--fsm", "--expression"):
+        done = table(tool, work, text, flag, *args)
+        assert done.returncode == 2 and not done.stdout, done
+
+
 def check_expressions(simulator, tool, work):
     # P12 M4. The right operand takes both values for each value of en.
     for op in ("&&", "||"):
@@ -455,6 +512,7 @@ def main():
         check_properties(simulator, tool, work)
         check_conditional_arms(simulator, tool, work)
         check_children(simulator, tool, work)
+        check_instance_targets(simulator, tool, work)
         check_expressions(simulator, tool, work)
         check_fsm(simulator, tool, work)
         for name, text in DESIGNS.items():

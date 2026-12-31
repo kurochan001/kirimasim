@@ -15,7 +15,8 @@ int main(int argc, char** argv) try {
     using kirimasim::targets::Measure;
     std::string error =
         "usage: unr-targets [--with-properties] "
-        "[[--skip-conditional] [--top-only] | --toggle | --expression | --fsm] TOP CLOCK DUT.sv";
+        "[[--skip-conditional] [--top-only | --with-children] | --toggle | --expression | --fsm] "
+        "TOP CLOCK DUT.sv";
     kirimasim::targets::Options options;
     auto measure = Measure::Statements;
     int top = 1;
@@ -27,6 +28,8 @@ int main(int argc, char** argv) try {
             options.skipConditional = true;
         else if (arg == "--top-only" && !options.topOnly)
             options.topOnly = true;
+        else if (arg == "--with-children" && !options.withChildren)
+            options.withChildren = true;
         else if (arg == "--toggle" && measure == Measure::Statements)
             measure = Measure::Toggles;
         else if (arg == "--expression" && measure == Measure::Statements)

@@ -85,6 +85,12 @@ string digest(string_view text) {
     return result;
 }
 
+// Share only the output. Each instance has its own symbol and driver sets.
+struct Output {
+    JsonWriter json;
+    size_t count = 0;
+};
+
 // Conditions read the same pre-edge state as a cover property. Accept only
 // pure expressions and nonblocking writes, including in sibling arms.
 class Producer {
@@ -118,8 +124,13 @@ class Producer {
     Symbols targets;   // Of the always_comb being read.
     Sources assigned;  // On this path of it. A target without an entry has its old value.
     std::map<string_view, string> defaults;
-    JsonWriter json;
-    size_t count = 0;
+    Output& out;
+    JsonWriter& json;
+    string path;
+
+    string qualified(string_view name) const {
+        return path.empty() ? string(name) : path + "." + string(name);
+    }
 
     void field(string_view key, string_view value) {
         json.writeProperty(key);
@@ -145,7 +156,10 @@ class Producer {
         const auto line = source.getLineNumber(loc);
         const auto column = source.getColumnNumber(loc);
         const string place = std::to_string(line) + "_" + std::to_string(column);
-        const string id = !reg.empty() || terms
+        // A shared module has the same source location in every instance.
+        // Number child labels in traversal order so long paths fit in an id.
+        const string id = !path.empty() ? "c" + std::to_string(out.count)
+                          : !reg.empty() || terms
                               ? (terms              ? "e"
                                  : !initial.empty() ? "f"
                                                     : "t") +
@@ -166,7 +180,7 @@ class Producer {
             field("right", terms->right);
             field("operator", terms->op);
         }
-        field("instance", "");
+        field("instance", path);
         number("line", line);
         number("column", column);
         number("ordinal", ordinal);
@@ -175,7 +189,7 @@ class Producer {
         if (!condition.empty()) field("condition", condition);
         if (!parent.empty()) field("parent", parent);
         json.endObject();
-        ++count;
+        ++out.count;
         return id;
     }
 
@@ -248,18 +262,17 @@ class Producer {
         return bit;
     }
 
-    // Keep the index as written: the conditions are read inside the module,
-    // where the declaration gives it its bit.
+    // Keep the index as written, on the original declaration even in a child.
     string select(const ElementSelectExpression& expr) const {
         const auto bit = index(expr.value(), expr.selector());
-        return string(reference(expr.value())->name) + "[" + std::to_string(bit) + "]";
+        return qualified(reference(expr.value())->name) + "[" + std::to_string(bit) + "]";
     }
 
     string range(const RangeSelectExpression& expr) const {
         require(expr.getSelectionKind() == RangeSelectionKind::Simple, "expected a constant range");
         const auto left = index(expr.value(), expr.left());
         const auto right = index(expr.value(), expr.right());
-        return string(reference(expr.value())->name) + "[" + std::to_string(left) + ":" +
+        return qualified(reference(expr.value())->name) + "[" + std::to_string(left) + ":" +
                std::to_string(right) + "]";
     }
 
@@ -361,7 +374,7 @@ class Producer {
         if (expr.kind == K::NamedValue) {
             const auto* signal = reference(expr);
             require(signal != clockSymbol, "clock used as data");
-            return string(signal->name);
+            return qualified(signal->name);
         }
         if (expr.kind == K::ElementSelect) return select(expr.as<ElementSelectExpression>());
         if (expr.kind == K::RangeSelect) return range(expr.as<RangeSelectExpression>());
@@ -980,8 +993,9 @@ class Producer {
             return;
         identifier(symbol.name);
         if (symbol.kind == K::Instance) {
-            require(options.topOnly && symbol.as<InstanceSymbol>().isModule(),
-                    "expected a module instance with --top-only");
+            require((options.topOnly || options.withChildren) &&
+                        symbol.as<InstanceSymbol>().isModule(),
+                    "expected a module instance with --top-only or --with-children");
             return;
         }
         if (symbol.kind == K::Parameter) {
@@ -1049,7 +1063,12 @@ class Producer {
     // is caught by the same check as one inside the parent. Register writes
     // add no combinational edge. Never synthesize a free value for an output.
     void child(const InstanceSymbol& instance) {
-        Producer nested(source, clock, measure, options);
+        Producer nested(source, clock, measure, options, out);
+        if (options.withChildren) {
+            nested.path = qualified(instance.name);
+            require(nested.path.size() <= 1000, "instance path exceeds 1000 characters");
+            nested.emitTargets = true;
+        }
         try {
             nested.declarations(instance);
             nested.body(instance);
@@ -1120,8 +1139,10 @@ class Producer {
     }
 
 public:
-    Producer(const SourceManager& source, string_view clock, Measure measure, Options options)
-        : source(source), clock(clock), measure(measure), options(options) {}
+    Producer(const SourceManager& source, string_view clock, Measure measure, Options options,
+             Output& output)
+        : source(source), clock(clock), measure(measure), options(options), out(output),
+          json(output.json) {}
 
     string generate(const InstanceSymbol& instance, string_view text) try {
         declarations(instance);
@@ -1131,7 +1152,7 @@ public:
         json.writeProperty("generator");
         json.startObject();
         field("name", "unr-targets");
-        string version = "0.4/";
+        string version = options.withChildren ? "0.5/with-children/" : "0.4/";
         if (options.withProperties) version += "with-properties/";
         if (options.skipConditional) version += "skip-conditional/";
         if (options.topOnly) version += "top-only/";
@@ -1170,12 +1191,12 @@ public:
             }
             location = {};
             if (measure == Measure::Fsm)
-                require(count, "no initialized state register with a supported case");
-            require(count, "no internal registers updated by always_ff");
+                require(out.count, "no initialized state register with a supported case");
+            require(out.count, "no internal registers updated by always_ff");
         }
         if (measure == Measure::Expressions)
-            require(count, "no unconditional two-term && or || in always_ff");
-        require(count, "no executable statements");
+            require(out.count, "no unconditional two-term && or || in always_ff");
+        require(out.count, "no executable statements");
         json.endArray();
         json.endObject();
         return string(json.view()) + '\n';
@@ -1191,6 +1212,8 @@ Table generate(string_view top, string_view clock, string_view text, Measure mea
             "--skip-conditional applies only to line and branch targets");
     require(!options.topOnly || measure == Measure::Statements,
             "--top-only applies only to line and branch targets");
+    require(!options.withChildren || (!options.topOnly && measure == Measure::Statements),
+            "--with-children requires line and branch targets without --top-only");
     identifier(top);
     identifier(clock);
     require(!text.contains('`') && !text.contains('\0') && !text.contains('\\'),
@@ -1208,7 +1231,9 @@ Table generate(string_view top, string_view clock, string_view text, Measure mea
     }
     require(root.topInstances.size() == 1 && root.topInstances[0]->name == top,
             "expected exactly the requested top");
-    return {Producer(source, clock, measure, options).generate(*root.topInstances[0], text), {}};
+    Output output;
+    return {Producer(source, clock, measure, options, output).generate(*root.topInstances[0], text),
+            {}};
 } catch (const std::exception& error) {
     return {{}, error.what()};
 }

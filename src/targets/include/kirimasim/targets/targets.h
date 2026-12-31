@@ -20,6 +20,7 @@ struct Options {
     bool withProperties = false;
     bool skipConditional = false;  // Leave ?: arms out of statement tables.
     bool topOnly = false;          // Validate children, emit only the top's statements.
+    bool withChildren = false;     // Also emit clocked statements by relative instance path.
 };
 
 // Reads the text of one self-contained design whose only top is `top`, clocked by the rising
