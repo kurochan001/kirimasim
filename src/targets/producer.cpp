@@ -32,6 +32,7 @@
 #include <slang/ast/types/NetType.h>
 #include <slang/ast/types/Type.h>
 #include <slang/diagnostics/Diagnostics.h>
+#include <slang/diagnostics/LookupDiags.h>
 #include <slang/syntax/SyntaxTree.h>
 #include <slang/text/Json.h>
 #include <slang/text/SourceManager.h>
@@ -43,6 +44,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace kirimasim::targets {
 namespace {
@@ -55,11 +57,26 @@ void require(bool ok, string_view reason) {
     if (!ok) throw std::runtime_error(string(reason));
 }
 
-string at(const SourceManager& source, SourceLocation loc, string_view reason) {
-    if (!loc.valid() || !source.isFileLoc(loc)) return string(reason);
-    return std::to_string(source.getLineNumber(loc)) + ":" +
-           std::to_string(source.getColumnNumber(loc)) + ": " + string(reason);
-}
+// Compilation order, slang buffer ids and the coverage file list are
+// independent. Index rows into our input list by the statement's buffer.
+struct Inputs {
+    std::span<const SourceFile> files;
+    SourceManager source;
+    std::map<BufferID, size_t> indices;
+
+    explicit Inputs(std::span<const SourceFile> files) : files(files) {}
+
+    bool multiple() const { return files.size() > 1; }
+
+    string at(SourceLocation loc, string_view reason) const {
+        if (!loc.valid() || !source.isFileLoc(loc)) return string(reason);
+        string prefix;
+        if (multiple() && indices.contains(loc.buffer()))
+            prefix = string(files[indices.at(loc.buffer())].path) + ":";
+        return prefix + std::to_string(source.getLineNumber(loc)) + ":" +
+               std::to_string(source.getColumnNumber(loc)) + ": " + string(reason);
+    }
+};
 
 template <class T> T needed(std::optional<T> value, string_view reason) {
     if (!value) throw std::runtime_error(string(reason));
@@ -94,7 +111,7 @@ struct Output {
 // Conditions read the same pre-edge state as a cover property. Accept only
 // pure expressions and nonblocking writes, including in sibling arms.
 class Producer {
-    const SourceManager& source;
+    const Inputs& inputsByFile;
     string_view clock;
     Measure measure;
     Options options;
@@ -152,6 +169,7 @@ class Producer {
                  string_view parent = {}, size_t ordinal = 0, string_view reg = {},
                  const Terms* terms = nullptr, string_view initial = {}) {
         if (!emitTargets || (measure != Measure::Statements && reg.empty() && !terms)) return {};
+        const auto& source = inputsByFile.source;
         require(loc.valid() && source.isFileLoc(loc), "statement has no file location");
         const auto line = source.getLineNumber(loc);
         const auto column = source.getColumnNumber(loc);
@@ -181,6 +199,10 @@ class Producer {
             field("operator", terms->op);
         }
         field("instance", path);
+        if (inputsByFile.multiple()) {
+            require(inputsByFile.indices.contains(loc.buffer()), "statement outside input files");
+            number("source_index", inputsByFile.indices.at(loc.buffer()));
+        }
         number("line", line);
         number("column", column);
         number("ordinal", ordinal);
@@ -1063,7 +1085,7 @@ class Producer {
     // is caught by the same check as one inside the parent. Register writes
     // add no combinational edge. Never synthesize a free value for an output.
     void child(const InstanceSymbol& instance) {
-        Producer nested(source, clock, measure, options, out);
+        Producer nested(inputsByFile, clock, measure, options, out);
         if (options.withChildren) {
             nested.path = qualified(instance.name);
             require(nested.path.size() <= 1000, "instance path exceeds 1000 characters");
@@ -1139,20 +1161,23 @@ class Producer {
     }
 
 public:
-    Producer(const SourceManager& source, string_view clock, Measure measure, Options options,
+    Producer(const Inputs& files, string_view clock, Measure measure, Options options,
              Output& output)
-        : source(source), clock(clock), measure(measure), options(options), out(output),
+        : inputsByFile(files), clock(clock), measure(measure), options(options), out(output),
           json(output.json) {}
 
-    string generate(const InstanceSymbol& instance, string_view text) try {
+    string generate(const InstanceSymbol& instance) try {
         declarations(instance);
         require(clockSymbol, "missing clock input");
         json.startObject();
-        field("schema", "kirimasim-unr.targets/1");
+        const bool multiple = inputsByFile.multiple();
+        field("schema", multiple ? "kirimasim-unr.targets/2" : "kirimasim-unr.targets/1");
         json.writeProperty("generator");
         json.startObject();
         field("name", "unr-targets");
-        string version = options.withChildren ? "0.5/with-children/" : "0.4/";
+        string version = multiple               ? "0.5/multi-file/"
+                         : options.withChildren ? "0.5/with-children/"
+                                                : "0.4/";
         if (options.withProperties) version += "with-properties/";
         if (options.skipConditional) version += "skip-conditional/";
         if (options.topOnly) version += "top-only/";
@@ -1172,7 +1197,20 @@ public:
                                                                : "code-1");
         field("top", instance.name);
         field("clock", clock);
-        field("source_sha256", digest(text));
+        if (multiple) {
+            field("compilation", options.singleUnit ? "single-unit" : "file-units");
+            json.writeProperty("sources");
+            json.startArray();
+            for (const auto& file : inputsByFile.files) {
+                json.startObject();
+                field("path", file.path);
+                field("sha256", digest(file.text));
+                json.endObject();
+            }
+            json.endArray();
+        } else {
+            field("source_sha256", digest(inputsByFile.files.front().text));
+        }
         json.writeProperty("targets");
         json.startArray();
         emitTargets = true;
@@ -1201,13 +1239,23 @@ public:
         json.endObject();
         return string(json.view()) + '\n';
     } catch (const std::runtime_error& error) {
-        throw std::runtime_error(at(source, location, error.what()));
+        throw std::runtime_error(inputsByFile.at(location, error.what()));
     }
 };
 }  // namespace
 
 Table generate(string_view top, string_view clock, string_view text, Measure measure,
-               Options options) try {
+               Options options) {
+    const SourceFile file{"", text};
+    return generateFiles(top, clock, std::span(&file, 1), measure, options);
+}
+
+Table generateFiles(string_view top, string_view clock, std::span<const SourceFile> files,
+                    Measure measure, Options options) try {
+    require(!files.empty(), "missing DUT");
+    Inputs design(files);
+    require(!design.multiple() || options.topOnly, "multiple files require --top-only");
+    require(!options.singleUnit || design.multiple(), "--single-unit requires multiple files");
     require(!options.skipConditional || measure == Measure::Statements,
             "--skip-conditional applies only to line and branch targets");
     require(!options.topOnly || measure == Measure::Statements,
@@ -1216,24 +1264,46 @@ Table generate(string_view top, string_view clock, string_view text, Measure mea
             "--with-children requires line and branch targets without --top-only");
     identifier(top);
     identifier(clock);
-    require(!text.contains('`') && !text.contains('\0') && !text.contains('\\'),
-            "directives, macros, NUL and escaped identifiers are unsupported");
-    SourceManager source;
+    std::set<string_view> paths;
+    std::vector<SourceBuffer> buffers;
+    for (const auto& [path, text] : files) {
+        if (design.multiple()) {
+            require(!path.empty() && !path.contains('\0'), "expected a file name");
+            require(paths.insert(path).second, "duplicate DUT file: " + string(path));
+        }
+        const auto buffer = design.source.assignText(text);
+        design.indices.emplace(buffer.id, buffers.size());
+        buffers.push_back(buffer);
+        if (const auto pos = text.find_first_of(string_view("`\0\\", 3)); pos != string_view::npos)
+            return {{},
+                    design.at(SourceLocation(buffer.id, pos),
+                              "directives, macros, NUL and escaped identifiers are unsupported")};
+    }
     Compilation compilation;
-    compilation.addSyntaxTree(syntax::SyntaxTree::fromText(text, source));
+    if (options.singleUnit)
+        compilation.addSyntaxTree(syntax::SyntaxTree::fromBuffers(buffers, design.source));
+    else
+        for (const auto& buffer : buffers)
+            compilation.addSyntaxTree(syntax::SyntaxTree::fromBuffer(buffer, design.source));
     const auto& root = compilation.getRoot();
     const auto& diagnostics = compilation.getAllDiagnostics();
+    // slang can resolve duplicate definitions after a warning. A target
+    // table must never pick one of two competing sources.
+    for (const auto& diag : diagnostics) {
+        if (diag.code == diag::DuplicateDefinition || diag.code == diag::Redefinition ||
+            diag.code == diag::RedefinitionDifferentType)
+            return {{}, design.at(diag.location, "ambiguous definition")};
+    }
     if (compilation.hasIssuedErrors() || compilation.hasFatalErrors()) {
         for (const auto& diag : diagnostics)
             if (diag.isError() && diag.location.valid())
-                return {{}, at(source, diag.location, "slang rejected the DUT")};
+                return {{}, design.at(diag.location, "slang rejected the DUT")};
         return {{}, "slang rejected the DUT"};
     }
     require(root.topInstances.size() == 1 && root.topInstances[0]->name == top,
             "expected exactly the requested top");
     Output output;
-    return {Producer(source, clock, measure, options, output).generate(*root.topInstances[0], text),
-            {}};
+    return {Producer(design, clock, measure, options, output).generate(*root.topInstances[0]), {}};
 } catch (const std::exception& error) {
     return {{}, error.what()};
 }

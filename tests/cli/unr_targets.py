@@ -6,8 +6,10 @@
 Each condition of a table becomes a cover property on the line of endmodule, so that no
 measured position moves. In one run, the cover must succeed exactly as often as the point
 that it stands for is counted. CYCLES gives the counts of one design from its stimulus."""
+import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -439,6 +441,102 @@ def check_instance_targets(simulator, tool, work):
         assert done.returncode == 2 and not done.stdout, done
 
 
+def check_source_files(simulator, tool, work):
+    # File units and a shared compilation unit (IEEE 1800-2023 3.12.1).
+    # Cover the parent only. The child's logic determines the two counts.
+    parent = ("module dut(input logic clk, valid, data);\n"
+              "  wire accept;\n  logic saved = 0;\n  gate_if u(valid, data, accept);\n"
+              "  always_ff @(posedge clk) if (accept) saved <= data;\nendmodule\n")
+    child = ("module gate_if(input logic valid, data, output logic accepted);\n"
+             "  assign accepted = valid && data;\nendmodule\n")
+    bench = ("module tb; logic clk = 0, valid = 1, data = 0; dut inst(.*);\n"
+             "  initial begin repeat (2) begin #1 clk = 1; #1 clk = 0; data = 1; end $finish; end\n"
+             "endmodule\n")
+    (work/"tb.sv").write_text(bench)
+    paths = ["child.sv", "parent.sv"]
+
+    def write(top=parent, leaf=child):
+        (work/"parent.sv").write_text(top)
+        (work/"child.sv").write_text(leaf)
+
+    def generate(files, *flags):
+        return subprocess.run([tool, "--top-only", *flags, "dut", "clk", *files], cwd=work,
+                              capture_output=True, text=True, timeout=60)
+
+    def reject(files, *flags, where=True):
+        result = generate(files, *flags)
+        assert result.returncode == 2 and not result.stdout and result.stderr, result
+        if where:
+            assert re.search(r"(?:parent|child)\.sv:[1-9]\d*:[1-9]\d*:", result.stderr), result
+
+    def measure(files, *flags):
+        subprocess.run([simulator, "--top=tb", "--code-coverage=line,branch", "--coverage=counts.json",
+                        *flags, *files, "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+        doc = json.loads((work/"counts.json").read_text())
+        return ({(doc["sources"][p["source"][0]], key(p)): p["count"] for p in doc["code"]["points"]
+                 if p["instance"] == "tb.inst"}, {d["name"]: d["successes"] for d in doc["directives"]})
+
+    for flags in ([], ["--single-unit"]):
+        for files in (paths, paths[::-1]):
+            write()
+            result = generate(files, *flags)
+            assert result.returncode == 0 and not result.stderr, result
+            check = "--check-table=saved.json"
+            (work/"saved.json").write_bytes(result.stdout.encode())
+            same = generate(files, *flags, check)
+            assert same.returncode == 0 and not same.stdout and not same.stderr
+            reject(files[::-1], *flags, check, where=False)
+            reject(files, check, *([] if flags else ["--single-unit"]), where=False)
+            doc = json.loads(result.stdout)
+            assert doc["schema"] == "kirimasim-unr.targets/2" and "source_sha256" not in doc
+            assert doc["compilation"] == ("single-unit" if flags else "file-units")
+            assert doc["sources"] == [{"path": f, "sha256": hashlib.sha256((work/f).read_bytes()).hexdigest()}
+                                      for f in files]
+            rows = doc["targets"]
+            assert len(rows) == 4 and all(not r["instance"] and files[r["source_index"]] == "parent.sv"
+                                          for r in rows)
+            assert {(r["line"], r["column"], r["ordinal"], r["arm"]) for r in rows} == {
+                (5, 28, 0, ""), (5, 28, 0, "true"), (5, 28, 1, "false"), (5, 40, 0, "")}
+            counts, _ = measure(files, *flags)
+            monitors = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));" for r in rows)
+            write(parent.replace("endmodule", monitors + " endmodule"))
+            again, hits = measure(files, *flags)
+            assert counts == again
+            for r in rows:
+                observed = counts[files[r["source_index"]], key(r)]
+                expected = 2 if r["kind"] == "line" and r["column"] == 28 else 1
+                assert observed == hits["tb.inst." + r["id"]] == expected
+            write(leaf=child.replace("valid && data", "valid || data"))
+            reject(files, *flags, check, where=False)
+            changed = json.loads(generate(files, *flags).stdout)
+            assert changed["targets"] == rows
+            assert [a["path"] for a, b in zip(doc["sources"], changed["sources"]) if a != b] == ["child.sv"]
+            after, _ = measure(files, *flags)
+            assert {k[-1]: n for (_, k), n in after.items() if k[0] == "branch"} == {"true": 2, "false": 0}
+
+            for top, leaf in ((parent, child.replace("gate_if", "other")),
+                              (parent, child + child),
+                              (parent.replace("u(valid", "u({valid,valid}"), child),
+                              (parent.replace("  always_ff", "  assign accept = data;\n  always_ff"), child),
+                              (parent.replace("u(valid", "u(accept"), child)):
+                write(top, leaf)
+                reject(files, *flags)
+    # A compilation-unit name can cross the boundary only in one mode and order.
+    write(parent.replace("if (accept)", "if (accept == ON)"), "localparam logic ON = 1;\n" + child)
+    assert generate(paths, "--single-unit").returncode == 0
+    reject(paths)
+    reject(paths[::-1], "--single-unit")
+    write()
+    reject([*paths, "child.sv"], where=False)
+    reject([*paths, "absent.sv"], where=False)
+    reject(paths, "--with-children", where=False)
+    reject(paths, "--toggle", where=False)
+    reject(["parent.sv"], "--single-unit", where=False)
+    reject(paths, "--check-table=absent.json", where=False)
+    reject(paths, "--check-table=", where=False)
+    reject(paths, "--check-table=saved.json", "--check-table=saved.json", where=False)
+
+
 def check_expressions(simulator, tool, work):
     # P12 M4. The right operand takes both values for each value of en.
     for op in ("&&", "||"):
@@ -513,6 +611,7 @@ def main():
         check_conditional_arms(simulator, tool, work)
         check_children(simulator, tool, work)
         check_instance_targets(simulator, tool, work)
+        check_source_files(simulator, tool, work)
         check_expressions(simulator, tool, work)
         check_fsm(simulator, tool, work)
         for name, text in DESIGNS.items():
