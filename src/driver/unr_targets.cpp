@@ -13,9 +13,13 @@
 
 int main(int argc, char** argv) try {
     using kirimasim::targets::Measure;
-    std::string error = "usage: unr-targets [--toggle] TOP CLOCK DUT.sv";
-    const bool toggles = argc > 1 && std::string_view(argv[1]) == "--toggle";
-    const int top = toggles ? 2 : 1;
+    std::string error = "usage: unr-targets [--toggle|--expression|--fsm] TOP CLOCK DUT.sv";
+    const std::string_view option = argc > 1 ? argv[1] : "";
+    const auto measure = option == "--toggle"       ? Measure::Toggles
+                         : option == "--expression" ? Measure::Expressions
+                         : option == "--fsm"        ? Measure::Fsm
+                                                    : Measure::Statements;
+    const int top = measure == Measure::Statements ? 1 : 2;
     if (argc == top + 3) {
         std::ifstream input(argv[top + 2], std::ios::binary);
         std::ostringstream text;
@@ -24,8 +28,7 @@ int main(int argc, char** argv) try {
             error = "cannot read DUT";
         } else {
             const auto table =
-                kirimasim::targets::generate(argv[top], argv[top + 1], text.str(),
-                                             toggles ? Measure::Toggles : Measure::Statements);
+                kirimasim::targets::generate(argv[top], argv[top + 1], text.str(), measure);
             error = table.error;
             if (error.empty() &&
                 (std::fputs(table.json.c_str(), stdout) < 0 || std::fflush(stdout)))

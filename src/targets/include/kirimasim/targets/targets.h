@@ -14,7 +14,7 @@ struct Table {
     std::string error;
 };
 
-enum class Measure { Statements, Toggles };
+enum class Measure { Statements, Toggles, Expressions, Fsm };
 
 // Reads the text of one self-contained design whose only top is `top`, clocked by the rising
 // edge of its input `clock`. A design outside the checked subset gives an error and no table.

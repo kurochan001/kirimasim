@@ -1,8 +1,8 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// The conditions of statements and branch arms (code-1) or register toggles (code-2), as the
-// target table that kirimasim-unr reads (docs/notes/unr-targets-proposal.md). Everything
+// Statements and branch arms (code-1), toggles (code-2), logical terms (code-3) and FSMs (code-4),
+// as the target table that kirimasim-unr reads (docs/notes/unr-targets-proposal.md). Everything
 // outside the checked subset is refused, since a wrong condition could hide a reachable point.
 
 #include "kirimasim/targets/targets.h"
@@ -11,6 +11,7 @@
 #include <slang/ast/ASTVisitor.h>
 #include <slang/ast/Compilation.h>
 #include <slang/ast/TimingControl.h>
+#include <slang/ast/expressions/AssertionExpr.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
 #include <slang/ast/expressions/ConversionExpression.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
@@ -85,6 +86,16 @@ class Producer {
     std::set<const Symbol*> ports;
     std::set<const Symbol*> writtenHere;
     std::map<const Symbol*, string> next;  // Values after the nonblocking updates of this edge.
+    // P12 M5 subset: a single plain case on the register. Every write is a
+    // known constant in one explicit item, or a hold. Arc order is numeric.
+    struct Machine {
+        std::set<uint64_t> states;
+        std::set<uint64_t> written;
+        std::set<std::pair<uint64_t, uint64_t>> arcs;
+        std::optional<uint64_t> item;
+        bool unsupported = false;
+    };
+    std::map<const Symbol*, Machine> machines;
     const Symbol* clockSymbol = nullptr;
     std::set<const Symbol*> signals;
     std::set<const Symbol*> inputs;
@@ -109,26 +120,48 @@ class Producer {
         json.writeValue(value);
     }
 
+    struct Terms {
+        string left;
+        string right;
+        string_view op;
+    };
+
     string point(SourceLocation loc, string_view condition, string_view arm = {},
-                 string_view parent = {}, size_t ordinal = 0, string_view reg = {}) {
-        if (measure == Measure::Toggles && reg.empty()) return {};
+                 string_view parent = {}, size_t ordinal = 0, string_view reg = {},
+                 const Terms* terms = nullptr, string_view initial = {}) {
+        if (measure != Measure::Statements && reg.empty() && !terms) return {};
         require(loc.valid() && source.isFileLoc(loc), "statement has no file location");
         const auto line = source.getLineNumber(loc);
         const auto column = source.getColumnNumber(loc);
         const string place = std::to_string(line) + "_" + std::to_string(column);
-        const string id = reg.empty() ? "s" + place + (arm.empty() ? "" : "_" + string(arm))
-                                      : "t" + place + "_" + std::to_string(ordinal);
+        const string id = !reg.empty() || terms
+                              ? (terms              ? "e"
+                                 : !initial.empty() ? "f"
+                                                    : "t") +
+                                    place + "_" + std::to_string(ordinal)
+                              : "s" + place + (arm.empty() ? "" : "_" + string(arm));
         require(condition.size() <= 1000, "target condition exceeds 1000 characters");
         json.startObject();
         field("id", id);
-        field("kind", reg.empty() ? (arm.empty() ? "line" : "branch") : "toggle");
+        field("kind", !initial.empty() ? "fsm"
+                      : terms          ? "expression"
+                      : !reg.empty()   ? "toggle"
+                      : arm.empty()    ? "line"
+                                       : "branch");
         if (!reg.empty()) field("signal", reg);
+        if (!initial.empty()) field("initial", initial);
+        if (terms) {
+            field("left", terms->left);
+            field("right", terms->right);
+            field("operator", terms->op);
+        }
         field("instance", "");
         number("line", line);
         number("column", column);
         number("ordinal", ordinal);
         field("arm", arm);
-        field("condition", condition);
+        // An X-only or catch-all outcome is measured but has no binary target.
+        if (!condition.empty()) field("condition", condition);
         if (!parent.empty()) field("parent", parent);
         json.endObject();
         ++count;
@@ -437,6 +470,11 @@ class Producer {
         ordinary(branch);
         const auto& selector = branch.expr.unwrapImplicitConversions();
         const string name = expression(selector);
+        Machine* machine = nullptr;
+        if (measure == Measure::Fsm && selector.kind == ExpressionKind::NamedValue) {
+            machine = &machines[signal(selector)];
+            if (!machine->states.empty()) machine->unsupported = true;
+        }
         std::set<string> values;
         string any;
         size_t index = 0;
@@ -448,7 +486,7 @@ class Producer {
             const auto value = number ? *number : literal(expr);
             require(values.insert(value).second, "duplicate case item");
             string match = "(" + name;
-            match += " == ";
+            match += measure == Measure::Fsm ? " === " : " == ";
             match += value;
             match += ')';
             if (!any.empty()) any += " || ";
@@ -457,13 +495,78 @@ class Producer {
             condition += ") && ";
             condition += match;
             const auto id = point(loc, condition, std::to_string(index), "", index);
+            if (machine) {
+                machine->item = stateValue(expr, width(selector));
+                if (machine->item)
+                    machine->states.insert(*machine->item);
+                else
+                    machine->unsupported = true;
+            }
             statement(*item.stmt, condition, id);
+            if (machine) machine->item.reset();
             ++index;
         }
         // kirimasim records the no-match arm even without a written default.
         const auto fallback = "(" + guard + ") && !(" + any + ")";
         const auto id = point(loc, fallback, "default", "", index);
         if (branch.defaultCase) statement(*branch.defaultCase, fallback, id);
+    }
+
+    static std::optional<uint64_t> stateValue(const Expression& input, uint64_t bits) {
+        const auto n = constant(input);
+        if (!n || n->hasUnknown() || (n->isSigned() && n->isNegative()) ||
+            n->getActiveBits() > bits)
+            return std::nullopt;
+        return n->as<uint64_t>();
+    }
+
+    void stateWrite(const Symbol* target, const AssignmentExpression& a, const string& guard) {
+        if (ports.contains(target)) return;
+        auto& machine = machines[target];
+        const auto& rhs = a.right().unwrapImplicitConversions();
+        const bool hold = rhs.kind == ExpressionKind::NamedValue &&
+                          &rhs.as<NamedValueExpression>().symbol == target;
+        if (!hold) {
+            const auto dest = stateValue(rhs, width(a.left()));
+            if (!machine.item || !dest) {
+                machine.unsupported = true;
+                return;
+            }
+            machine.written.insert(*dest);
+            if (*machine.item != *dest) machine.arcs.emplace(*machine.item, *dest);
+        }
+        update(target, a, guard);
+    }
+
+    void fsm(const Symbol& target, const string& after) {
+        const auto& machine = machines.at(&target);
+        const auto& symbol = target.as<ValueSymbol>();
+        const auto& type = symbol.getType();
+        if (machine.unsupported || type.isEnum() || !symbol.getInitializer() ||
+            machine.written.size() < 2 || !std::ranges::includes(machine.states, machine.written))
+            return;
+        const auto bits = type.getBitWidth();
+        const auto start = stateValue(*symbol.getInitializer(), bits);
+        if (!start || !machine.states.contains(*start)) return;
+        const auto literal = [bits](uint64_t n) {
+            return std::to_string(bits) + "'d" + std::to_string(n);
+        };
+        size_t ordinal = 0;
+        const auto emit = [&](const string& arm, const string& condition = {}) {
+            point(target.location, condition, arm, {}, ordinal++, target.name, nullptr,
+                  literal(*start));
+        };
+        const auto arrives = [&](uint64_t n) { return "((" + after + ") == " + literal(n) + ")"; };
+        const string q(target.name);
+        for (const auto n : machine.states)
+            emit("state@" + std::to_string(n),
+                 "(" + q + " != " + literal(n) + ") && " + arrives(n));
+        if (bits >= 64 || machine.states.size() < (uint64_t{1} << bits)) emit("state@other");
+        emit("state@unknown");
+        for (const auto& [from, to] : machine.arcs)
+            emit("arc@" + std::to_string(from) + "-" + std::to_string(to),
+                 "(" + q + " == " + literal(from) + ") && " + arrives(to));
+        emit("arc@other");
     }
 
     // Capture just the low bits of a counter update. Addition and subtraction
@@ -520,6 +623,58 @@ class Producer {
         }
     }
 
+    // The measured terms of a single && or ||. A leading ! belongs to the
+    // operator tree, not the term. A constant has no measured rows (P12 M4).
+    bool dynamicTerm(const Expression& input) const {
+        const auto& expr = input.unwrapImplicitConversions();
+        if (!input.type->isFourState()) return false;
+        if (const auto* u = expr.as_if<UnaryExpression>(); u && u->op == UnaryOperator::LogicalNot)
+            return false;
+        if (const auto* b = expr.as_if<BinaryExpression>();
+            b && (b->op == BinaryOperator::LogicalAnd || b->op == BinaryOperator::LogicalOr))
+            return false;
+        bool dynamic = false;
+        expr.visit(makeVisitor([&](auto&, const NamedValueExpression& named) {
+            if (signals.contains(&named.symbol)) dynamic = true;
+        }));
+        return dynamic;
+    }
+
+    // Only expressions evaluated exactly once at each edge. Neither the
+    // action of a conditional nor a combinational process has this property.
+    void logical(const Expression& input, const string& guard) {
+        if (measure != Measure::Expressions || guard != "1'b1") return;
+        const auto* bin = input.unwrapImplicitConversions().as_if<BinaryExpression>();
+        if (!bin) return;
+        const bool both = bin->op == BinaryOperator::LogicalAnd;
+        if ((!both && bin->op != BinaryOperator::LogicalOr) || !dynamicTerm(bin->left()) ||
+            !dynamicTerm(bin->right()))
+            return;
+        const Terms terms{expression(bin->left()), expression(bin->right()), both ? "&&" : "||"};
+        const string a = "(" + terms.left + ")";
+        const string b = "(" + terms.right + ")";
+        const string skip = both ? "!" + a : a;
+        const string agree = both ? a + " && " + b : "!" + a + " && !" + b;
+        const string masked = both ? a + " && !" + b : "!" + a + " && " + b;
+        size_t ordinal = 0;
+        const auto emit = [&](string_view arm, string_view condition) {
+            point(bin->sourceRange.start(), condition, arm, {}, ordinal++, {}, &terms);
+        };
+        // A short-circuiting left term always decides. The right term can
+        // be masked by an unknown left term, but only in four-state runs.
+        emit("true@0", both ? agree : skip);
+        emit("false@0", both ? skip : agree);
+        emit("true-masked@0", both ? masked : "1'b0");
+        emit("false-masked@0", both ? "1'b0" : masked);
+        emit("unknown@0", {});
+        emit("true@1", both ? agree : masked);
+        emit("false@1", both ? masked : agree);
+        emit("true-masked@1", both ? "" : "1'b0");
+        emit("false-masked@1", both ? "1'b0" : "");
+        emit("unknown@1", {});
+        emit("skipped@1", skip);
+    }
+
     void statement(const Statement& stmt, const string& guard, const string& parent) {
         using K = StatementKind;
         if (stmt.kind == K::List) {
@@ -542,13 +697,20 @@ class Producer {
             require(!inputs.contains(target), "cannot assign an input");
             require(!driven.contains(target), "expected one driver of an assigned signal");
             value(a.right());
+            logical(a.right(), guard);
             if (measure == Measure::Toggles) update(target, a, guard);
+            if (measure == Measure::Fsm) stateWrite(target, a, guard);
             return;
         }
         if (stmt.kind == K::Case) return cases(stmt.as<CaseStatement>(), guard, loc);
         require(stmt.kind == K::Conditional, "expected an if, case or nonblocking assignment");
         const auto& branch = stmt.as<ConditionalStatement>();
-        const string decision = expression(ordinary(branch));
+        const auto& predicate = ordinary(branch);
+        logical(predicate, guard);
+        string decision = expression(predicate);
+        // A procedural if takes the else arm on X or Z. M5 counts the
+        // settled update, so merging the two destinations on X is wrong.
+        if (measure == Measure::Fsm) decision = "(!(!(" + decision + ")) === 1'b1)";
         const auto yes = "(" + guard + ") && (" + decision + ")";
         const auto no = "(" + guard + ") && !(" + decision + ")";
         const auto thenId = point(loc, yes, "true");
@@ -557,17 +719,42 @@ class Producer {
         if (branch.ifFalse) statement(*branch.ifFalse, no, elseId);
     }
 
+    void clockEvent(const TimingControl& timing) const {
+        require(timing.kind == TimingControlKind::SignalEvent, "expected one clock event");
+        const auto& event = timing.as<SignalEventControl>();
+        require(event.edge == EdgeKind::PosEdge && !event.iffCondition &&
+                    reference(event.expr) == clockSymbol,
+                "expected posedge of the requested clock");
+    }
+
+    // A concurrent cover has no procedural code points (P12). It can
+    // coexist with them if evaluating it has no effects, even on a match.
+    void observer(const Statement& body) const {
+        const auto& stmt =
+            body.kind == StatementKind::Block ? body.as<BlockStatement>().body : body;
+        constexpr string_view reason = "expected a single-sample cover property without actions";
+        require(stmt.kind == StatementKind::ConcurrentAssertion, reason);
+        const auto& cover = stmt.as<ConcurrentAssertionStatement>();
+        require(cover.assertionKind == AssertionKind::CoverProperty && !cover.ifFalse &&
+                    (!cover.ifTrue || cover.ifTrue->kind == StatementKind::Empty) &&
+                    cover.propertySpec.kind == AssertionExprKind::Clocking,
+                reason);
+        const auto& sampled = cover.propertySpec.as<ClockingAssertionExpr>();
+        clockEvent(sampled.clocking);
+        require(sampled.expr.kind == AssertionExprKind::Simple, reason);
+        const auto& term = sampled.expr.as<SimpleAssertionExpr>();
+        require(!term.repetition, reason);
+        value(term.expr);
+    }
+
     void process(const ProceduralBlockSymbol& proc) {
         const auto& body = proc.getBody();
+        if (proc.isFromAssertion) return observer(body);
         require(proc.procedureKind == ProceduralBlockKind::AlwaysFF &&
                     body.kind == StatementKind::Timed,
                 "expected always_ff with one event");
         const auto& timed = body.as<TimedStatement>();
-        require(timed.timing.kind == TimingControlKind::SignalEvent, "expected one clock event");
-        const auto& event = timed.timing.as<SignalEventControl>();
-        require(event.edge == EdgeKind::PosEdge && !event.iffCondition &&
-                    reference(event.expr) == clockSymbol,
-                "expected posedge of the requested clock");
+        clockEvent(timed.timing);
         statement(timed.stmt, "1'b1", "");
         // No register may get its next value from two processes.
         driven.insert(writtenHere.begin(), writtenHere.end());
@@ -711,7 +898,10 @@ class Producer {
 
     void declare(const Symbol& symbol) {
         using K = SymbolKind;
-        if (symbol.kind == K::ProceduralBlock || symbol.kind == K::ContinuousAssign) return;
+        // The corresponding procedure checks the body, including a cover label.
+        if (symbol.kind == K::ProceduralBlock || symbol.kind == K::ContinuousAssign ||
+            symbol.kind == K::StatementBlock)
+            return;
         identifier(symbol.name);
         if (symbol.kind == K::Parameter) {
             const auto& param = symbol.as<ParameterSymbol>();
@@ -779,7 +969,7 @@ public:
         json.startObject();
         field("name", "unr-targets");
         field("version",
-              "0.2/" GENERATOR_HASH "/slang-pin-" SLANG_PIN "/" + VersionInfo::getVersionString());
+              "0.3/" GENERATOR_HASH "/slang-pin-" SLANG_PIN "/" + VersionInfo::getVersionString());
         json.endObject();
         if (!defaults.empty()) {
             json.writeProperty("default_parameters");
@@ -788,7 +978,10 @@ public:
                 field(name, bits);
             json.endObject();
         }
-        field("definitions", measure == Measure::Toggles ? "code-2" : "code-1");
+        field("definitions", measure == Measure::Fsm           ? "code-4"
+                             : measure == Measure::Expressions ? "code-3"
+                             : measure == Measure::Toggles     ? "code-2"
+                                                               : "code-1");
         field("top", instance.name);
         field("clock", clock);
         field("source_sha256", digest(text));
@@ -811,13 +1004,22 @@ public:
         acyclic();
         for (const auto& proc : processes)
             if (!isComb(proc)) process(proc);
-        if (measure == Measure::Toggles) {
+        if (measure == Measure::Toggles || measure == Measure::Fsm) {
             // Declaration order is stable across builds and allocations.
             for (const auto& member : instance.body.members()) {
-                if (auto it = next.find(&member); it != next.end()) toggles(member, it->second);
+                if (auto it = next.find(&member); it != next.end()) {
+                    if (measure == Measure::Fsm)
+                        fsm(member, it->second);
+                    else
+                        toggles(member, it->second);
+                }
             }
+            if (measure == Measure::Fsm)
+                require(count, "no initialized state register with a supported case");
             require(count, "no internal registers updated by always_ff");
         }
+        if (measure == Measure::Expressions)
+            require(count, "no unconditional two-term && or || in always_ff");
         require(count, "no executable statements");
         json.endArray();
         json.endObject();

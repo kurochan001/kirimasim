@@ -179,12 +179,96 @@ def check_toggles(simulator, tool, work):
         assert result.returncode == 2 and not result.stdout, result
 
 
+def check_observers(tool, work):
+    original = BODY.format("if (en) q <= d;")
+    for mode in ([], ["--toggle"]):
+        args = [*mode, "dut", "clk"]
+        before = json.loads(table(tool, work, original, *args).stdout)["targets"]
+        for label in ("cp: ", ""):
+            cover = label + "cover property (@(posedge clk) en && (q == 2'd1));"
+            text = original.replace("endmodule", cover + "\nendmodule")
+            after = table(tool, work, text, *args)
+            assert after.returncode == 0 and json.loads(after.stdout)["targets"] == before, after
+        for prop in ("cover property (@(negedge clk) en);",
+                     "cover property (@(posedge clk) en) x <= en;",
+                     "cover property (@(posedge clk) en ##1 en);",
+                     "assert property (@(posedge clk) en);"):
+            done = table(tool, work, original.replace("endmodule", "cp: " + prop + "\nendmodule"), *args)
+            assert done.returncode == 2 and not done.stdout, done
+
+
+def check_expressions(simulator, tool, work):
+    # P12 M4. The right operand takes both values for each value of en.
+    for op in ("&&", "||"):
+        for statement in ("x <= {};", "if ({}) q <= d;"):
+            text = BODY.format(statement.format(f"en {op} (d == 2'd1)"))
+            done = table(tool, work, text, "--expression", "dut", "clk")
+            assert done.returncode == 0, done
+            doc = json.loads(done.stdout)
+            rows = doc["targets"]
+            assert doc["definitions"] == "code-3" and len(rows) == 11
+            assert all(row["operator"] == op for row in rows)
+            assert {row["arm"] for row in rows if "condition" not in row} == {
+                "unknown@0", "unknown@1", "true-masked@1" if op == "&&" else "false-masked@1"}
+            covers = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));"
+                             for r in rows if "condition" in r)
+            (work/"dut.sv").write_text(text.replace("endmodule", covers + " endmodule"))
+            (work/"tb.sv").write_text(BENCH)
+            subprocess.run([simulator, "--top=tb", "--code-coverage=expression", "--coverage=c.json",
+                            "dut.sv", "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+            cov = json.loads((work/"c.json").read_text())
+            hits = {r["name"]: r["successes"] for r in cov["directives"]}
+            measured = {key(p): p["count"] for p in cov["code"]["points"] if p["instance"] == "tb.u"}
+            assert len(measured) == len(rows)
+            assert all(measured[key(r)] == hits.get("tb.u." + r["id"], 0) for r in rows)
+    for stmt in ("x <= en && 1'b0;", "x <= !en || d[0];", "x <= en && d[1] && d[0];",
+                 "if (en) x <= d[0] || d[1];", "x <= d[0] & d[1];"):
+        done = table(tool, work, BODY.format(stmt), "--expression", "dut", "clk")
+        assert done.returncode == 2 and not done.stdout, done
+
+
+def check_fsm(simulator, tool, work):
+    # P12 M5. State 1 is reached, but the arc 2 -> 1 is never taken.
+    case = ("if (en) case (q) 2'd0: q <= 2'd1; 2'd1: q <= 2'd2; "
+            "2'd2: if (q[0]) q <= 2'd1; else q <= 2'd0; endcase")
+    text = BODY.format(case)
+    done = table(tool, work, text, "--fsm", "dut", "clk")
+    assert done.returncode == 0, done
+    doc = json.loads(done.stdout)
+    rows = doc["targets"]
+    assert doc["definitions"] == "code-4"
+    assert [r["arm"] for r in rows] == ["state@0", "state@1", "state@2", "state@other", "state@unknown",
+                                       "arc@0-1", "arc@1-2", "arc@2-0", "arc@2-1", "arc@other"]
+    assert all(r["signal"] == "q" and r["initial"] == "2'd0" for r in rows)
+    covers = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));"
+                     for r in rows if "condition" in r)
+    (work/"dut.sv").write_text(text.replace("endmodule", covers + " endmodule"))
+    (work/"tb.sv").write_text(BENCH)
+    subprocess.run([simulator, "--top=tb", "--state=4", "--code-coverage=fsm", "--coverage=c.json",
+                    "dut.sv", "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+    cov = json.loads((work/"c.json").read_text())
+    hits = {r["name"]: r["successes"] for r in cov["directives"]}
+    measured = {key(p): p["count"] for p in cov["code"]["points"] if p["instance"] == "tb.u"}
+    assert len(measured) == len(rows)
+    for r in rows:
+        assert measured[key(r)] == hits.get("tb.u." + r["id"], 0) + (r["arm"] == "state@0"), r
+    for bad in (text.replace("q = 0", "q"), text.replace("q = 0", "q = 3"),
+                text.replace("q <= 2'd2", "q <= d"), text.replace("q <= 2'd2", "q <= 2'd3"),
+                text.replace("2'd2: if", "default: if"), BODY.format(case + " q <= 0;"),
+                BODY.format("q <= d;"), BODY.format(case + " " + case)):
+        result = table(tool, work, bad, "--fsm", "dut", "clk")
+        assert result.returncode == 2 and not result.stdout, result
+
+
 def main():
     simulator, tool = (str(Path(arg).resolve()) for arg in sys.argv[1:])
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         check_enum_input(simulator, tool, work)
         check_toggles(simulator, tool, work)
+        check_observers(tool, work)
+        check_expressions(simulator, tool, work)
+        check_fsm(simulator, tool, work)
         for name, text in DESIGNS.items():
             measured = check_counts(simulator, tool, work, name, text)
             if name == "if":
