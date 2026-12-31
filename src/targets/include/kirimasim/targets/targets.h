@@ -16,9 +16,15 @@ struct Table {
 
 enum class Measure { Statements, Toggles, Expressions, Fsm };
 
+struct Options {
+    bool withProperties = false;
+    bool skipConditional = false;  // Leave ?: arms out of statement tables.
+    bool topOnly = false;          // Validate children, emit only the top's statements.
+};
+
 // Reads the text of one self-contained design whose only top is `top`, clocked by the rising
 // edge of its input `clock`. A design outside the checked subset gives an error and no table.
 Table generate(std::string_view top, std::string_view clock, std::string_view text,
-               Measure measure = Measure::Statements);
+               Measure measure = Measure::Statements, Options options = {});
 
 }  // namespace kirimasim::targets

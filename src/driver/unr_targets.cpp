@@ -13,13 +13,29 @@
 
 int main(int argc, char** argv) try {
     using kirimasim::targets::Measure;
-    std::string error = "usage: unr-targets [--toggle|--expression|--fsm] TOP CLOCK DUT.sv";
-    const std::string_view option = argc > 1 ? argv[1] : "";
-    const auto measure = option == "--toggle"       ? Measure::Toggles
-                         : option == "--expression" ? Measure::Expressions
-                         : option == "--fsm"        ? Measure::Fsm
-                                                    : Measure::Statements;
-    const int top = measure == Measure::Statements ? 1 : 2;
+    std::string error =
+        "usage: unr-targets [--with-properties] "
+        "[[--skip-conditional] [--top-only] | --toggle | --expression | --fsm] TOP CLOCK DUT.sv";
+    kirimasim::targets::Options options;
+    auto measure = Measure::Statements;
+    int top = 1;
+    for (; top < argc; ++top) {
+        const std::string_view arg = argv[top];
+        if (arg == "--with-properties" && !options.withProperties)
+            options.withProperties = true;
+        else if (arg == "--skip-conditional" && !options.skipConditional)
+            options.skipConditional = true;
+        else if (arg == "--top-only" && !options.topOnly)
+            options.topOnly = true;
+        else if (arg == "--toggle" && measure == Measure::Statements)
+            measure = Measure::Toggles;
+        else if (arg == "--expression" && measure == Measure::Statements)
+            measure = Measure::Expressions;
+        else if (arg == "--fsm" && measure == Measure::Statements)
+            measure = Measure::Fsm;
+        else
+            break;
+    }
     if (argc == top + 3) {
         std::ifstream input(argv[top + 2], std::ios::binary);
         std::ostringstream text;
@@ -27,8 +43,8 @@ int main(int argc, char** argv) try {
         if (!input || !text) {
             error = "cannot read DUT";
         } else {
-            const auto table =
-                kirimasim::targets::generate(argv[top], argv[top + 1], text.str(), measure);
+            const auto table = kirimasim::targets::generate(argv[top], argv[top + 1], text.str(),
+                                                            measure, options);
             error = table.error;
             if (error.empty() &&
                 (std::fputs(table.json.c_str(), stdout) < 0 || std::fflush(stdout)))

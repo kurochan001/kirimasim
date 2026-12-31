@@ -197,6 +197,191 @@ def check_observers(tool, work):
             assert done.returncode == 2 and not done.stdout, done
 
 
+def check_properties(simulator, tool, work):
+    # IEEE 1800-2023 16. P12 gives a concurrent directive no procedural
+    # point of its own. Check all table types and both spellings of labels.
+    original = BODY.format("x <= en && d[0]; case (q) 2'd0: q <= 2'd1; 2'd1: q <= 2'd0; endcase")
+    for mode in ([], ["--toggle"], ["--expression"], ["--fsm"]):
+        args = [*mode, "dut", "clk"]
+        before = json.loads(table(tool, work, original, *args).stdout)
+        for directive in ("assert", "assume", "cover"):
+            for label in ("", "watch: "):
+                for condition in ("en", "en |-> d[0]", "en |=> x", "disable iff (!en) x |=> !x",
+                                  "$rose(en) |-> !$stable(en)", "$fell(x) |=> $past(en, 2)",
+                                  "$changed(x) |-> $sampled(d[0])", "en ? d[1] : d[0]"):
+                    prop = f"{label}{directive} property (@(posedge clk) {condition});"
+                    text = original.replace("endmodule", prop + "\nendmodule")
+                    after = table(tool, work, text, "--with-properties", *args)
+                    assert after.returncode == 0 and not after.stderr, (mode, prop, after.stderr)
+                    doc = json.loads(after.stdout)
+                    assert doc["targets"] == before["targets"], (mode, prop)
+                    assert doc["source_sha256"] != before["source_sha256"]
+                    assert doc["generator"] != before["generator"]
+
+    args = ("--with-properties", "dut", "clk")
+    for prop in ("assert property (@(posedge clk) en) else $error;",
+                 "assume property (@(posedge clk) en) else $warning;",
+                 "cover property (@(posedge clk) en) $display(1);",
+                 "cover property (@(posedge clk) en ##1 x);",
+                 "assume property (@(negedge clk) en);",
+                 "assert property (@(posedge en) x);",
+                 "assert property (@(posedge clk) $random);",
+                 "assert property (@(posedge clk) $past($random));",
+                 "assert property (@(posedge clk) disable iff ($random) x);",
+                 "assert property (@(posedge clk) en |=> $past(x, 1, en));"):
+        text = original.replace("endmodule", "bad: " + prop + "\nendmodule")
+        done = table(tool, work, text, *args)
+        assert done.returncode == 2 and not done.stdout and done.stderr, (prop, done)
+    bad = original.replace("endmodule", "bad: assert property (@(negedge clk) en);\nendmodule")
+    assert "6:1:" in table(tool, work, bad, *args).stderr
+    for more in (["--with-properties"], ["--toggle", "--fsm"], ["--unknown"]):
+        assert table(tool, work, original, *more, *args).returncode == 2
+
+    # Preserve the original assertion, assumption and cover while measuring
+    # the same procedural statements with and without a monitor for each row.
+    dut = BODY.format("if (en) q <= d; else q <= 0;").replace("endmodule", """
+  ap: assert property (@(posedge clk) en |=> q == $past(d));
+  am: assume property (@(posedge clk) !en |-> d <= 2'd3);
+  cp: cover property (@(posedge clk) en && d[0]);
+endmodule""")
+    rows = json.loads(table(tool, work, dut, *args).stdout)["targets"]
+    monitors = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));" for r in rows)
+    (work/"tb.sv").write_text(BENCH)
+    for source in (dut, dut.replace("endmodule", monitors + " endmodule")):
+        (work/"dut.sv").write_text(source)
+        result = subprocess.run([simulator, "--top=tb", "--code-coverage=line,branch", "--coverage=c.json",
+                                 "dut.sv", "tb.sv"], cwd=work, capture_output=True, timeout=60)
+        assert result.returncode == 0, result.stderr
+        doc = json.loads((work/"c.json").read_text())
+        counts = {key(p): p["count"] for p in doc["code"]["points"] if p["instance"] == "tb.u"}
+        hits = {d["name"]: d["successes"] for d in doc["directives"]}
+        if source == dut:
+            measured = counts
+            assert hits["tb.u.cp"] == 3, hits
+        else:
+            assert counts == measured and hits["tb.u.cp"] == 3
+            assert all(measured[key(r)] == hits["tb.u." + r["id"]] for r in rows)
+
+
+def check_conditional_arms(simulator, tool, work):
+    # P12 M1: the two code points at '?' need not be exclusive. With a
+    # 0, 1, X and Z selector, both arms run three times in four samples.
+    four = """module tb;
+  logic clk = 0, en; logic [1:0] d = 2'b11;
+  dut u(.*);
+  initial begin
+    static logic [3:0] stimulus = 4'bzx10;
+    for (int i = 0; i < 4; i++) begin
+      en = stimulus[i]; #5 clk = 1; #5 clk = 0;
+    end
+    $finish;
+  end
+endmodule
+"""
+    for statement in ("x <= en ? d[0] : d[1];", "x <= (en ? d[0] : d[1]) && en;",
+                      "q <= {d[1], en ? x : d[0]};", "x <= en ? d[0] : d[1] ? x : d[0];",
+                      "if (en ? d[0] : d[1]) x <= en;"):
+        dut = BODY.format(statement + "\n    if (x) x <= 0;")
+        assert table(tool, work, dut).returncode == 2
+        done = table(tool, work, dut, "--skip-conditional", "dut", "clk")
+        assert done.returncode == 0 and not done.stderr, (statement, done.stderr)
+        rows = json.loads(done.stdout)["targets"]
+        monitors = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));" for r in rows)
+        (work/"tb.sv").write_text(four if statement == "x <= en ? d[0] : d[1];" else BENCH)
+        for text in (dut, dut.replace("endmodule", monitors + " endmodule")):
+            (work/"dut.sv").write_text(text)
+            subprocess.run([simulator, "--top=tb", "--code-coverage=line,branch", "--coverage=c.json",
+                            "dut.sv", "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+            doc = json.loads((work/"c.json").read_text())
+            counts = {key(p): p["count"] for p in doc["code"]["points"] if p["instance"] == "tb.u"}
+            if text == dut:
+                original = counts
+            else:
+                assert counts == original, statement
+                hits = {d["name"]: d["successes"] for d in doc["directives"]}
+                assert all(hits["tb.u." + r["id"]] == counts[key(r)] for r in rows), statement
+        rest = set(counts) - {key(r) for r in rows}
+        arms = [k for k in rest if k[0] == "branch"]
+        assert len(arms) == 2 * statement.count("?") and len(rest) == len(arms) + 1
+        assert all(dut.splitlines()[line-1][column-1] == "?" for _, line, column, _, _ in arms)
+        if statement == "x <= en ? d[0] : d[1];":
+            assert sorted(counts[k] for k in arms) == [3, 3]
+    for bad in ("en ? x : $random", "en ? q[2] : x", "en ? x : q / d", "en ? x : x++",
+                "en ? 1'bx : x", "en ? clk : x", "en ? x : (d[0] ? $random : x)"):
+        result = table(tool, work, BODY.format(f"x <= {bad};"), "--skip-conditional", "dut", "clk")
+        assert result.returncode == 2 and not result.stdout, bad
+    for option in ("--toggle", "--expression", "--fsm", "--skip-conditional"):
+        result = table(tool, work, DESIGNS["if"], option, "--skip-conditional", "dut", "clk")
+        assert result.returncode == 2 and not result.stdout, option
+
+
+def check_children(simulator, tool, work):
+    leaf = "module leaf(input logic a, output logic y); assign y = !a; endmodule\n"
+    ff = "module leaf(input logic clk, a, output logic y); always_ff @(posedge clk) y <= a; endmodule\n"
+    middle = "module mid(input logic b, output logic z); leaf inner(b,z); endmodule\n"
+    top = HEAD + "  wire w, v; logic q = 0;\n  {}\n" + FF + "if (w) q <= en;\nendmodule\n"
+    args = ("--top-only", "dut", "clk")
+    for module, connect in ((leaf, "leaf u(.a(en),.y(w));"),
+                            (leaf, "leaf u(en && !q,w);"),
+                            (leaf, "leaf u(en,v), t(v,w);"),
+                            (leaf + middle, "mid u(en,w);"),
+                            (ff, "leaf u(clk,en,w);"),
+                            (ff, "leaf u(clk,!w,w);")):
+        text = module + top.format(connect)
+        assert table(tool, work, text).returncode == 2
+        done = table(tool, work, text, *args)
+        assert done.returncode == 0 and not done.stderr, (connect, done.stderr)
+        assert all(r["line"] == text.count("\n") - 1 for r in json.loads(done.stdout)["targets"])
+
+    for module, connect in ((leaf, "leaf u(!w,w);"),
+                            (leaf, "leaf u(v,w); assign v = en ^ w;"),
+                            (leaf + middle, "mid u(!w,w);"),
+                            (leaf, "leaf u(en,w), t(q,w);"),
+                            (leaf, "leaf u(en,);"),
+                            (leaf, "leaf u(d,w);"),
+                            (leaf, "leaf u(en,q);"),
+                            (leaf.replace("assign y = !a;", ""), "leaf u(en,w);"),
+                            (leaf.replace("!a", "dut.en"), "leaf u(en,w);"),
+                            (ff, "leaf u(en,en,w);")):
+        result = table(tool, work, module + top.format(connect), *args)
+        assert result.returncode == 2 and not result.stdout, (connect, result)
+    for flag in ("--top-only", "--toggle", "--fsm", "--expression"):
+        result = table(tool, work, leaf + top.format("leaf u(en,w);"), flag, *args)
+        assert result.returncode == 2 and not result.stdout, flag
+
+    for bad, place in (("always_comb y = $random;", "2:15:"), ("assign y = missing;", "2:14:")):
+        module = leaf.replace("assign y = !a;", "\n  " + bad + "\n")
+        result = table(tool, work, module + top.format("leaf u(en,w);"), *args)
+        assert result.returncode == 2 and not result.stdout and place in result.stderr, result
+    loop = leaf + top.format("leaf u(!w,w);")
+    result = table(tool, work, loop, *args)
+    assert "1:25:" in result.stderr and "combinational loop" in result.stderr, result.stderr
+
+    # The child has measured branches of its own. All emitted rows must
+    # count exactly the parent points, including when the input changes.
+    comb = leaf.replace("assign y = !a;", "always_comb if (a) y = 0; else y = 1;")
+    dut = top.format("leaf u(en,w);")
+    done = table(tool, work, comb + dut, *args)
+    assert done.returncode == 0, done.stderr
+    rows = json.loads(done.stdout)["targets"]
+    monitors = "".join(f" {r['id']}: cover property (@(posedge clk) ({r['condition']}));" for r in rows)
+    (work/"tb.sv").write_text(BENCH)
+    for body in (dut, dut.replace("endmodule", monitors + " endmodule")):
+        (work/"dut.sv").write_text(comb + body)
+        subprocess.run([simulator, "--top=tb", "--code-coverage=line,branch", "--coverage=c.json",
+                        "dut.sv", "tb.sv"], cwd=work, check=True, capture_output=True, timeout=60)
+        doc = json.loads((work/"c.json").read_text())
+        counts = {(p["instance"], key(p)): p["count"] for p in doc["code"]["points"]}
+        if body == dut:
+            original = counts
+            assert any(name == "tb.u.u" and k[0] == "branch" and n for (name, k), n in counts.items())
+        else:
+            assert counts == original
+            hits = {d["name"]: d["successes"] for d in doc["directives"]}
+            assert all(hits["tb.u." + r["id"]] == counts["tb.u", key(r)] for r in rows)
+            assert sorted(counts["tb.u", key(r)] for r in rows if r["kind"] == "branch") == [3, 5]
+
+
 def check_expressions(simulator, tool, work):
     # P12 M4. The right operand takes both values for each value of en.
     for op in ("&&", "||"):
@@ -267,6 +452,9 @@ def main():
         check_enum_input(simulator, tool, work)
         check_toggles(simulator, tool, work)
         check_observers(tool, work)
+        check_properties(simulator, tool, work)
+        check_conditional_arms(simulator, tool, work)
+        check_children(simulator, tool, work)
         check_expressions(simulator, tool, work)
         check_fsm(simulator, tool, work)
         for name, text in DESIGNS.items():

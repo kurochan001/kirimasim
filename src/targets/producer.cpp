@@ -13,6 +13,7 @@
 #include <slang/ast/TimingControl.h>
 #include <slang/ast/expressions/AssertionExpr.h>
 #include <slang/ast/expressions/AssignmentExpressions.h>
+#include <slang/ast/expressions/CallExpression.h>
 #include <slang/ast/expressions/ConversionExpression.h>
 #include <slang/ast/expressions/LiteralExpressions.h>
 #include <slang/ast/expressions/MiscExpressions.h>
@@ -30,6 +31,7 @@
 #include <slang/ast/types/AllTypes.h>
 #include <slang/ast/types/NetType.h>
 #include <slang/ast/types/Type.h>
+#include <slang/diagnostics/Diagnostics.h>
 #include <slang/syntax/SyntaxTree.h>
 #include <slang/text/Json.h>
 #include <slang/text/SourceManager.h>
@@ -51,6 +53,12 @@ using std::string_view;
 
 void require(bool ok, string_view reason) {
     if (!ok) throw std::runtime_error(string(reason));
+}
+
+string at(const SourceManager& source, SourceLocation loc, string_view reason) {
+    if (!loc.valid() || !source.isFileLoc(loc)) return string(reason);
+    return std::to_string(source.getLineNumber(loc)) + ":" +
+           std::to_string(source.getColumnNumber(loc)) + ": " + string(reason);
 }
 
 template <class T> T needed(std::optional<T> value, string_view reason) {
@@ -83,6 +91,9 @@ class Producer {
     const SourceManager& source;
     string_view clock;
     Measure measure;
+    Options options;
+    bool emitTargets = false;
+    SourceLocation location;
     std::set<const Symbol*> ports;
     std::set<const Symbol*> writtenHere;
     std::map<const Symbol*, string> next;  // Values after the nonblocking updates of this edge.
@@ -129,7 +140,7 @@ class Producer {
     string point(SourceLocation loc, string_view condition, string_view arm = {},
                  string_view parent = {}, size_t ordinal = 0, string_view reg = {},
                  const Terms* terms = nullptr, string_view initial = {}) {
-        if (measure != Measure::Statements && reg.empty() && !terms) return {};
+        if (!emitTargets || (measure != Measure::Statements && reg.empty() && !terms)) return {};
         require(loc.valid() && source.isFileLoc(loc), "statement has no file location");
         const auto line = source.getLineNumber(loc);
         const auto column = source.getColumnNumber(loc);
@@ -334,6 +345,18 @@ class Producer {
     string expression(const Expression& input) const {
         const auto& expr = input.unwrapImplicitConversions();
         using K = ExpressionKind;
+        // A ?: in an if condition keeps its four-state merge there. It
+        // contributes no decision monitor of its own. Avoid implicit widening.
+        if (expr.kind == K::ConditionalOp && options.skipConditional) {
+            const auto& c = expr.as<ConditionalExpression>();
+            require(c.conditions.size() == 1 && !c.conditions.front().pattern,
+                    "expected an ordinary ?:");
+            require(width(c.left()) == width(c.right()) &&
+                        width(c.left()) == expr.type->getBitWidth() && !expr.type->isSigned(),
+                    "expected matching unsigned widths in a conditional expression");
+            return "(" + expression(*c.conditions.front().expr) + " ? " + expression(c.left()) +
+                   " : " + expression(c.right()) + ")";
+        }
         if (expr.kind == K::IntegerLiteral || named(expr)) return literal(expr);
         if (expr.kind == K::NamedValue) {
             const auto* signal = reference(expr);
@@ -398,11 +421,11 @@ class Producer {
         }
     }
 
-    // The right side of an assignment is not written to the table, so its
-    // widths and signs do not matter. It must have no effect, no point that
-    // needs a target, as ?: has in an always_ff, and no X that the two-state
-    // proof would not see. An always_comb is not written at all.
-    void value(const Expression& input, bool statement = true) const {
+    // Validate expressions that the table does not reproduce. Only sampled
+    // properties can read history. They cannot write a design signal.
+    enum class Use { Statement, Combinational, Property };
+
+    void value(const Expression& input, Use use = Use::Statement) const {
         const auto& expr = input.unwrapImplicitConversions();
         using K = ExpressionKind;
         if (known(expr)) return;
@@ -412,36 +435,53 @@ class Producer {
             case K::RangeSelect: range(expr.as<RangeSelectExpression>()); return;
             case K::Conversion:
                 require(expr.type->isIntegral(), "expected an integral cast");
-                return value(expr.as<ConversionExpression>().operand(), statement);
+                return value(expr.as<ConversionExpression>().operand(), use);
             case K::Concatenation:
                 for (const auto* operand : expr.as<ConcatenationExpression>().operands())
-                    value(*operand, statement);
+                    value(*operand, use);
                 return;
             case K::Replication:  // The count is a constant.
-                return value(expr.as<ReplicationExpression>().concat(), statement);
+                return value(expr.as<ReplicationExpression>().concat(), use);
             case K::UnaryOp: {
                 const auto& u = expr.as<UnaryExpression>();
                 using O = UnaryOperator;
                 require(u.op != O::Preincrement && u.op != O::Predecrement &&
                             u.op != O::Postincrement && u.op != O::Postdecrement,
                         "expected an operator without an effect");
-                return value(u.operand(), statement);
+                return value(u.operand(), use);
             }
             case K::BinaryOp: {
                 const auto& b = expr.as<BinaryExpression>();
                 require(total(b.op), "unsupported operator in an assignment");
-                value(b.left(), statement);
-                return value(b.right(), statement);
+                value(b.left(), use);
+                return value(b.right(), use);
+            }
+            case K::Call: {
+                const auto& call = expr.as<CallExpression>();
+                const auto name = call.getSubroutineName();
+                const auto args = call.arguments();
+                require(use == Use::Property && call.isSystemCall() &&
+                            (name == "$past" || name == "$rose" || name == "$fell" ||
+                             name == "$stable" || name == "$changed" || name == "$sampled") &&
+                            (args.size() == 1 ||
+                             (name == "$past" && args.size() == 2 && known(*args[1]))),
+                        "unsupported call or sampling clock");
+                return value(*args[0], use);
             }
             case K::ConditionalOp: {
-                require(!statement, "the simulator counts the arms of ?: in a statement");
+                // P12 can count both arms for an unknown selector. The enclosing
+                // statement still has a clocked target. Validate every operand
+                // for effects even when we emit no arm for the expression.
+                require(use != Use::Statement || options.skipConditional,
+                        "the simulator counts the arms of ?: in a statement (use "
+                        "--skip-conditional to omit them)");
                 const auto& c = expr.as<ConditionalExpression>();
                 for (const auto& condition : c.conditions) {
                     require(!condition.pattern, "expected an ordinary ?:");
-                    value(*condition.expr, statement);
+                    value(*condition.expr, use);
                 }
-                value(c.left(), statement);
-                return value(c.right(), statement);
+                value(c.left(), use);
+                return value(c.right(), use);
             }
             default: throw std::runtime_error("unsupported expression in an assignment");
         }
@@ -595,7 +635,6 @@ class Producer {
     // nonblocking assignment in a process wins. A missing update holds.
     void update(const Symbol* target, const AssignmentExpression& a, const string& guard) {
         if (ports.contains(target)) return;
-        writtenHere.insert(target);
         const string rhs = updateValue(a.left(), a.right());
         auto& after = next.try_emplace(target, target->name).first->second;
         after = guard == "1'b1" ? rhs : "((" + guard + ") ? (" + rhs + ") : (" + after + "))";
@@ -686,6 +725,7 @@ class Producer {
             return statement(plain(stmt.as<BlockStatement>()), guard, parent);
         if (stmt.kind == K::Empty) return;
         auto loc = stmt.sourceRange.start();
+        location = loc;
         point(loc, guard, "", parent);
         if (stmt.kind == K::ExpressionStatement) {
             const auto& expr = stmt.as<ExpressionStatement>().expr;
@@ -696,6 +736,7 @@ class Producer {
             const auto* target = signal(a.left());
             require(!inputs.contains(target), "cannot assign an input");
             require(!driven.contains(target), "expected one driver of an assigned signal");
+            writtenHere.insert(target);
             value(a.right());
             logical(a.right(), guard);
             if (measure == Measure::Toggles) update(target, a, guard);
@@ -727,28 +768,54 @@ class Producer {
                 "expected posedge of the requested clock");
     }
 
-    // A concurrent cover has no procedural code points (P12). It can
-    // coexist with them if evaluating it has no effects, even on a match.
+    // Concurrent properties have no procedural code points (P12). Preserve
+    // them in the DUT, including the assumptions the checker must inventory.
+    // Only accept observers whose evaluation cannot write the design.
+    void sampleTerm(const AssertionExpr& expr) const {
+        constexpr string_view reason = "expected a single sample without repetition or match items";
+        require(expr.kind == AssertionExprKind::Simple, reason);
+        const auto& term = expr.as<SimpleAssertionExpr>();
+        require(!term.repetition, reason);
+        value(term.expr, options.withProperties ? Use::Property : Use::Statement);
+    }
+
     void observer(const Statement& body) const {
         const auto& stmt =
             body.kind == StatementKind::Block ? body.as<BlockStatement>().body : body;
-        constexpr string_view reason = "expected a single-sample cover property without actions";
-        require(stmt.kind == StatementKind::ConcurrentAssertion, reason);
-        const auto& cover = stmt.as<ConcurrentAssertionStatement>();
-        require(cover.assertionKind == AssertionKind::CoverProperty && !cover.ifFalse &&
-                    (!cover.ifTrue || cover.ifTrue->kind == StatementKind::Empty) &&
-                    cover.propertySpec.kind == AssertionExprKind::Clocking,
-                reason);
-        const auto& sampled = cover.propertySpec.as<ClockingAssertionExpr>();
+        require(stmt.kind == StatementKind::ConcurrentAssertion, "expected a concurrent property");
+        const auto& prop = stmt.as<ConcurrentAssertionStatement>();
+        const auto kind = prop.assertionKind;
+        require(kind == AssertionKind::CoverProperty ||
+                    (options.withProperties &&
+                     (kind == AssertionKind::Assert || kind == AssertionKind::Assume)),
+                "expected cover property (use --with-properties for assert and assume)");
+        require(!prop.ifFalse && (!prop.ifTrue || prop.ifTrue->kind == StatementKind::Empty),
+                "property actions are unsupported");
+        require(prop.propertySpec.kind == AssertionExprKind::Clocking,
+                "expected an explicit property clock");
+        const auto& sampled = prop.propertySpec.as<ClockingAssertionExpr>();
         clockEvent(sampled.clocking);
-        require(sampled.expr.kind == AssertionExprKind::Simple, reason);
-        const auto& term = sampled.expr.as<SimpleAssertionExpr>();
-        require(!term.repetition, reason);
-        value(term.expr);
+        const auto* expr = &sampled.expr;
+        if (options.withProperties && expr->kind == AssertionExprKind::DisableIff) {
+            const auto& disabled = expr->as<DisableIffAssertionExpr>();
+            value(disabled.condition, Use::Combinational);
+            expr = &disabled.expr;
+        }
+        if (options.withProperties && expr->kind == AssertionExprKind::Binary) {
+            const auto& binary = expr->as<BinaryAssertionExpr>();
+            using O = BinaryAssertionOperator;
+            require(binary.op == O::OverlappedImplication ||
+                        binary.op == O::NonOverlappedImplication,
+                    "expected |-> or |=> between single samples");
+            sampleTerm(binary.left);
+            sampleTerm(binary.right);
+        } else
+            sampleTerm(*expr);
     }
 
     void process(const ProceduralBlockSymbol& proc) {
         const auto& body = proc.getBody();
+        location = body.sourceRange.start();
         if (proc.isFromAssertion) return observer(body);
         require(proc.procedureKind == ProceduralBlockKind::AlwaysFF &&
                     body.kind == StatementKind::Timed,
@@ -785,6 +852,7 @@ class Producer {
     // Follow every path. A signal that one of them leaves unassigned is a latch.
     void combinational(const Statement& stmt, Symbols from) {
         using K = StatementKind;
+        location = stmt.sourceRange.start();
         if (stmt.kind == K::Empty) return;
         if (stmt.kind == K::List) {
             for (auto* child : stmt.as<StatementList>().list)
@@ -799,13 +867,13 @@ class Producer {
             const auto& a = expr.as<AssignmentExpression>();
             require(a.isBlocking() && !a.timingControl && !a.isCompound(),
                     "expected an undelayed blocking assignment");
-            value(a.right(), false);
+            value(a.right(), Use::Combinational);
             read(a.right(), from);
             assigned[signal(a.left())] = std::move(from);
             return;
         }
         const auto decide = [&](const Expression& expr) {
-            value(expr, false);
+            value(expr, Use::Combinational);
             read(expr, from);
         };
         std::vector<const Statement*> arms;
@@ -860,19 +928,23 @@ class Producer {
     // A checker can simplify a loop away while the simulator keeps its first
     // X: with a = b ^ b ^ en and b = a, it finds a == en.
     void acyclic() {
-        while (!sources.empty())
-            require(std::erase_if(sources,
-                                  [&](const auto& entry) {
-                                      return std::ranges::none_of(entry.second, [&](auto* from) {
-                                          return sources.contains(from);
-                                      });
-                                  }) != 0,
-                    "combinational loop");
+        while (!sources.empty()) {
+            if (std::erase_if(sources, [&](const auto& entry) {
+                    return std::ranges::none_of(entry.second,
+                                                [&](auto* from) { return sources.contains(from); });
+                }))
+                continue;
+            // Report the first signal that depends on a cycle in source
+            // order, independent of the addresses of the elaborated symbols.
+            for (const auto& [node, _] : sources)
+                if (!location.valid() || node->location < location) location = node->location;
+            throw std::runtime_error("signal depends on a combinational loop");
+        }
     }
 
     // Net declaration assignments and explicit continuous assignments have
     // the same restrictions, including cycles that cross between the two.
-    void continuous(const Symbol* target, const Expression& rhs) {
+    void continuousDriver(const Symbol* target) {
         if (target->kind == SymbolKind::Net) {
             const auto& net = target->as<NetSymbol>();
             const auto [strength0, strength1] = net.getDriveStrength();
@@ -881,7 +953,11 @@ class Producer {
                     "expected a wire without delay or strength");
         }
         drive(target);
-        value(rhs, false);
+    }
+
+    void continuous(const Symbol* target, const Expression& rhs) {
+        continuousDriver(target);
+        value(rhs, Use::Combinational);
         read(rhs, sources[target]);
     }
 
@@ -903,6 +979,11 @@ class Producer {
             symbol.kind == K::StatementBlock)
             return;
         identifier(symbol.name);
+        if (symbol.kind == K::Instance) {
+            require(options.topOnly && symbol.as<InstanceSymbol>().isModule(),
+                    "expected a module instance with --top-only");
+            return;
+        }
         if (symbol.kind == K::Parameter) {
             const auto& param = symbol.as<ParameterSymbol>();
             if (param.isLocalParam()) return;
@@ -955,21 +1036,107 @@ class Producer {
         signals.insert(&symbol);
     }
 
-public:
-    Producer(const SourceManager& source, string_view clock, Measure measure)
-        : source(source), clock(clock), measure(measure) {}
-
-    string generate(const InstanceSymbol& instance, string_view text) {
-        for (const auto& member : instance.body.members())
+    void declarations(const InstanceSymbol& instance) {
+        for (const auto& member : instance.body.members()) {
+            location = member.location;
             declare(member);
+        }
+        location = {};
+    }
+
+    // Each elaborated instance has its own symbols, drivers and clock.
+    // Join its dependency graph at the ports so a cycle spanning modules
+    // is caught by the same check as one inside the parent. Register writes
+    // add no combinational edge. Never synthesize a free value for an output.
+    void child(const InstanceSymbol& instance) {
+        Producer nested(source, clock, measure, options);
+        try {
+            nested.declarations(instance);
+            nested.body(instance);
+        } catch (const std::runtime_error&) {
+            if (nested.location.valid()) location = nested.location;
+            throw;
+        }
+        sources.merge(nested.sources);
+        require(nested.sources.empty(), "ambiguous child instance");
+        for (auto* member : instance.body.getPortList()) {
+            require(member->kind == SymbolKind::Port, "expected a simple child port");
+            const auto& port = member->as<PortSymbol>();
+            const auto* binding = instance.getPortConnection(port);
+            const auto* expr = binding ? binding->getExpression() : nullptr;
+            const auto* inner = port.internalSymbol;
+            require(expr && inner && nested.signals.contains(inner) && !port.hasInitializer(),
+                    "expected a connected child port without a default");
+            if (port.direction == ArgumentDirection::In) {
+                const auto& input = expr->unwrapImplicitConversions();
+                require(input.type->getBitWidth() == port.getType().getBitWidth(),
+                        "child input width mismatch");
+                if (inner == nested.clockSymbol)
+                    require(clockSymbol && signal(input) == clockSymbol, "child clock mismatch");
+                else
+                    value(input, Use::Combinational);
+                read(input, sources[inner]);
+            } else {
+                require(port.direction == ArgumentDirection::Out &&
+                            expr->kind == ExpressionKind::Assignment &&
+                            nested.driven.contains(inner),
+                        "expected a driven child output");
+                const auto& output = expr->as<AssignmentExpression>().left();
+                require(output.type->getBitWidth() == port.getType().getBitWidth(),
+                        "child output width mismatch");
+                const auto* target = signal(output);
+                continuousDriver(target);
+                sources[target].insert(inner);
+            }
+        }
+    }
+
+    void body(const InstanceSymbol& instance) {
+        for (const auto& member : instance.body.members()) {
+            location = member.location;
+            if (member.kind == SymbolKind::Instance)
+                child(member.as<InstanceSymbol>());
+            else if (member.kind == SymbolKind::ContinuousAssign)
+                assign(member.as<ContinuousAssignSymbol>());
+            else if (member.kind == SymbolKind::Net) {
+                if (const auto* init = member.as<NetSymbol>().getInitializer())
+                    continuous(&member, *init);
+            }
+        }
+        const auto processes = instance.body.membersOfType<ProceduralBlockSymbol>();
+        const auto isComb = [](const auto& p) {
+            return p.procedureKind == ProceduralBlockKind::AlwaysComb;
+        };
+        for (const auto& proc : processes) {
+            if (isComb(proc)) {
+                location = proc.location;
+                combinational(proc);
+            }
+        }
+        location = {};
+        for (const auto& proc : processes)
+            if (!isComb(proc)) process(proc);
+        location = {};
+    }
+
+public:
+    Producer(const SourceManager& source, string_view clock, Measure measure, Options options)
+        : source(source), clock(clock), measure(measure), options(options) {}
+
+    string generate(const InstanceSymbol& instance, string_view text) try {
+        declarations(instance);
         require(clockSymbol, "missing clock input");
         json.startObject();
         field("schema", "kirimasim-unr.targets/1");
         json.writeProperty("generator");
         json.startObject();
         field("name", "unr-targets");
-        field("version",
-              "0.3/" GENERATOR_HASH "/slang-pin-" SLANG_PIN "/" + VersionInfo::getVersionString());
+        string version = "0.4/";
+        if (options.withProperties) version += "with-properties/";
+        if (options.skipConditional) version += "skip-conditional/";
+        if (options.topOnly) version += "top-only/";
+        field("version", version + GENERATOR_HASH "/slang-pin-" SLANG_PIN "/" +
+                             VersionInfo::getVersionString());
         json.endObject();
         if (!defaults.empty()) {
             json.writeProperty("default_parameters");
@@ -987,33 +1154,21 @@ public:
         field("source_sha256", digest(text));
         json.writeProperty("targets");
         json.startArray();
-        for (const auto& member : instance.body.members()) {
-            if (member.kind == SymbolKind::ContinuousAssign)
-                assign(member.as<ContinuousAssignSymbol>());
-            else if (member.kind == SymbolKind::Net) {
-                if (const auto* init = member.as<NetSymbol>().getInitializer())
-                    continuous(&member, *init);
-            }
-        }
-        const auto processes = instance.body.membersOfType<ProceduralBlockSymbol>();
-        const auto isComb = [](const auto& p) {
-            return p.procedureKind == ProceduralBlockKind::AlwaysComb;
-        };
-        for (const auto& proc : processes)
-            if (isComb(proc)) combinational(proc);
+        emitTargets = true;
+        body(instance);
         acyclic();
-        for (const auto& proc : processes)
-            if (!isComb(proc)) process(proc);
         if (measure == Measure::Toggles || measure == Measure::Fsm) {
             // Declaration order is stable across builds and allocations.
             for (const auto& member : instance.body.members()) {
                 if (auto it = next.find(&member); it != next.end()) {
+                    location = member.location;
                     if (measure == Measure::Fsm)
                         fsm(member, it->second);
                     else
                         toggles(member, it->second);
                 }
             }
+            location = {};
             if (measure == Measure::Fsm)
                 require(count, "no initialized state register with a supported case");
             require(count, "no internal registers updated by always_ff");
@@ -1024,11 +1179,18 @@ public:
         json.endArray();
         json.endObject();
         return string(json.view()) + '\n';
+    } catch (const std::runtime_error& error) {
+        throw std::runtime_error(at(source, location, error.what()));
     }
 };
 }  // namespace
 
-Table generate(string_view top, string_view clock, string_view text, Measure measure) try {
+Table generate(string_view top, string_view clock, string_view text, Measure measure,
+               Options options) try {
+    require(!options.skipConditional || measure == Measure::Statements,
+            "--skip-conditional applies only to line and branch targets");
+    require(!options.topOnly || measure == Measure::Statements,
+            "--top-only applies only to line and branch targets");
     identifier(top);
     identifier(clock);
     require(!text.contains('`') && !text.contains('\0') && !text.contains('\\'),
@@ -1037,12 +1199,16 @@ Table generate(string_view top, string_view clock, string_view text, Measure mea
     Compilation compilation;
     compilation.addSyntaxTree(syntax::SyntaxTree::fromText(text, source));
     const auto& root = compilation.getRoot();
-    compilation.getAllDiagnostics();
-    require(!compilation.hasIssuedErrors() && !compilation.hasFatalErrors(),
-            "slang rejected the DUT");
+    const auto& diagnostics = compilation.getAllDiagnostics();
+    if (compilation.hasIssuedErrors() || compilation.hasFatalErrors()) {
+        for (const auto& diag : diagnostics)
+            if (diag.isError() && diag.location.valid())
+                return {{}, at(source, diag.location, "slang rejected the DUT")};
+        return {{}, "slang rejected the DUT"};
+    }
     require(root.topInstances.size() == 1 && root.topInstances[0]->name == top,
             "expected exactly the requested top");
-    return {Producer(source, clock, measure).generate(*root.topInstances[0], text), {}};
+    return {Producer(source, clock, measure, options).generate(*root.topInstances[0], text), {}};
 } catch (const std::exception& error) {
     return {{}, error.what()};
 }
