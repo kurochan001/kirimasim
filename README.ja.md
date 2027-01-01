@@ -77,15 +77,15 @@ UVM の参照実装をそのまま動かすこと、実用的な速さ、言語�
 
 ## 関連リポジトリ
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta/blob/main/README.ja.md) は、kirimasim を含む 18 リポジトリの版をまとめて管理します。
+[kirima-meta](https://github.com/kurochan001/kirima-meta/blob/main/README.ja.md) は、kirimasim を含む 21 リポジトリの版をまとめて管理します。
 kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#ビルド)から始められます。
 
 記録された版の組み合わせを再現するには、kirima-meta のルートで `python3 scripts/meta.py sync --locked` を実行します。
-[基準構成 `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) は結合検証前で、このうち 11 リポジトリの版を記録しています。
+[基準構成 `2027.01.0`](https://github.com/kurochan001/kirima-meta/blob/4bb1ab3535e875f4c36bc4b27648167046c77111/manifest.lock.json) は 21 リポジトリすべての版を記録しています。結合検証はこれからです。
 各リポジトリの段階と、受け渡すファイルの形式は [kirima-meta の一覧](https://github.com/kurochan001/kirima-meta/blob/main/docs/repositories.md)にあります。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
-![青緑の枠は kirima-meta が管理する 18 リポジトリです。中央の kirimasim は slang のフォークをフロントエンドに使います。テスト、RTL 例、性能測定と kirimasim-regress は kirimasim を実行し、kirima-uvm は kirimasim-uvm-tests で公式版と比べます。右では、kirimasim-formal-tests が 2 つのフォーマル検査器を共通の期待値と照合して反例を kirimasim で再生し、kirimasim-unr は 2 つの検査器を使い、kirimasim の結果ファイルとカバレッジを読みます。下では、kirimasim が VPI で kirimasim-ams を読み込み、kirimasim-ams が kirimaspice の C API を呼びます。FMI 連携は計画中です。kirimasim-vscode と kirimasim-uvm-builder は kirimasim-uvm-template で案件を作ります。上流の slang と InFormal は枠外です。](docs/diagrams/related-repositories.ja.svg)
+![青緑の枠は kirima-meta が管理する 21 リポジトリです。中央の kirimasim は slang のフォークをフロントエンドに使い、kirima-lint は同じフォークで RTL とテストベンチを検査します。テスト、RTL 例、性能測定と kirimasim-regress は kirimasim を実行し、kirima-uvm は kirimasim-uvm-tests で公式版と比べます。右では、kirimasim-formal-tests が 2 つのフォーマル検査器を共通の期待値と照合して反例を kirimasim で再生し、kirimasim-unr は 2 つの検査器を使い、kirimasim の結果ファイルとカバレッジを読みます。kirima-db は実行、回帰、フォーマル検証、kirimasim-unr の結果を保存します。下では、kirimasim が VPI で kirimasim-ams を読み込み、kirimasim-ams が kirimaspice の C API を呼びます。FMI 連携は計画中です。kirimasim-vscode と kirimasim-uvm-builder は kirimasim-uvm-template で案件を作ります。kirimasim-uvm-ddr もこのテンプレートから作りました。上流の slang と InFormal は枠外です。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
@@ -101,16 +101,19 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | 同じ設計で各シミュレータの速度とメモリ使用量を測ります | Ubuntu の CI で Ibex の出力が kirimasim、Icarus Verilog、Verilator で一致しました。これまでの速度比較は[性能測定](docs/BENCHMARKS.ja.md)にあります |
 
-フォーマル検証、VS Code、UVM の 7 リポジトリも、`kirima-meta` の管理対象です。
+静的検査、フォーマル検証、結果の保存、VS Code、UVM の 10 リポジトリも、`kirima-meta` の管理対象です。
 
 | リポジトリ | 役割 |
 | --- | --- |
+| [kirima-lint](https://github.com/kurochan001/kirima-lint) | RTL とテストベンチから、書いた人の意図と違う動作になりそうな記述を、シミュレーションの前に見つけます。slang のフォークを使っています。 |
 | [kirimasim-formal](https://github.com/kurochan001/kirimasim-formal) | InFormal のフォークです。同期 RTL の `assert` と `cover` を指定した深さまで検査します。 |
 | [kirimasim-formal-native](https://github.com/kurochan001/kirimasim-formal-native) | slang と Z3 を使う独自の有界モデル検査器です。 |
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | 2 つの検査器を共通の期待値と照合し、反例を kirimasim で再生します。 |
+| [kirima-db](https://github.com/kurochan001/kirima-db) | 保存済みの実行、回帰テスト、フォーマル検証、kirimasim-unr の結果を `.ksdb` のデータベースに集め、不合格の原因調査に使います。 |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | VS Code の拡張機能で、V0〜V2 は受け入れ済みです。シミュレーションとフォーマル検証を実行し、保存済みのシミュレーション、フォーマル検証、カバレッジ、UNR、回帰テストの結果を表示し、波形を Surfer で開けます。統合デバッグ（P14）の最初の部分として、[モジュール単位の回路図](docs/notes/p14-m1-measurements.ja.md)も描けます。 |
-| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | kirimasim と周辺ツールを使い、SoC のブロック検証を検証計画からサインオフまで扱う UVM 検証環境のテンプレートです。題材の小さな DMA エンジンの検証環境が、固定した kirimasim 0.7.1 で動きます。現在はプレリリースの 0.0.0 です。 |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | kirimasim と周辺ツールを使い、SoC のブロック検証を検証計画からサインオフまで扱う UVM 検証環境のテンプレートです。題材の小さな DMA エンジンの検証環境が、固定した kirimasim 0.7.4 で動きます。現在はプレリリースの 0.0.0 です。 |
 | [kirimasim-uvm-builder](https://github.com/kurochan001/kirimasim-uvm-builder) | ブラウザだけで UVM 案件のキットを作る、オフラインのページです。RTL の例、自己検査する UVM テスト、VS Code のタスクと実行手順を ZIP にまとめます。kirimasim-uvm-template で案件を作り、CI では kirimasim 0.7.1 のリリースを使います。 |
+| [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr) | AXI4 ポートを持つ DDR4 メモリコントローラの UVM 検証環境です。実務に近い使い方で kirimasim のツールに足りないものを探すために、kirimasim-uvm-template から作りました。固定した kirimasim 0.7.5 で開発中です。 |
 | [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | Accellera UVM 2020.3.2 をもとに、IEEE 1800.2-2020 への準拠とシミュレーションの高速化を目指す SystemVerilog の UVM ライブラリです。公式版と同じ動作の互換モードと、規格に合わせる修正モードがあり、修正を進めています。リリースはまだありません。 |
 
 <a id="段階"></a>

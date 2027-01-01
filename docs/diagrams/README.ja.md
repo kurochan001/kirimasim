@@ -10,7 +10,7 @@
   [README](../../README.ja.md) の冒頭
 - [5 本のテストベンチの時間](p18-m0-shares.ja.svg)：VM で動かしたときの内訳。
   [P18 M0 の測定結果](../notes/native-testbench-m0-measurements.ja.md)
-- [関連リポジトリ](related-repositories.ja.svg)：kirima-meta が管理する 18 リポジトリと、そのつながり。kirima-meta の図を使っています。
+- [関連リポジトリ](related-repositories.ja.svg)：kirima-meta が管理する 21 リポジトリと、そのつながり。kirima-meta の図を使っています。
   [README](../../README.ja.md#関連リポジトリ)
 - [不具合調査の段階](debugging-stages.ja.svg)：[不具合調査ガイド](../DEBUGGING.ja.md)の
   検査と、失敗した段階に応じた診断の分岐。
