@@ -274,7 +274,7 @@ def formals(routine, unit):
 end{unit}
 module top; middle u(); endmodule
 """
-    actuals = [("top.u.a", 4), ("-", 16), ("top.u.b", 42)]
+    actuals = [("top.u.a", 4), ("top.u.items[1]", 16), ("top.u.b", 42)]
     return text, [f"vpiRefObj top.u.update.x -> {name} vpiIntTypespec top.u.update "
                   f"declared - value {value}" for name, value in actuals] + ["4 16 42"]
 
