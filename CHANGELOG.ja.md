@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.6] - 2027-01-01
+
+配布物に複数回の実行結果からカバレッジを集計するツールを同梱しました。シミュレーションの結果ファイルでは、エラーを発生箇所ごとに確認できます。制約で 64 ビットを超えるランダム変数が使えます。更新時には、`` `include "file" `` の探索順（#459）と modport が取り込むメソッドのプロトタイプ（#468）を確認してください。
+
 ### 追加
 
 - シミュレーションの結果ファイルの `error_places` に、エラーの発生箇所ごとの最初のメッセージ、時刻、報告件数を最大 100 か所まで記録します（[CLI](docs/spec/CLI.ja.md) 2.8、#471）。
@@ -1208,7 +1212,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/kurochan001/kirimasim/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3

@@ -12,6 +12,10 @@ support; for that, see the [P1 support inventory](P1_SUPPORT.md) and
 checkpoint is in [P1 progress](notes/p1-icarus-progress.md), and
 user-visible changes are in the [CHANGELOG](../CHANGELOG.md).
 
+## Coverage merging and error locations (2027-01-01)
+
+[0.7.6](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.6) ships `merge_coverage.py` for Linux and macOS. The result file lists errors by location. The [changelog](../CHANGELOG.md) covers changes to include search order and modport imports.
+
 ## Wider test benches and much faster randomization (2026-12-28)
 
 [0.7.5](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.5) accepts many more legal forms: `ref` ports, inherited covergroups, functions and arrays in constraints, structures as DPI-C arguments, and any event control as the clock of a property. `randomize()` under usual constraints takes 100 to 1,600 times fewer instructions ([how](SPEEDUPS.md#random-values)). More than 30 reported bugs are fixed. [Changelog](../CHANGELOG.md)

@@ -2,10 +2,10 @@
 
 [日本語](HANDOFF.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-**Status on 2026-12-28.** The dated notes and original November 29 task list below give the background.
+**Status on 2027-01-01.** The dated notes and original November 29 task list below give the background.
 
 - **P7 is complete.** The [exit record](docs/notes/p7-exit.md) gives the result of each gate and the work that continues.
-- **0.7.5 is the latest release.** See the [changelog](CHANGELOG.md) for the fixes and the [follow-up work](docs/notes/composition-proposal.md#follow-up-work) for pending checks.
+- **0.7.6 is the latest release.** See the [changelog](CHANGELOG.md) for the fixes and the [follow-up work](docs/notes/composition-proposal.md#follow-up-work) for pending checks.
 - **P15 and P16 are complete.** The exit records of [P15](docs/notes/p15-exit.md) and [P16](docs/notes/p16-exit.md) give the results and what stays open. The open ideas for speed need a plan of their own.
 - **P18: M0, the measurement, is done.** [The results](docs/notes/native-testbench-m0-measurements.md) recommend a faster kernel (K1 to K4) before generated code. Nothing of the [native test benches](docs/notes/native-testbench-proposal.md) goes into `src/` before the maintainer has approved M1.
 

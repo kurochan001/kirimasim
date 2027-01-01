@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.6] - 2027-01-01
+
+The release archives now include a tool to merge coverage across runs. The simulation result file groups errors by location. Constraints support random variables wider than 64 bits. Check the search order for quoted includes (#459) and the prototypes of methods imported by modports (#468) when upgrading.
+
 ### Added
 
 - The simulation result file lists up to 100 error locations with their first message, time and report count in `error_places` ([CLI](docs/spec/CLI.md) 2.8, #471).
@@ -1809,7 +1813,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/kurochan001/kirimasim/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
