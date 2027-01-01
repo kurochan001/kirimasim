@@ -11,6 +11,7 @@
  * $met        the drivers, the loads and the ports of a variable
  * $arrays     the array of interfaces that each port of an instance takes, with its elements,
  *             whether its full name leads to it, and the first port that takes the same one
+ * $port_names the full name of each port and whether both relations give its instance
  * $owners     the owner of each argument, its matching declaration and the ports below it
  * $bindings   the references in a call, their actuals and their declarations
  * $argument   its argument, before and after it writes 9 to it
@@ -53,6 +54,16 @@ static void worth(vpiHandle low) {
         vpi_printf(", size %d value %s", (int)vpi_get(vpiSize, low), value.value.str);
     }
     vpi_printf("\n");
+}
+static void port_names(vpiHandle scope) {
+    vpiHandle all = vpi_iterate(vpiPort, scope), port;
+    while (all && (port = vpi_scan(all))) {
+        put(vpi_get_str(vpiFullName, port));
+        vpi_printf("%s parent %d instance %d\n", line,
+                   (int)vpi_compare_objects(vpi_handle(vpiParent, port), scope),
+                   (int)vpi_compare_objects(vpi_handle(vpiInstance, port), scope));
+        line[0] = 0;
+    }
 }
 static void ports(vpiHandle scope) {
     vpiHandle all = vpi_iterate(vpiPort, scope), port, declarations, one;
@@ -319,6 +330,7 @@ static void task(const char* name, PLI_INT32 (*calltf)(PLI_BYTE8*), void* data) 
 }
 static void start(void) {
     task("$ports", each, (void*)ports);
+    task("$port_names", each, (void*)port_names);
     task("$names", each, (void*)names);
     task("$uses", each, (void*)uses);
     task("$met", each, (void*)met);

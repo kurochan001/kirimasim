@@ -846,6 +846,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     if (classType(relation) && (arrowsOf(object->info.kind, relation) & kOne) == 0)
         return modelClass(reference, *source, relation);
     if (object->kind == Kind::Model) {
+        // 37.14: even a port without a reflected signal belongs to its instance.
+        if (relation == vpiParent && source->type == vpiPort) return modelHandle(source->scope);
         if (relation == vpiScope || relation == vpiModule || relation == vpiInstance ||
             (relation == vpiTaskFunc && (source->type == vpiRefObj || source->type == vpiIODecl))) {
             for (auto row = source->scope; row < model.size(); row = model[row].scope) {
@@ -1136,6 +1138,9 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
         if (property == vpiFile) return object.info.file;
         if (property == vpiName && !source->name.empty()) return source->name;
         if (property == vpiFullName && !source->declared.empty()) return fullName(source->declared);
+        if (property == vpiFullName && source->type == vpiPort && !source->name.empty() &&
+            source->scope < model.size() && !model[source->scope].declared.empty())
+            return fullName(model[source->scope].declared + "." + source->name);
         // 37.58: a select has the full name of what it selects from, with the
         // indices that its own name has.
         if (property == vpiFullName && !source->name.empty() &&

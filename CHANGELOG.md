@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- VPI now returns the enclosing instance for `vpiParent` and the full port name for `vpiFullName` on interface, modport and `ref` ports (#481).
+
 ## [0.7.6] - 2027-01-01
 
 The release archives now include a tool to merge coverage across runs. The simulation result file groups errors by location. Constraints support random variables wider than 64 bits. Check the search order for quoted includes (#459) and the prototypes of methods imported by modports (#468) when upgrading.

@@ -26,6 +26,21 @@ VARIABLES = ("  logic [2:0] v = 2; int list[3]; pair held; event e, es[2]; "
              "string s = \"hi\"; int i = 1; logic [3:0] row[2];\n")
 
 
+def port_names():
+    """37.10, 37.14: each port belongs to its own instance, even with a shared actual."""
+    text = """interface bus; logic v; modport read(input v); endinterface
+module leaf(input logic a, bus i, bus.read m, interface g, ref int r); endmodule
+module top;
+  bus b(); int n;
+  leaf u(0, b, b, b, n);
+  leaf w(1, b, b, b, n);
+  initial $port_names("top.u", "top.w");
+endmodule
+"""
+    return text, [f"top.{instance}.{name} parent 1 instance 1"
+                  for instance in ("u", "w") for name in ("a", "i", "m", "g", "r")]
+
+
 def ports():
     declared = ", ".join(f"ref {t} {name}{'[3]' if name == 'array' else ''}"
                          for name, (t, *_) in CONNECTED.items())
@@ -310,7 +325,7 @@ endmodule
 if __name__ == "__main__":
     sys.exit(vpi_designs.main(__doc__, "references", {
         "ports": ports(), "parts": parts(), "uses": uses(), "interfaces": interfaces(),
-        "arrays": arrays(),
+        "arrays": arrays(), "port_names": port_names(),
         "values": values(), "arguments": arguments(),
         **{f"directions_{routine}_{explicit}": directions(routine, explicit)
            for routine in ("task", "function") for explicit in (False, True)},
