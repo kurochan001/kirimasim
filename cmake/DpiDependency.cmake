@@ -6,11 +6,12 @@ if(NOT KIRIMASIM_WITH_DPI)
     return()
 endif()
 
-# The official release of commit ddd2fe13ee32da9b41fbcc68e03bf2854b25d1c5
+# The official release of commit 0051b11c99779f8aa9ea912919c8421dea3e7a24
 # contains configure. No autotools regeneration or system libffi is needed.
+set(ffi_version 3.8.3)
 FetchContent_Declare(libffi
-    URL https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
-    URL_HASH SHA256=a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92
+    URL https://github.com/libffi/libffi/releases/download/v${ffi_version}/libffi-${ffi_version}.tar.gz
+    URL_HASH SHA256=ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
     SOURCE_SUBDIR kirimasim-cmake-wrapper)
 FetchContent_MakeAvailable(libffi)
 include(ExternalProject)
@@ -47,7 +48,9 @@ endif()
 
 ExternalProject_Add(kirimasim_build_ffi
     SOURCE_DIR "${libffi_SOURCE_DIR}"
-    BINARY_DIR "${CMAKE_BINARY_DIR}/dpi-ffi-build"
+    # Reconfigure and rebuild after a version change in an existing build tree.
+    BINARY_DIR "${CMAKE_BINARY_DIR}/dpi-ffi-build-${ffi_version}"
+    STAMP_DIR "${CMAKE_BINARY_DIR}/dpi-ffi-stamp-${ffi_version}"
     DOWNLOAD_COMMAND "" UPDATE_COMMAND ""
     CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env "CC=${CMAKE_C_COMPILER}" "CFLAGS=${ffi_flags}"
         "AR=${CMAKE_AR}" "RANLIB=${CMAKE_RANLIB}"

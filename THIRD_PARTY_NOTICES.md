@@ -100,13 +100,13 @@ read from the pinned `LICENSE.txt` on 2026-12-02; its full text is below.
 
 ## Call interface for DPI-C
 
-The default build fetches the libffi 3.8.2 release archive, checks its SHA-256 and links
+The default build fetches the libffi 3.8.3 release archive, checks its SHA-256 and links
 libffi statically into the driver. To omit it, configure with `-DKIRIMASIM_WITH_DPI=OFF`.
 Its full license text is [below](#libffi).
 
 | Component | Version | License | Copyright | Source |
 | --- | --- | --- | --- | --- |
-| libffi | 3.8.2 (release archive, SHA-256 `a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92`) | libffi's [license](#libffi) | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
+| libffi | 3.8.3 (release archive, SHA-256 `ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2`) | libffi's [license](#libffi) | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
 
 ## Used only by the tests
 
@@ -175,7 +175,7 @@ THE SOFTWARE.
 
 ### libffi
 
-The default build statically links libffi 3.8.2 into the driver for DPI-C function calls. Configure with `-DKIRIMASIM_WITH_DPI=OFF` to omit it. [libffi 3.8.2](https://github.com/libffi/libffi/releases/tag/v3.8.2)
+The default build statically links libffi 3.8.3 into the driver for DPI-C function calls. Configure with `-DKIRIMASIM_WITH_DPI=OFF` to omit it. [libffi 3.8.3](https://github.com/libffi/libffi/releases/tag/v3.8.3)
 
 ```text
 libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.

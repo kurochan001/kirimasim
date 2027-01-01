@@ -72,7 +72,7 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 絶対パスで保持するので、作業ディレクトリを変えても同じ変数で起動できます。
 
 初回のCMake構成時に、バージョンを固定したslang、GoogleTest、スタンドアロンの
-libfst、Z3、libffi 3.8.2（DPI-C 用）を取得します。Z3 を外す場合は `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF` を、libffi を外す場合は `-DKIRIMASIM_WITH_DPI=OFF` を使います。
+libfst、Z3、libffi 3.8.3（DPI-C 用）を取得します。Z3 を外す場合は `cmake --preset release -DKIRIMASIM_WITH_Z3=OFF` を、libffi を外す場合は `-DKIRIMASIM_WITH_DPI=OFF` を使います。
 native FST 出力は、この固定版 libfst を使います。
 ビルドの詳細は[FST依存設定](notes/fst-dependency-setup.ja.md)を参照してください。
 

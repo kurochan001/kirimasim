@@ -330,7 +330,7 @@ GCC 13+; Clang 18+ with libc++ 18+, or Clang 19+ with libstdc++ 13+;
 or Apple clang 17+ (Xcode 26). Clang 17/18 with libstdc++ cannot build slang
 as C++23. Linux and macOS are supported build platforms.
 
-The first configure downloads pinned versions of slang, GoogleTest, standalone libfst, Z3 and libffi 3.8.2 (for DPI-C).
+The first configure downloads pinned versions of slang, GoogleTest, standalone libfst, Z3 and libffi 3.8.3 (for DPI-C).
 To omit the constraint solver, configure with `-DKIRIMASIM_WITH_Z3=OFF`; to omit libffi, `-DKIRIMASIM_WITH_DPI=OFF`.
 FST dependency preparation also requires zlib/bzip2 development libraries
 (`zlib1g-dev libbz2-dev` on Debian/Ubuntu; the Command Line Tools SDK on macOS).

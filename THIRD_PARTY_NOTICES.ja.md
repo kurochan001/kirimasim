@@ -65,11 +65,11 @@ GitHubの複合ライセンス表示から推測せず、固定commitの公式 `
 
 ## DPI-C の呼び出しのインターフェース
 
-既定のビルドは libffi 3.8.2 のリリースのアーカイブを取得し、SHA-256 を確かめて、driver に静的にリンクします。外すには CMake に `-DKIRIMASIM_WITH_DPI=OFF` を指定します。ライセンスの全文は[下](#libffi)にあります。
+既定のビルドは libffi 3.8.3 のリリースのアーカイブを取得し、SHA-256 を確かめて、driver に静的にリンクします。外すには CMake に `-DKIRIMASIM_WITH_DPI=OFF` を指定します。ライセンスの全文は[下](#libffi)にあります。
 
 | 部品 | 版 | ライセンス | 著作権 | 取得元 |
 | --- | --- | --- | --- | --- |
-| libffi | 3.8.2（リリースのアーカイブ、SHA-256 `a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92`） | libffi の[ライセンス](#libffi) | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
+| libffi | 3.8.3（リリースのアーカイブ、SHA-256 `ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2`） | libffi の[ライセンス](#libffi) | Copyright (c) 1996-2026 Anthony Green, Red Hat, Inc and others | https://github.com/libffi/libffi |
 
 ## テストだけで使うもの
 
@@ -136,7 +136,7 @@ THE SOFTWARE.
 
 ### libffi
 
-既定のビルドは libffi 3.8.2 を driver に静的にリンクします。DPI-C の関数呼び出しを外すには `-DKIRIMASIM_WITH_DPI=OFF` を指定します。 [libffi 3.8.2](https://github.com/libffi/libffi/releases/tag/v3.8.2)
+既定のビルドは libffi 3.8.3 を driver に静的にリンクします。DPI-C の関数呼び出しを外すには `-DKIRIMASIM_WITH_DPI=OFF` を指定します。 [libffi 3.8.3](https://github.com/libffi/libffi/releases/tag/v3.8.3)
 
 ```text
 libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.
