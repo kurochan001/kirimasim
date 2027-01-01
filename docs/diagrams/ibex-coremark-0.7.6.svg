@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 787" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2027 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Ibex / CoreMark runtime</title>
+  <desc id="description">Ibex / CoreMark runtime · 2027-01-02 · One iteration · 433,198 cycles · Median of 7 runs · Shorter is faster. Four-state kirimasim 0.7.6 native 1.5618 s, kirimasim 0.7.5 native 1.5471 s, kirimasim 0.7.4 native † 1.6240 s, kirimasim 0.7.3 native † 5.1791 s, Xezim 0.11.8 standard † 5.2387 s, Xezim 0.11.8 JIT † 4.6405 s, Xezim 0.11.8 AOT † 4.6741 s, Xezim 0.11.8 PGO + AOT † 4.1635 s. Two-state kirimasim 0.7.6 native 1.4313 s, kirimasim 0.7.5 native 1.4646 s, kirimasim 0.7.4 native † 1.4594 s, kirimasim 0.7.3 native † 5.0465 s, Verilator 5.054 † 0.1075 s. † December 29–30, 2026 measurements</desc>
+  <g font-family="Arial, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif" style="font-variant-numeric:tabular-nums">
+    <rect x="1.000" y="1" width="998.000" height="785" rx="15.00" fill="#fff" stroke="#d8e3e8"/>
+    <text x="30.00" y="43" font-size="27" font-weight="700" fill="#162f42" text-anchor="start">Ibex / CoreMark runtime</text>
+    <text x="969.00" y="41" font-size="16" font-weight="500" fill="#40596b" text-anchor="end">2027-01-02</text>
+    <text x="31.00" y="74" font-size="16" font-weight="450" fill="#40596b" text-anchor="start">One iteration · 433,198 cycles · Median of 7 runs · Shorter is faster.</text>
+    <rect x="20.000" y="96" width="960.000" height="35" rx="5.00" fill="#edf3f7" stroke="none"/>
+    <text x="32.00" y="120" font-size="18" font-weight="700" fill="#162f42" text-anchor="start">Four-state</text>
+    <text x="792.00" y="119" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Median (s)</text>
+    <text x="965.00" y="119" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Range (s)</text>
+    <path d="M292.0 131 L292.0 455" stroke="#d8e3e8"/>
+    <text x="292.00" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">0</text>
+    <path d="M363.2 131 L363.2 455" stroke="#d8e3e8"/>
+    <text x="363.20" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">1.2</text>
+    <path d="M434.4 131 L434.4 455" stroke="#d8e3e8"/>
+    <text x="434.40" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">2.4</text>
+    <path d="M505.6 131 L505.6 455" stroke="#d8e3e8"/>
+    <text x="505.60" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">3.6</text>
+    <path d="M576.8 131 L576.8 455" stroke="#d8e3e8"/>
+    <text x="576.80" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">4.8</text>
+    <path d="M648.0 131 L648.0 455" stroke="#d8e3e8"/>
+    <text x="648.00" y="119" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">6</text>
+    <text x="32.00" y="161" font-size="17" font-weight="700" fill="#194a91" text-anchor="start">kirimasim 0.7.6 native</text>
+    <rect x="292.000" y="145" width="92.665" height="19" rx="3.00" fill="#285fb5" stroke="none"/>
+    <text x="792.00" y="161" font-size="18" font-weight="700" fill="#194a91" text-anchor="end">1.5618</text>
+    <text x="965.00" y="161" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">1.539–1.589</text>
+    <text x="32.00" y="201" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.5 native</text>
+    <rect x="292.000" y="185" width="91.793" height="19" rx="3.00" fill="#638ec3" stroke="none"/>
+    <text x="792.00" y="201" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">1.5471</text>
+    <text x="965.00" y="201" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">1.509–1.565</text>
+    <text x="32.00" y="241" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.4 native †</text>
+    <rect x="292.000" y="225" width="96.357" height="19" rx="3.00" fill="#a6b9cc" stroke="none"/>
+    <text x="792.00" y="241" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">1.6240</text>
+    <text x="965.00" y="241" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">1.529–1.756</text>
+    <text x="32.00" y="281" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.3 native †</text>
+    <rect x="292.000" y="265" width="307.291" height="19" rx="3.00" fill="#a6b9cc" stroke="none"/>
+    <text x="792.00" y="281" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">5.1791</text>
+    <text x="965.00" y="281" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">5.044–5.868</text>
+    <text x="32.00" y="321" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">Xezim 0.11.8 standard †</text>
+    <rect x="292.000" y="305" width="310.832" height="19" rx="3.00" fill="#127b73" stroke="none"/>
+    <text x="792.00" y="321" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">5.2387</text>
+    <text x="965.00" y="321" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">5.185–6.558</text>
+    <text x="32.00" y="361" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">Xezim 0.11.8 JIT †</text>
+    <rect x="292.000" y="345" width="275.338" height="19" rx="3.00" fill="#127b73" stroke="none"/>
+    <text x="792.00" y="361" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">4.6405</text>
+    <text x="965.00" y="361" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">4.530–4.871</text>
+    <text x="32.00" y="401" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">Xezim 0.11.8 AOT †</text>
+    <rect x="292.000" y="385" width="277.332" height="19" rx="3.00" fill="#127b73" stroke="none"/>
+    <text x="792.00" y="401" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">4.6741</text>
+    <text x="965.00" y="401" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">4.507–4.951</text>
+    <text x="32.00" y="441" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">Xezim 0.11.8 PGO + AOT †</text>
+    <rect x="292.000" y="425" width="247.032" height="19" rx="3.00" fill="#127b73" stroke="none"/>
+    <text x="792.00" y="441" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">4.1635</text>
+    <text x="965.00" y="441" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">4.038–5.032</text>
+    <rect x="20.000" y="478" width="960.000" height="35" rx="5.00" fill="#edf3f7" stroke="none"/>
+    <text x="32.00" y="502" font-size="18" font-weight="700" fill="#162f42" text-anchor="start">Two-state</text>
+    <text x="792.00" y="501" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Median (s)</text>
+    <text x="965.00" y="501" font-size="16" font-weight="700" fill="#162f42" text-anchor="end">Range (s)</text>
+    <path d="M292.0 513 L292.0 717" stroke="#d8e3e8"/>
+    <text x="292.00" y="501" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">0</text>
+    <path d="M363.2 513 L363.2 717" stroke="#d8e3e8"/>
+    <text x="363.20" y="501" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">1.2</text>
+    <path d="M434.4 513 L434.4 717" stroke="#d8e3e8"/>
+    <text x="434.40" y="501" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">2.4</text>
+    <path d="M505.6 513 L505.6 717" stroke="#d8e3e8"/>
+    <text x="505.60" y="501" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">3.6</text>
+    <path d="M576.8 513 L576.8 717" stroke="#d8e3e8"/>
+    <text x="576.80" y="501" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">4.8</text>
+    <path d="M648.0 513 L648.0 717" stroke="#d8e3e8"/>
+    <text x="648.00" y="501" font-size="15" font-weight="500" fill="#40596b" text-anchor="middle">6</text>
+    <text x="32.00" y="543" font-size="17" font-weight="700" fill="#194a91" text-anchor="start">kirimasim 0.7.6 native</text>
+    <rect x="292.000" y="527" width="84.922" height="19" rx="3.00" fill="#285fb5" stroke="none"/>
+    <text x="792.00" y="543" font-size="18" font-weight="700" fill="#194a91" text-anchor="end">1.4313</text>
+    <text x="965.00" y="543" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">1.414–1.466</text>
+    <text x="32.00" y="583" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.5 native</text>
+    <rect x="292.000" y="567" width="86.898" height="19" rx="3.00" fill="#638ec3" stroke="none"/>
+    <text x="792.00" y="583" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">1.4646</text>
+    <text x="965.00" y="583" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">1.460–1.495</text>
+    <text x="32.00" y="623" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.4 native †</text>
+    <rect x="292.000" y="607" width="86.589" height="19" rx="3.00" fill="#a6b9cc" stroke="none"/>
+    <text x="792.00" y="623" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">1.4594</text>
+    <text x="965.00" y="623" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">1.417–1.693</text>
+    <text x="32.00" y="663" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">kirimasim 0.7.3 native †</text>
+    <rect x="292.000" y="647" width="299.424" height="19" rx="3.00" fill="#a6b9cc" stroke="none"/>
+    <text x="792.00" y="663" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">5.0465</text>
+    <text x="965.00" y="663" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">4.971–6.154</text>
+    <text x="32.00" y="703" font-size="17" font-weight="500" fill="#162f42" text-anchor="start">Verilator 5.054 †</text>
+    <rect x="292.000" y="687" width="6.381" height="19" rx="3.00" fill="#127b73" stroke="none"/>
+    <text x="792.00" y="703" font-size="18" font-weight="550" fill="#162f42" text-anchor="end">0.1075</text>
+    <text x="965.00" y="703" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">0.102–0.120</text>
+    <path d="M30.0 735 L970.0 735" stroke="#d8e3e8"/>
+    <text x="30.00" y="764" font-size="15" font-weight="450" fill="#40596b" text-anchor="start">Apple M5 Max  ·  macOS 27.3 arm64</text>
+    <text x="970.00" y="764" font-size="15" font-weight="450" fill="#40596b" text-anchor="end">† December 29–30, 2026 measurements</text>
+  </g>
+</svg>

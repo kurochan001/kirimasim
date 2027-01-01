@@ -37,6 +37,61 @@ At `8ebbc67a0c9c` on an Apple M5 Max, each of the five `spi_avip` tests produced
 The totals estimate one run of each test. A separate series measured functional, line, branch and toggle coverage in 300 timed simulations. Enabling all four cost 1.395× the time from source and 1.787× from saved SIR, taking the median of the five per-test ratios. [Per-test results, measurement conditions and samples](measurements/2026-12-17/p7-g6/summary.md)
 
 
+<a id="ibex-0-7-6"></a>
+
+## Ibex / CoreMark with kirimasim 0.7.6 (2027-01-02)
+
+On the same Apple M5 Max (macOS 27.3, arm64), we timed one CoreMark iteration using the [inputs from the 0.7.5 runs](#ibex-0-7-5). We ran the published macOS binaries of 0.7.6 and 0.7.5 in native mode with the same SIR, firmware and options.
+
+We warmed each setting with a one-cycle run and a full run. We then ran one simulator at a time, rotating the starting configuration in each round and alternating the order of the full and one-cycle runs. All 28 full runs matched the five CRCs and finished at cycle 433,198 with firmware exit code 0.
+
+![Ibex / CoreMark runtime · 2027-01-02 · One iteration · 433,198 cycles · Median of 7 runs · Shorter is faster. Four-state kirimasim 0.7.6 native 1.5618 s, kirimasim 0.7.5 native 1.5471 s, kirimasim 0.7.4 native † 1.6240 s, kirimasim 0.7.3 native † 5.1791 s, Xezim 0.11.8 standard † 5.2387 s, Xezim 0.11.8 JIT † 4.6405 s, Xezim 0.11.8 AOT † 4.6741 s, Xezim 0.11.8 PGO + AOT † 4.1635 s. Two-state kirimasim 0.7.6 native 1.4313 s, kirimasim 0.7.5 native 1.4646 s, kirimasim 0.7.4 native † 1.4594 s, kirimasim 0.7.3 native † 5.0465 s, Verilator 5.054 † 0.1075 s. † December 29–30, 2026 measurements](diagrams/ibex-coremark-0.7.6.svg)
+
+Each row gives the median and range of full runs, the median CPU time (user plus system) of those runs and the median wall time of a one-cycle run. All times are in seconds. The bars show the full wall time without subtracting the one-cycle time.
+
+| Engine | States | Wall time | Range | CPU time | One cycle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| kirimasim 0.7.6 native | 4 | 1.5618 | 1.539–1.589 | 1.510 | 0.0847 |
+| kirimasim 0.7.5 native | 4 | 1.5471 | 1.509–1.565 | 1.500 | 0.0903 |
+| kirimasim 0.7.6 native | 2 | 1.4313 | 1.414–1.466 | 1.400 | 0.0883 |
+| kirimasim 0.7.5 native | 2 | 1.4646 | 1.460–1.495 | 1.420 | 0.0867 |
+
+Builds and warm-ups are excluded. We retained every pair, including those recorded during other work on the host. The December measurements marked † excluded runs above a load limit. Small differences between medians across these series may reflect host load.
+
+- [kirimasim 0.7.6 / 0.7.5 samples, options and hashes](measurements/2027-01-02/ibex-coremark-0.7.6.json) · one-minute load at start and exit 3.42–4.98.
+
+We measured kirimasim during the local test suite and repeated the entire series when it finished. The chart and table use the repeat for both versions. [The first series](measurements/2027-01-02/ibex-coremark-0.7.6-during-tests.json) gave four- and two-state medians of 2.1738 and 1.9985 s for 0.7.6 and 2.1100 and 1.8567 s for 0.7.5.
+
+<a id="cva6-0-7-6"></a>
+
+## CVA6 / CoreMark with kirimasim 0.7.6 (2027-01-01 – 2027-01-02)
+
+On the same Apple M5 Max (macOS 27.3, arm64), we timed one CoreMark iteration using the [inputs from the 0.7.5 runs](#cva6-0-7-5). We ran the published macOS binaries of 0.7.6 and 0.7.5 in native mode with the same SIR, firmware and options. We used the CVA6 synthesis view. We measured the four Xezim 0.12.0 configurations in a separate series with the same firmware. Each matched the AXI trace at 200 and 2,000 cycles.
+
+We warmed each setting with a one-cycle run and a full run. We then ran one simulator at a time, rotating the starting configuration in each round and alternating the order of the full and one-cycle runs. All 40 full runs matched the five CRCs and finished at cycle 1,051,805 with firmware exit code 0.
+
+![CVA6 / CoreMark runtime · 2027-01-01 – 2027-01-02 · One iteration · 1,051,805 cycles · Median of 5 runs · Shorter is faster. Each panel has its own scale. Four-state kirimasim 0.7.6 native 43.512 s, kirimasim 0.7.5 native 43.163 s, kirimasim 0.7.4 native † 44.994 s, Xezim 0.12.0 standard 2170.71 s, Xezim 0.12.0 JIT 1679.67 s, Xezim 0.12.0 AOT 1768.79 s, Xezim 0.12.0 PGO + AOT 1593.88 s. Two-state kirimasim 0.7.6 native 43.438 s, kirimasim 0.7.5 native 43.253 s, kirimasim 0.7.4 native † 44.713 s, Verilator 5.054 † 0.8631 s. † December 29–30, 2026 measurements](diagrams/cva6-coremark-0.7.6.svg)
+
+Each row gives the median and range of full runs, the median CPU time (user plus system) of those runs and the median wall time of a one-cycle run. All times are in seconds. The bars show the full wall time without subtracting the one-cycle time.
+
+| Engine | States | Wall time | Range | CPU time | One cycle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| kirimasim 0.7.6 native | 4 | 43.512 | 43.477–43.593 | 43.420 | 0.6002 |
+| kirimasim 0.7.5 native | 4 | 43.163 | 43.103–43.421 | 43.070 | 0.6053 |
+| Xezim 0.12.0 standard | 4 | 2170.71 | 1626.20–3012.46 | 2143.570 | 0.2873 |
+| Xezim 0.12.0 JIT | 4 | 1679.67 | 1639.45–2634.69 | 1677.260 | 0.3213 |
+| Xezim 0.12.0 AOT | 4 | 1768.79 | 1651.60–3158.13 | 1766.120 | 0.7712 |
+| Xezim 0.12.0 PGO + AOT | 4 | 1593.88 | 1459.90–6971.01 | 1559.950 | 0.7566 |
+| kirimasim 0.7.6 native | 2 | 43.438 | 43.416–43.523 | 43.370 | 0.6083 |
+| kirimasim 0.7.5 native | 2 | 43.253 | 43.125–43.334 | 43.160 | 0.6056 |
+
+Builds and warm-ups are excluded. We retained every pair, including those recorded during other work on the host. The December measurements marked † excluded runs above a load limit. Small differences between medians across these series may reflect host load.
+
+- [kirimasim 0.7.6 / 0.7.5 samples, options and hashes](measurements/2027-01-02/cva6-coremark-0.7.6.json) · one-minute load at start and exit 3.08–4.88.
+- [Xezim 0.12.0 samples, options and hashes](measurements/2027-01-01/cva6-coremark-xezim-0.12.0.json) · one-minute load at start and exit 3.05–44.69.
+
+We measured kirimasim during the local test suite and repeated the entire series when it finished. The chart and table use the repeat for both versions. [The first series](measurements/2027-01-02/cva6-coremark-0.7.6-during-tests.json) gave four- and two-state medians of 60.204 and 52.149 s for 0.7.6 and 58.194 and 51.707 s for 0.7.5.
+
 <a id="p15-coremark-2026-12-13"></a>
 
 <a id="ibex-0-7-5"></a>
