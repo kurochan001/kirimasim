@@ -27,7 +27,7 @@ To avoid license violations, keep development independent and make verification 
 
 This prohibition also covers third-party results, anonymized excerpts and summaries. Sharing this material through file attachments or external links is also prohibited.
 
-Base implementation and verification on published standards and specifications, minimal examples you create to reproduce the behavior, analytical solutions, independent reference models and open-source tools approved by the project.
+Base implementation and verification on published standards and specifications, minimal examples you create to reproduce the behavior, analytical solutions, independent reference models and [open-source tools approved by the project](docs/OPEN_SOURCE_TOOLS.md).
 
 ## Project overview
 
@@ -477,6 +477,8 @@ Commercial simulator results are not used or accepted; see the
 [comparison policy](docs/FAQ.md#do-you-check-against-commercial-simulators).
 
 ## Documentation
+
+[Open-source tools and approved uses](docs/OPEN_SOURCE_TOOLS.md)
 
 Public prose documents have complete English/Japanese versions, including
 CHANGELOG, dated audits and public report drafts. English is authoritative

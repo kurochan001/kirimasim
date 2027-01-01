@@ -2,6 +2,8 @@
 
 [English](FAQ.md) · [文書案内](README.ja.md) · [プロジェクトREADME](../README.ja.md)
 
+ツールを使う前に、[オープンソースツールと認められた用途](OPEN_SOURCE_TOOLS.ja.md)で、期待値の根拠にできる範囲や利用条件を確認してください。
+
 
 検証済みの構文と制限は[対応機能一覧](P1_SUPPORT.ja.md)、用語は[用語集](GLOSSARY.ja.md)を参照してください。
 

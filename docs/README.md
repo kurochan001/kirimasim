@@ -2,6 +2,8 @@
 
 [日本語](README.ja.md) · The English version is authoritative when the versions differ.
 
+[Open-source tools and approved uses](OPEN_SOURCE_TOOLS.md)
+
 P1 was judged complete on November 15 at `241e6aaf`. Version 0.7.5 defaults to the tier 1 four-state VM. Use `--tier=native` to run eligible RTL as generated C++.
 P2 completed SIR v1 and the shared runtime boundary. P3 met both Ibex/CoreMark targets in 0.3.0. P4, complete in 0.4.0, runs generated C++ and the VM across waits and fuses eligible static islands. P5, complete in 0.5.0, adds UVM, DPI-C, constrained randomization, concurrent assertions, functional coverage and the VPI that cocotb uses. P6, complete in 0.6.0, adds `trireg` nets, module paths with pulse control, timing checks with negative limits, VPI for paths and checks, and `$sdf_annotate`. 0.6.1 adds `kirimasim lib-create`, which makes a DPI-C library of a design for SystemVerilog hosts, from P6's embedding plan. [Embedding plan](notes/p6-embedding-plan.md) · [P6 acceptance record](notes/p6-acceptance-execution.md) · [P5 exit record](notes/p5-exit.md) · [P4 exit record](notes/p4-exit.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [Release validation](VALIDATION.md) · [P2 exit checks](notes/p2-runtime-review.md) · [P1 exit report](notes/p1-m8-report.md) · [Release changes](../CHANGELOG.md)
 

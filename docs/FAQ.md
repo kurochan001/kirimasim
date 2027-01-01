@@ -2,6 +2,8 @@
 
 [Documentation guide](README.md) · [Project README](../README.md) · [日本語](FAQ.ja.md)
 
+Before using a result as evidence, check the conditions in [open-source tools and approved uses](OPEN_SOURCE_TOOLS.md).
+
 
 The [support inventory](P1_SUPPORT.md) lists the tested language forms and their limits. The [glossary](GLOSSARY.md) defines the terms used here.
 
