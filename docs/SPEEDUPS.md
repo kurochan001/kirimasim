@@ -372,6 +372,8 @@ A faster path must give the same result as the reference path. Each step passes 
 
 ## What is next
 
+The [P19 proposal](notes/p19-simd-plan.md) asks where SIMD can speed up wide operations and change detection. Its baseline includes the loops the compiler already vectorizes.
+
 P15 is complete. These ideas are left, and need a plan of their own ([exit record](notes/p15-exit.md#what-stays-open)):
 
 - **One body for equal instances.** On CVA6, bodies that differ only in their signals hold 53% of the instructions. Sharing them makes the code smaller and the first compilation shorter.

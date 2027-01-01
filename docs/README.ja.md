@@ -148,6 +148,8 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.6 は通常�
 
 [テストベンチを native で動かす提案書](notes/native-testbench-proposal.ja.md)は、下見で分かった時間の使われ方を示します。フェーズ P18 の M0 として[測定を終えました](notes/native-testbench-m0-measurements.ja.md)。時間の多くはインタプリタの外にあったので、先にカーネルとインタプリタを速くしました。コード生成より先に、これを続けることを勧めています。それより後の段階は未承認です。
 
+[P19 の計画案](notes/p19-simd-plan.ja.md)では、C++26 移行と独立に、単一信号内の SIMD 演算と変化検出を検討します。M0 では現行版の測定から始めます。
+
 [P15 計画](notes/p15-fewer-events-plan.ja.md)は同期 RTL を対象とします。結果、代償、残っているものは[終了記録](notes/p15-exit.ja.md)にあります。[M0 の測定記録](notes/p15-m0-measurements.ja.md)と[実装状況](notes/p15-fewer-events-plan.ja.md)も参照してください。[2 状態の実行が Verilator より遅い原因と対策案](notes/two-state-verilator-gap.ja.md)は分析と提案で、まだ承認されていません。[フォーマル検証の証明でどれだけ省けるかの計数](notes/proven-facts-census-proposal.ja.md)は 2026-12-28 に承認され、まだ始めていません。[M5 の報告](measurements/2026-12-19/p7-exit/README.ja.md)で CVA6 の並列実行と独立したテストの処理量を測りました。
 
 [P6 のスイッチレベルのモデル化、モジュールパス、タイミングチェックの計画](notes/p6-timing-plan.ja.md)（2026-12-05 に作成し、同日承認）は、P6 のうち待たずに始められる部分で、セルライブラリのパス、パルス制御、タイミングチェックを持つゲートレベルのネットリストと、電荷保持を扱います。[P6 の埋め込みの計画](notes/p6-embedding-plan.ja.md)（2026-12-06 に作成し、同日承認）は `lib-create` を扱います。設計の一部を、ほかのシミュレータが DPI-C で呼ぶライブラリにコンパイルし、4 値のポートを持つラッパーを生成します。[P4 以降の進め方のレビュー](notes/p4-onward-review-2026-11-29.ja.md)（2026-11-29 承認）は、P4〜P11 をまとめて見て、残っている速度差がどこにあるか、作業と承認の順序、計画の間の抜けを記載しています。そこから 3 つの提案書が出ています（いずれも 2026-11-29 承認）。P4 の[領域の 4 つの調査](notes/p4-region-censuses-proposal.ja.md)、P5.0 の[最小の UVM の前の棚卸し](notes/p5-uvm-inventory-proposal.ja.md)、P10 M1 の[結果ファイル](notes/p10-m1-proposal.ja.md)です。
