@@ -543,7 +543,7 @@ void Scheduler::releaseProcess(ProcessId p) {
     detachDisplayMonitor(p);
     proc.fn = nullptr;
     proc.frame = nullptr;
-    proc.pending = {};
+    proc.pending.clear();
     if (p.index() < countedSlotBindings_.size()) countedSlotBindings_[p.index()] = kNone;
     if (countedSlot_.process == p) countedSlot_ = {};
     --kept_;
@@ -605,7 +605,7 @@ void Scheduler::endSuspendedWait(ProcessId p, bool flushPoint) {
 }
 
 void Scheduler::ended(ProcessId p) {
-    freeMonitor(p);
+    if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
     Process& proc = processes_[p.index()];
     const bool wasDone = proc.done;
     if (!wasDone) counters_.increment(cFinished_);
@@ -782,7 +782,7 @@ void Scheduler::clearDisplayReads(DisplayMonitor& monitor) noexcept {
     monitor.reads = {};
 }
 
-void Scheduler::detachDisplayMonitor(ProcessId p) noexcept {
+void Scheduler::removeDisplayMonitor(ProcessId p) noexcept {
     if (monitor_.process == p) {
         countMonitorParts(monitor_, false);
         clearDisplayReads(monitor_);
@@ -3327,7 +3327,7 @@ bool Scheduler::holdsAny(Hold level, ProcessId owner, const SlotPart* part) cons
 }
 
 void Scheduler::cancelWait(ProcessId p) {
-    freeMonitor(p);
+    if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
     ++processes_[p.index()].gen;
 }
 

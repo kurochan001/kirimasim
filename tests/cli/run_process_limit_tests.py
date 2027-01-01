@@ -58,6 +58,18 @@ def main():
             result = run([*flags, source])
             assert result.returncode == status and result.stdout == output, result.stdout + result.stderr
             checked += 1
+        # A single parent creates 64 rounds of four branches. Only two
+        # are ever live at once, including the canceled event waiter.
+        reused = str(MATRIX.parent / 'process_reuse.sv')
+        for tier in ('vm', 'native'):
+            result = run(['--tier=' + tier, '--max-procs=2', '--stats=json', reused])
+            assert result.returncode == 0, result.stdout + result.stderr
+            values, counts = result.stdout.splitlines()
+            assert values == '2080 0 0', result.stdout
+            stats = json.loads(counts)
+            assert stats['proc.created'] == stats['proc.finished'] == 1 + 4 * 64, stats
+            assert stats['proc.kept_peak'] == 3, stats
+            checked += 1
         result = run(['--help'])
         assert result.returncode == 0 and '--max-procs=<n>' in result.stdout, result.stdout
     print(f'{len(cases)} original designs and {checked - len(cases)} CLI contracts checked; process limit advertised in help')

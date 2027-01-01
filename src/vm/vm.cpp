@@ -1676,7 +1676,7 @@ public:
         auto* previous = std::exchange(vm.running_, f);
         kernel::Status status = kernel::Status::Stop;
         try {
-            if (!vm.later_.empty() || vm.sched_.hasEndedProcessNotifications()) vm.sweep();
+            vm.sweep();
             const auto interpret = [&]() {
                 if constexpr (Continuous)
                     return vm.runContinuous(*f, steps);
@@ -2898,7 +2898,11 @@ private:
         } else {
             place = freeFrames_.back();
             freeFrames_.pop_back();
-            *place = Frame{};
+            // Reconstruct in the same slot without moving every member
+            // from a temporary. The deque must always own a live frame.
+            static_assert(std::is_nothrow_default_constructible_v<Frame>);
+            std::destroy_at(place);
+            std::construct_at(place);
         }
         Frame& f = *place;
         f.vm = this;
@@ -2906,8 +2910,9 @@ private:
         f.thread = ++lastThread_;
         if (!options_.tierCounts.empty()) f.tierCounts = &options_.tierCounts[process.index()];
         try {
-            f.vars = newVars(bodyOfProcess(process));
-            f.varsId = enroll(f.vars, bodyOfProcess(process), std::move(environment));
+            const auto body = bodyOfProcess(process);
+            if (layouts_[body.index()].size) f.vars = newVars(body);
+            f.varsId = enroll(f.vars, body, std::move(environment));
             return f;
         } catch (...) {
             f.finished = f.released = true;
@@ -2999,11 +3004,11 @@ private:
         if (f.joinEvent != kernel::kNone) freeJoinEvents_.push_back(f.joinEvent);
         if (f.processIdentity != 0) processBindings_[f.processIdentity].frame = nullptr;
         sched_.releaseProcess(f.kernelId);
-        f.vars = {};
+        f.vars.clear();
         f.calls.clear();
-        f.syncCalls = {};
-        f.scopes = {};
-        f.enclosingScopes = {};
+        f.syncCalls.clear();
+        f.scopes.clear();
+        f.enclosingScopes.clear();
         freeFrames_.push_back(&f);
         if (Frame* parent = f.parent; parent != nullptr) {
             Frame* last = parent->children.back();
@@ -3025,7 +3030,7 @@ private:
         sweep();
     }
 
-    void sweep() {
+    void drainEndNotifications() {
         kernel::ProcessId endedProcess = kernel::kNone;
         while (sched_.takeEndedProgramProcess(endedProcess)) {
             for (Frame& f : frames_) {
@@ -3045,11 +3050,21 @@ private:
                 break;
             }
         }
+    }
+
+    void sweep() {
+        if (sched_.hasEndedProcessNotifications()) drainEndNotifications();
         if (later_.empty()) return;
         // Retry only the entries present at the start. tryRelease may
         // append frames that still hold reports, or their parents; those
         // wait for the next sweep. Keep the queue's allocation for reuse.
         const std::size_t count = later_.size();
+        if (count == 1) {
+            auto* item = later_.back();
+            later_.pop_back();
+            tryRelease(*item);
+            return;
+        }
         for (std::size_t i = 0; i < count; ++i)
             tryRelease(*later_[i]);
         later_.erase(later_.begin(), later_.begin() + static_cast<std::ptrdiff_t>(count));
@@ -4752,13 +4767,7 @@ private:
     }
 
     /// Gives an activation's frame variables a number for refs.
-    VarsId enroll(std::vector<W4>& vars, BodyId body, Environment::Pointer environment = {}) {
-        if (!environment && environmentNeeded_[body.index()]) {
-            auto created = Environment::root(activations_, plans_[body.index()]);
-            if (!created) throw StorageFailure{created.error};
-            environment = std::move(created.value);
-        }
-        VarSet entry{vars.data(), vars.size(), body, true, std::move(environment)};
+    VarsId acquireVarSet() {
         VarsId id{0};
         if (freeVarSets_.empty()) {
             if (varSets_.size() >= sir::kNone)
@@ -4769,13 +4778,34 @@ private:
             // here would move the whole list for each new set.
             if (const std::size_t need = varSets_.size() + 1; need > freeVarSets_.capacity())
                 freeVarSets_.reserve(std::max(need, freeVarSets_.capacity() * 2));
-            varSets_.push_back(std::move(entry));
+            varSets_.emplace_back();
         } else {
             id = freeVarSets_.back();
             freeVarSets_.pop_back();
-            entry.referenceGeneration = varSets_[id.index()].referenceGeneration;
-            varSets_[id.index()] = std::move(entry);
         }
+        return id;
+    }
+
+    VarsId enroll(std::vector<W4>& vars, BodyId body, Environment::Pointer environment = {}) {
+        if (!environment && environmentNeeded_[body.index()]) {
+            auto created = Environment::root(activations_, plans_[body.index()]);
+            if (!created) throw StorageFailure{created.error};
+            environment = std::move(created.value);
+        }
+        const auto id = acquireVarSet();
+        // retire has already released the previous activation's ownership.
+        // Keep the new reference generation in place when reusing a row.
+        auto& entry = varSets_[id.index()];
+        entry.words = vars.data();
+        entry.size = vars.size();
+        entry.body = body;
+        entry.live = true;
+        entry.environment = std::move(environment);
+        if (isSubBody(body) || !rootFourRows_[body.index()].empty()) initializeRoot(id, body);
+        return id;
+    }
+
+    void initializeRoot(VarsId id, BodyId body) {
         // Root four-state storage includes implicit return values, even when
         // no output formal names them. Declarations then store their values.
         try {
@@ -4809,8 +4839,8 @@ private:
             retire(id);
             throw;
         }
-        return id;
     }
+
     Environment* environmentOf(VarsId id) const {
         return id.index() < varSets_.size() && varSets_[id.index()].live
                    ? varSets_[id.index()].environment.get()
@@ -4822,7 +4852,7 @@ private:
     }
     void finishValues(VarsId id) {
         if (id.index() < varSets_.size()) varSets_[id.index()].construction.reset();
-        references_.release(id.index());
+        if (!references_.empty()) references_.release(id.index());
         if (auto* environment = environmentOf(id)) environment->finish();
     }
     void retire(VarsId id) {

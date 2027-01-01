@@ -1389,7 +1389,9 @@ public:
     void addFileMonitor(ProcessId p, std::span<const SlotPart> parts, FileTargets to,
                         DisplayReadSpec reads);
     /// Detach only registrations belonging to this callback process.
-    void detachDisplayMonitor(ProcessId p) noexcept;
+    void detachDisplayMonitor(ProcessId p) noexcept {
+        if (monitor_.process == p || !fileMonitors_.empty()) removeDisplayMonitor(p);
+    }
     /// A file monitor that ended because none of its files was open any
     /// more (SYSTEM_TASKS.md 6.2), for the tier to release its frame. False
     /// when no such monitor is waiting. The process is already ended.
@@ -2825,6 +2827,7 @@ private:
     void registerWait(ProcessId p, std::span<const WaitItem> items,
                       std::span<const MonitorSpec> monitors, std::span<const NamedWaitItem> named,
                       std::uint64_t* registered);
+    void removeDisplayMonitor(ProcessId p) noexcept;
     /// Frees the monitor records of p's current wait.
     void freeMonitor(ProcessId p);
     void ensureSlotTables();

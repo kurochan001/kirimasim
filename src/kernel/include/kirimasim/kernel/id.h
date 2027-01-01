@@ -27,8 +27,8 @@ inline constexpr None kNone{};
 template <class Tag> class Id {
 public:
     constexpr Id() = default;
-    constexpr explicit Id(std::uint32_t v) : v_(v) {}
-    constexpr Id(None) : v_(kNone) {}  // Implicit on purpose: `ProcessId p = kNone;`
+    constexpr explicit Id(std::uint32_t v) noexcept : v_(v) {}
+    constexpr Id(None) noexcept : v_(kNone) {}  // Implicit on purpose: `ProcessId p = kNone;`
 
     /// The number, to index the table this Id is a row of.
     [[nodiscard]] constexpr std::uint32_t index() const { return v_; }

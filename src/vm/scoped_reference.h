@@ -42,6 +42,7 @@ public:
                               std::uint32_t width) const noexcept;
     Result<Selection> resolveWord(std::uint64_t token, std::uint64_t words) const noexcept;
     void release(std::uint32_t owner, std::size_t minimumDepth = 0) noexcept;
+    [[nodiscard]] bool empty() const noexcept { return live_ == 0; }
     [[nodiscard]] Stats stats() const noexcept { return {live_, entries_.size(), retired_}; }
 
 private:
