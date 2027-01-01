@@ -847,8 +847,9 @@ or packed elements stay unchanged. Compound assignments read the same
 bounded parent. Slots, automatic frames and refs use the shared kernel
 clipping rule; static targets also support NBA and delayed NBA capture.
 The example writes only bit 7 of the low byte, preserving the upper byte.
-Runtime child selects with a runtime-position parent, or with a constant
-parent range outside storage, still have unsupported forms.
+When the parent is chosen at run time too, a bit or an element can be read and
+written, and a runtime part-select can be read but not written. A runtime select
+of a constant parent outside storage cannot be written either.
 
 ```systemverilog
 module top;
@@ -1837,7 +1838,9 @@ endmodule
 
 When a procedure runs twice in one time step, as an `always_comb` can, the second run removes the assertions that the first one left, so a glitch does not fail. A `disable` that names the assertion removes them too.
 
-Not supported: automatic variables of a type that is not integral, automatic variables in `disable iff`, and `triggered` of a sequence in `always_comb`, a continuous assignment or a port connection. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+Since 0.7.6, `triggered` of a sequence can also be read in `always_comb`, a continuous assignment or a port connection, and an assertion in a procedure can read automatic variables of real types.
+
+Not supported: automatic variables of other types, such as strings, and automatic variables in `disable iff`. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
 
 ## Checkers
 
