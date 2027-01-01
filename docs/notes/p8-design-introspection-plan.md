@@ -267,7 +267,7 @@ Not confirmed yet: non-ANSI ports, explicit port expressions, concatenated ports
 
 ## Python library (M3)
 
-Proposed location `python/kirimasim/introspect/`. Python 3.10 or later, as the repository's requirement. Whether and how it is packaged for `pip` is decided in the M3 proposal, as a build backend would be a new tool. The kirimasim executable is passed as an argument or found on `PATH`.
+Proposed location `python/kirimasim/introspect/`. Python 3.12 or later, as the repository's requirement. Whether and how it is packaged for `pip` is decided in the M3 proposal, as a build backend would be a new tool. The kirimasim executable is passed as an argument or found on `PATH`.
 
 ```python
 from kirimasim import introspect as ki

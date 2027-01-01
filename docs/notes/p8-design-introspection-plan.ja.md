@@ -267,7 +267,7 @@ slang は、パラメータの等しいインスタンスの本体を共有し�
 
 ## Python ライブラリ（M3）
 
-置き場所は `python/kirimasim/introspect/` を提案します。Python 3.10 以降（リポジトリの要件と同じ）。`pip` 向けにパッケージにするか、どうするかは、ビルドバックエンドが新しいツールになるので、M3 の提案書で決めます。kirimasim の実行ファイルは、引数で渡すか `PATH` から探します。
+置き場所は `python/kirimasim/introspect/` を提案します。Python 3.12 以降（リポジトリの要件と同じ）。`pip` 向けにパッケージにするか、どうするかは、ビルドバックエンドが新しいツールになるので、M3 の提案書で決めます。kirimasim の実行ファイルは、引数で渡すか `PATH` から探します。
 
 ```python
 from kirimasim import introspect as ki

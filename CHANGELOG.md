@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Building and testing now require Python 3.12 or later, up from 3.10 (#483).
+
 ### Fixed
 
 - VPI now returns the enclosing instance for `vpiParent` and the full port name for `vpiFullName` on interface, modport and `ref` ports (#481).
