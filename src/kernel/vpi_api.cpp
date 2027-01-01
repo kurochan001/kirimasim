@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <limits>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -657,18 +658,9 @@ extern "C" vpiHandle vpi_handle_multi(PLI_INT32 kind, vpiHandle from, vpiHandle 
     });
 }
 namespace {
-// The edition belongs to an individual API entry, not the design. Thus
-// applications compiled for different editions can share a Context.
-// Annex M.2 defines five mode numbers. The unversioned and 1800-2012
-// entries use the current SystemVerilog view without a mode number.
-enum class Edition : PLI_INT32 {
-    SV = 0,
-    V1995 = vpiMode1364v1995,
-    V2001 = vpiMode1364v2001,
-    V2005 = vpiMode1364v2005,
-    SV2005 = vpiMode1800v2005,
-    SV2009 = vpiMode1800v2009
-};
+// Only unversioned calls use the context's default (36.12.2.2).
+// Different applications can share the same objects in one simulation.
+using Edition = kirimasim::kernel::VpiEdition;
 bool systemVerilog(Edition edition) {
     return edition == Edition::SV || edition == Edition::SV2005 || edition == Edition::SV2009;
 }
@@ -700,10 +692,11 @@ vpiHandle interfaceReference(Host& host, vpiHandle variable) {
     }
     return target->interfaceReference;
 }
-vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
+vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, std::optional<Edition> bound) {
     // One table of (parent, relation) to what it gives (VPI_SPEC.md,
     // "Objects and iteration"); a pair outside it fails with a reason.
     return checked<vpiHandle>(nullptr, [&](Host& h) {
+        const auto edition = bound.value_or(h.defaultEdition);
         Host::Object iterator;
         iterator.kind = Kind::Iterator;
         iterator.info.kind = vpiIterator;
@@ -900,7 +893,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 if (o.parent) continue;
                 if (kind == vpiVirtualInterfaceVar && array(o.info) && o.info.elementKind == kind) {
                     const auto root = reinterpret_cast<vpiHandle>(h.objects[i].get());
-                    auto items = vpi_iterate(vpiMemoryWord, root);
+                    auto items = iterate(vpiMemoryWord, root, edition);
                     while (items) {
                         auto element = vpi_scan(items);
                         if (!element) break;
@@ -930,7 +923,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
 }
 }  // namespace
 extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
-    return iterate(kind, parent, Edition::SV);
+    return iterate(kind, parent, std::nullopt);
 }
 extern "C" vpiHandle vpi_scan(vpiHandle iterator) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
@@ -1083,8 +1076,9 @@ extern "C" vpiHandle vpi_handle_by_multi_index(vpiHandle handle, PLI_INT32 count
     });
 }
 namespace {
-PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
+PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, std::optional<Edition> bound) {
     return checked<PLI_INT32>(0, [&](Host& h) {
+        const auto edition = bound.value_or(h.defaultEdition);
         if (!handle && property == vpiCompatibilityMode) return static_cast<PLI_INT32>(edition);
         if (!handle && (property == vpiTimeUnit || property == vpiTimePrecision))
             return h.precision;
@@ -1243,7 +1237,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
 }
 }  // namespace
 extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
-    return propertyOf(property, handle, Edition::SV);
+    return propertyOf(property, handle, std::nullopt);
 }
 extern "C" PLI_INT64 vpi_get64(PLI_INT32 property, vpiHandle handle) {
     return checked<PLI_INT64>(-1, [&](Host& h) -> PLI_INT64 {
@@ -1710,8 +1704,9 @@ std::string_view constantName(PLI_INT32 property, PLI_INT32 value) {
     });
     return found == std::end(constantNames) ? std::string_view{} : found->name;
 }
-PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition) {
+PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, std::optional<Edition> bound) {
     return checked<PLI_BYTE8*>(nullptr, [&](Host& h) {
+        const auto edition = bound.value_or(h.defaultEdition);
         auto* object = h.get(handle);
         if (!object) return static_cast<char*>(nullptr);
         if (object->kind == Kind::InterfaceReference && property != vpiType)
@@ -1853,7 +1848,7 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
 }
 }  // namespace
 extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
-    return stringProperty(property, handle, Edition::SV);
+    return stringProperty(property, handle, std::nullopt);
 }
 extern "C" void vpi_get_value_array(vpiHandle handle, p_vpi_arrayvalue values, PLI_INT32* indices,
                                     PLI_UINT32 count) {

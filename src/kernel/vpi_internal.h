@@ -794,6 +794,7 @@ struct Vpi::Impl {
     /// The pending writes that may still be live, in the order they were
     /// made; one done or canceled leaves at the next scheduled write.
     std::vector<std::uint32_t> waiting;
+    VpiEdition defaultEdition = VpiEdition::SV;
     std::vector<std::string> argv;
     std::vector<char*> argvPointers;
     std::string version, message, code, scratch, registrationMessage;

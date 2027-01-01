@@ -364,6 +364,16 @@ struct VpiRoutine {
     bool task = true;
 };
 
+/// Annex M.2 assigns mode numbers to the five older editions.
+enum class VpiEdition : PLI_INT32 {
+    SV = 0,
+    V1995 = vpiMode1364v1995,
+    V2001 = vpiMode1364v2001,
+    V2005 = vpiMode1364v2005,
+    SV2005 = vpiMode1800v2005,
+    SV2009 = vpiMode1800v2009
+};
+
 class Vpi {
 public:
     explicit Vpi(Context&);
@@ -381,6 +391,8 @@ public:
         Context* previous_;
     };
     [[nodiscard]] bool enabled() const noexcept;
+    /// Select the edition for unversioned calls before loading any application.
+    void setDefaultEdition(VpiEdition edition);
     bool startup(void (**routines)());
     void ownLibrary(void*, void (*close)(void*));
     [[nodiscard]] std::vector<VpiRoutine> routines() const;

@@ -765,6 +765,7 @@ std::vector<VpiRoutine> Vpi::routines() const {
             out.push_back(routine.description);
     return out;
 }
+void Vpi::setDefaultEdition(VpiEdition edition) { implementation().defaultEdition = edition; }
 void Vpi::configure(std::vector<std::string> argv, std::string version, int precision,
                     bool observe) {
     const bool alreadyObserving = enabled();

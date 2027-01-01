@@ -93,6 +93,7 @@ int get(vpiHandle object) {
 TEST(Vpi, EntryRestoresNestedContextsAndHasNoDefault) {
     Capture out;
     k::Context a({out.file, out.file}), b({out.file, out.file});
+    a.vpi().setDefaultEdition(k::VpiEdition::V2001);
     a.vpi().configure({"a"}, "A", -9);
     b.vpi().configure({"b"}, "B", -12);
     s_vpi_vlog_info info{};
@@ -101,13 +102,16 @@ TEST(Vpi, EntryRestoresNestedContextsAndHasNoDefault) {
         k::Vpi::Entry outer(a);
         ASSERT_EQ(vpi_get_vlog_info(&info), 1);
         EXPECT_STREQ(info.version, "A");
+        EXPECT_EQ(vpi_get(vpiCompatibilityMode, nullptr), vpiMode1364v2001);
         {
             k::Vpi::Entry inner(b);
             ASSERT_EQ(vpi_get_vlog_info(&info), 1);
             EXPECT_STREQ(info.version, "B");
+            EXPECT_EQ(vpi_get(vpiCompatibilityMode, nullptr), 0);
         }
         ASSERT_EQ(vpi_get_vlog_info(&info), 1);
         EXPECT_STREQ(info.version, "A");
+        EXPECT_EQ(vpi_get(vpiCompatibilityMode, nullptr), vpiMode1364v2001);
     }
     EXPECT_EQ(vpi_get_vlog_info(&info), 0);
 

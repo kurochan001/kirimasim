@@ -176,6 +176,9 @@ DPI and VPI
   -sv_root <directory>   -sv_lib <stem>   -sv_liblist <file>
   --uvm-dpi   Enable the UVM functions in a DPI-enabled build.
   --vpi=<file>
+  --vpi-default=<edition>   For plugins built without a VPI edition.
+                1364v1995, 1364v2001, 1364v2005, 1800v2005, 1800v2009,
+                1800v2012, 1800v2017 or 1800v2023 (default).
   --vpi-delays   Let VPI write the delays of ports, paths between modules and primitives.
 
 Waveforms
@@ -220,6 +223,17 @@ void printVersion() {
 }
 
 using kirimasim::driver::RunResult;
+using kirimasim::kernel::VpiEdition;
+
+std::optional<VpiEdition> vpiEdition(std::string_view name) {
+    if (name == "1364v1995") return VpiEdition::V1995;
+    if (name == "1364v2001") return VpiEdition::V2001;
+    if (name == "1364v2005") return VpiEdition::V2005;
+    if (name == "1800v2005") return VpiEdition::SV2005;
+    if (name == "1800v2009") return VpiEdition::SV2009;
+    if (name == "1800v2012" || name == "1800v2017" || name == "1800v2023") return VpiEdition::SV;
+    return std::nullopt;
+}
 
 enum class DumpFormat { Legacy, Canonical };
 
@@ -232,6 +246,7 @@ struct Options {
     kirimasim::driver::LibCreateOptions libCreate;  // lib-create's own options (CLI.md 1)
     bool uvmDpi = false;
     std::vector<std::string> vpiFiles;
+    std::optional<VpiEdition> vpiDefault;
     std::vector<kirimasim::driver::DpiLibrarySource> dpiFiles;
     std::vector<std::string> slangArgs;  // files and options handed to slang
     std::vector<std::string> plusargs;   // run-time plusargs, in order
@@ -353,10 +368,26 @@ bool isInputArgument(std::string_view arg) {
     for (const std::string_view exact :
          {"-f", "--top", "--libmap", "--isystem", "--single-unit", "--help", "-h", "--version"})
         if (arg == exact) return true;
-    for (const std::string_view prefix :
-         {"-I", "-D", "-G", "-y", "-L", "--libdir=", "--libmap=", "--isystem=", "--keywords=",
-          "--top=", "--vpi=", "-W", "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=",
-          "--max-constexpr-depth=", "--max-constexpr-steps=", "--error-limit=", "--timescale="})
+    for (const std::string_view prefix : {"-I",
+                                          "-D",
+                                          "-G",
+                                          "-y",
+                                          "-L",
+                                          "--libdir=",
+                                          "--libmap=",
+                                          "--isystem=",
+                                          "--keywords=",
+                                          "--top=",
+                                          "--vpi=",
+                                          "--vpi-default=",
+                                          "-W",
+                                          "--compat=",
+                                          "--max-hierarchy-depth=",
+                                          "--max-generate-steps=",
+                                          "--max-constexpr-depth=",
+                                          "--max-constexpr-steps=",
+                                          "--error-limit=",
+                                          "--timescale="})
         if (arg.starts_with(prefix)) return true;
     return isSlangPlusOption(arg);
 }
@@ -785,6 +816,16 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.negativeTimingChecks = choice == "on";
+        } else if (arg.starts_with("--vpi-default=")) {
+            if (o.vpiDefault) {
+                report.error("--vpi-default may be specified only once");
+                return kExitInputError;
+            }
+            o.vpiDefault = vpiEdition(arg.substr(std::string_view("--vpi-default=").size()));
+            if (!o.vpiDefault) {
+                report.error("--vpi-default needs a VPI edition, e.g. 1364v2001 or 1800v2023");
+                return kExitInputError;
+            }
         } else if (arg == "--vpi-delays") {
             o.vpiDelays = true;
         } else if (arg.starts_with("--pulse-reject=") || arg.starts_with("--pulse-error=")) {
@@ -1839,6 +1880,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
 
 int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
         kirimasim::driver::DpiLibraries& dpi) {
+    if (o.vpiDefault) context.vpi().setDefaultEdition(*o.vpiDefault);
     if (!jointStartup(o)) {
         if (const int code = startVpi(context, o, report); code != kExitOk) return code;
     }

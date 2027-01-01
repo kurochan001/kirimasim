@@ -157,6 +157,43 @@ def version_cases(args, root, results):
         yield name, 'module top; endmodule\n', expected, plugin, ()
 
 
+def default_edition_cases(args, root, mode_source):
+    # 36.12.2.2. Exercise the same binary with each host default.
+    unbound = root / 'mode_default.vpi'
+    for edition, mode in zip(VERSIONS, (1, 2, 3, 4, 5, 0, 0, 0), strict=True):
+        kind = 36 if edition.startswith('1364') else 533
+        for tier in ('vm', 'native'):
+            yield (f'default_{edition}_{tier}', mode_source,
+                   f'mode {mode} module 1 net {kind} again {mode}\n', unbound,
+                   ('--tier=' + tier, '--vpi-default=' + edition))
+
+    # One memory seen by two clients. A compile-time binding wins even
+    # when it uses the same mode number as the implicit default (zero).
+    source = """module top;
+  reg [7:0] bank [0:3];
+  initial begin $open_view; $fixed_view; $open_view; end
+endmodule
+"""
+    probe = ROOT / 'tests/probes/vpi/default_edition.c'
+    floating = root / 'open.vpi'
+    build_plugin(args.cc, probe, floating, ['-DCLIENT="$open_view"'])
+    for host, fixed, first, second in [('1364v2001', '1800v2023', 2, 0),
+                                       ('1800v2017', '1364v1995', 0, 1)]:
+        bound = root / ('fixed_' + fixed + '.vpi')
+        build_plugin(args.cc, probe, bound, ['-DCLIENT="$fixed_view"', selector(fixed)])
+        starts = [f'start $open_view {first}\n', f'start $fixed_view {second}\n']
+        # 36.12.1. In 1364-1995 and 1364-2001 this memory is outside
+        # the reg array relation. Check both spellings of the type.
+        views = {0: '116 vpiRegArray 1', 1: '29 vpiMemory 0', 2: '29 vpiMemory 0'}
+        open_line = f'$open_view {first} {views[first]}\n'
+        fixed_line = f'$fixed_view {second} {views[second]}\n'
+        for index, (a, b) in enumerate(((floating, bound), (bound, floating))):
+            for tier in ('vm', 'native'):
+                yield (f'precedence_{host}_{index}_{tier}', source,
+                       starts[index] + starts[1-index] + open_line + fixed_line + open_line,
+                       b, ('--tier=' + tier, '--vpi=' + str(a), '--vpi-default=' + host))
+
+
 def interface_cases(args, root):
     # 36.12.1, Table 36-10, items 8 and 9. One declaration, its
     # specialization and a module use the same iteration selector.
@@ -307,6 +344,7 @@ endmodule
                 cases.append((label + '_' + tier, mode_source,
                               f'mode {mode} module 1 net {kind} again {mode}\n',
                               selected, ('--tier=' + tier,)))
+        cases.extend(default_edition_cases(args, root, mode_source))
         cases.extend(version_cases(args, root, results))
         cases.extend(interface_cases(args, root))
         for name,source,expected,selected,options in cases:
@@ -335,6 +373,10 @@ endmodule
         build_plugin(args.cc,loader_source,collision)
         design=root/'loader.sv';design.write_text('module top;endmodule\n')
         loader_cases=[
+            ('empty_edition', ['--vpi-default='], 2, '', 'needs a VPI edition'),
+            ('unknown_edition', ['--vpi-default=1364v2023'], 2, '', 'needs a VPI edition'),
+            ('repeated_edition', ['--vpi-default=1800v2023', '--vpi-default=1364v1995'],
+             2, '', 'only once'),
             ('startup_order',[*("--vpi="+str(p) for p in loader_plugins)],0,'A\nB\n',''),
             ('missing_plugin',['--vpi='+str(root/'missing.vpi')],2,'','cannot load VPI plugin'),
             ('empty_path',['--vpi='],2,'','nonempty path'),
