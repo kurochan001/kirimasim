@@ -298,7 +298,9 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Virtual interface iteration (36.12.1, Table 36-10, items 8 and 9, #478).** In 1800-2005 and 1800-2009 mode, an application can iterate over virtual interfaces on a class definition. In these modes the iteration yields `vpiRefObj` handles. In the current view a class definition has no such iteration, and a class typespec yields `vpiVirtualInterfaceVar` handles.
 
-**Compatibility mode (36.12.2.1, Annex M.2, #477).** `vpi_get(vpiCompatibilityMode, NULL)` reports the mode bound to the entry point. The IEEE 1364-1995, 1364-2001, 1364-2005, 1800-2005 and 1800-2009 entries return the corresponding `vpiMode` constant. The unversioned and 1800-2012 entries keep returning zero.
+**Compatibility mode (36.12.2.1, Annex M.2, #477).** `vpi_get(vpiCompatibilityMode, NULL)` reports the mode bound to the entry point. The IEEE 1364-1995, 1364-2001, 1364-2005, 1800-2005 and 1800-2009 entries return the corresponding `vpiMode` constant. The 1800-2012 and later entries return zero.
+
+**Default edition (36.12.2.2, #272).** Unversioned entries use the edition selected by [`--vpi-default`](CLI.md) from plugin startup through the end of the run. If omitted, it defaults to 1800-2023. Mode queries, type numbers and names, and iteration all use that edition. Calls bound at compile time keep their own edition regardless of plugin load order. The default belongs to the simulation context and is never stored in SIR.
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType`, `vpiFuncType`, `vpiAccessType`, `vpiDPICStr`, `vpiDefNetType`, `vpiUnconnDrive` and `vpiDefDelayMode`.
 

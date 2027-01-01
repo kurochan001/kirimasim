@@ -257,7 +257,9 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **仮想インターフェースの列挙（36.12.1、表 36-10 項目 8・9、#478）。** 1800-2005 と 1800-2009 ではクラス定義からも仮想インターフェースを列挙できる。この 2 版では列挙で `vpiRefObj` を返す。現行の扱いではクラス定義からの列挙はできず、クラスの型仕様から列挙すると `vpiVirtualInterfaceVar` を返す。
 
-**互換モード（36.12.2.1、附属書 M.2、#477）。** `vpi_get(vpiCompatibilityMode, NULL)` は呼び出した関数に結び付いた版を返す。IEEE 1364 の 1995・2001・2005 年版と IEEE 1800 の 2005・2009 年版では、対応する `vpiMode` 定数を返す。無指定と 1800-2012 の入口は従来どおり 0 を返す。
+**互換モード（36.12.2.1、附属書 M.2、#477）。** `vpi_get(vpiCompatibilityMode, NULL)` は呼び出した関数に結び付いた版を返す。IEEE 1364 の 1995・2001・2005 年版と IEEE 1800 の 2005・2009 年版では、対応する `vpiMode` 定数を返す。1800-2012 以降の入口は 0 を返す。
+
+**既定の互換版（36.12.2.2、#272）。** 版の付かない入口には起動時から実行終了まで [`--vpi-default`](CLI.ja.md) の版を適用する。省略時は 1800-2023 とする。互換モードの照会、型の番号と名前、オブジェクトの列挙は同じ版に従う。コンパイル時に版を指定した呼び出しは、プラグインの読み込み順にかかわらず、その版に従う。既定の版は実行環境ごとに保持し、SIR に保存しない。
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType`、`vpiAccessType`、`vpiDPICStr`、`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode` に定数の名前を返します。
 
