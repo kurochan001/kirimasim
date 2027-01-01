@@ -26,7 +26,8 @@ def matrix(exe, root):
         return p
 
     def read(args, code):
-        data = json.loads(path.read_text())
+        text = path.read_text()
+        data = json.loads(text)
         if data["stage"] == "simulation":
             places = data["error_places"]
             if places:
@@ -40,6 +41,8 @@ def matrix(exe, root):
         assert all(data["tool"][key] for key in ("version", "commit", "slang")), data
         assert data["files"]["coverage"] == []
         assert all(data["timing"][key] >= 0 for key in ("cpu_s", "wall_s"))
+        # The same form whatever C++ the simulator is built as.
+        assert re.search(r'"timing":\{"wall_s":\d+\.\d{6},"cpu_s":\d+\.\d{6}\}\}\n$', text), text
         assert not (root / "result.json.tmp").exists()
         return data
 

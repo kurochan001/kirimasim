@@ -3,6 +3,8 @@
 
 #include "result.h"
 
+#include <array>
+#include <charconv>
 #include <cstdarg>
 #include <cstdio>
 #include <filesystem>
@@ -18,6 +20,15 @@ std::string jsonText(std::string_view text) {
     std::string out;
     appendJsonString(out, text);
     return out;
+}
+
+// Seconds of the host with six decimals. std::to_string(double) gives these
+// in C++23, but the shortest form, such as 1e-05, in C++26 (P2587).
+std::string secondsJson(double seconds) {
+    std::array<char, 64> buf{};  // 64 bits of microseconds need 21
+    const auto r =
+        std::to_chars(buf.data(), buf.data() + buf.size(), seconds, std::chars_format::fixed, 6);
+    return std::string(buf.data(), r.ptr);
 }
 
 std::string timeJson(std::uint64_t ticks, int precision) {
@@ -221,8 +232,8 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
             appendJsonString(out, coverageFiles[i].sha256);
         }
     }
-    out += "]},\"timing\":{\"wall_s\":" + std::to_string(elapsed.count()) + ",\"cpu_s\":" +
-           std::to_string(static_cast<double>(std::clock() - cpuStart_) / CLOCKS_PER_SEC) + "}}\n";
+    out += "]},\"timing\":{\"wall_s\":" + secondsJson(elapsed.count()) + ",\"cpu_s\":" +
+           secondsJson(static_cast<double>(std::clock() - cpuStart_) / CLOCKS_PER_SEC) + "}}\n";
     if (writeReportFile(path, out)) return code;
     std::fprintf(stderr, "kirimasim: error: cannot write result file %s\n", path.c_str());
     return code ? code : 2;
