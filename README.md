@@ -306,8 +306,9 @@ The recorded dev run has **32,596 / 32,596 tests passing**, 0 skipped and 0 fail
 
 See the [December 21 checks on `main`](docs/VALIDATION.md#main-2026-12-21) and [open issues](docs/notes/composition-proposal.md#follow-up-work). External suites have separate totals.
 
-- [sv-tests](docs/VALIDATION_COUNTS.md) passed 276 of 344 tests on Linux (2026-12-26) and on macOS (2026-12-25).
-- The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.md) on 2026-12-17 (kirimasim `00e538d1`, suite `6be5a23`, DPI disabled) matched **2,277 of 2,826 expectations (80.6%)**, including 2,178 matching runs and 99 expected rejections. The suite attributed 314 mismatches to the library implementation and 65 to differences in interpretation. The 170 unsupported cases include 61 requiring DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
+- [sv-tests](docs/VALIDATION_COUNTS.md) passed 313 of 344 tests on both Linux and macOS (2026-12-28).
+- The [nightly run of kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/90687317447feb368224b81b82c3db3d04853a34), the project's own IEEE 1800-2023 suite, passed **22,857 of 22,951 tests (99.6%)** on 2027-01-01. Of the others, 67 are unsupported, 26 failed and one is a known difference. The run used suite `ecfba78` and kirimasim `cca53658`, which differs from 0.7.6 only in the version number.
+- The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/891c2f16d9dfebe103d3ee8f56681afae3fb5b9d/README.md) on 2026-12-31 (kirimasim `60bc8211`, suite `cc07bf6`, DPI disabled) matched **2,376 of 2,829 expectations (84.0%)**, including 2,277 matching runs and 99 expected rejections. The suite attributed 325 mismatches to the library implementation and 67 to differences in interpretation. The 61 unsupported cases all require DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
 
 Release has one additional default event-limit test. `tools/local_ci.py`
 runs dev/release/ASan/UBSan plus static rules, formatting and clang-tidy (LLVM 23)

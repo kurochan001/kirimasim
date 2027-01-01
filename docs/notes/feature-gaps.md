@@ -2,7 +2,61 @@
 
 [日本語](feature-gaps.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. kirimasim 0.7.2 (`67fd1147f`). This is a survey. The [order of work](#order-of-work) at the end was **approved on 2026-12-24**.
+Date: 2026-12-24. kirimasim 0.7.2 (`67fd1147f`). This is a survey, with an [update for 0.7.6](#update-0-7-6) first. The sections from the [summary](#summary) on keep the state of 2026-12-24. The [order of work](#order-of-work) at the end was **approved on 2026-12-24**.
+
+<a id="update-0-7-6"></a>
+
+## Update for 0.7.6 (2027-01-01)
+
+**36 tests** pass on another simulator and not on kirimasim, against 786 in the survey of 0.7.2. kirimasim now also matches the most expectations of the UVM suite.
+
+| Simulator | Passes, of 22,951 | Passes where kirimasim does not: survey → now | kirimasim passes where it does not |
+| --- | ---: | ---: | ---: |
+| kirimasim | 22,857 | — | — |
+| Lyra `83528170` | 20,162 | 521 → 16 | 2,711 |
+| Xezim 0.12.0 `aeb82d38` | 18,551 | 440 → 24 | 4,330 |
+| Icarus Verilog 14.0 devel `3d9bdcc` | 13,103 | 115 → 6 | 9,760 |
+| Verilator 5.055 devel `fbe7eba7` | 11,898 | 223 → 14 | 10,973 |
+
+These are the results of the [nightly run of 2027-01-01](https://github.com/kurochan001/kirimasim-tests/tree/90687317447feb368224b81b82c3db3d04853a34) on Linux, with suite `ecfba78`. It ran kirimasim `cca53658`, which differs from 0.7.6 only in the version number. The suite has 49 more tests than in the survey, and the other simulators are newer too.
+
+### The 36 tests
+
+| Topic | Tests | Passed by |
+| --- | ---: | --- |
+| VPI: data that an application keeps in the files of `$save` and `$restart` | 6 | Xezim |
+| `always_comb` and `always_latch` that depend on queues and dynamic arrays | 4 | Verilator, Lyra, Xezim |
+| Library map files and the order of libraries. kirimasim has `--libmap` and `-L` since 0.7.6, but the suite's runner does not pass them yet | 4 | Verilator, Xezim |
+| Macros and declarations of `svdpi.h` and `vpi_user.h` | 4 | Verilator, Lyra |
+| Covergroups: some functions and set expressions in bins, and one illegal call to reject | 3 | Each of the four, one or two |
+| `real` random variables | 2 | Xezim |
+| `iff` with a function that has side effects | 2 | Icarus Verilog, Lyra, Xezim |
+| Selects of `vectored` nets | 2 | Icarus Verilog, Verilator, Xezim |
+| One test each: names joined by `alias`, `force` through a `ref static` argument, extra conditions of `$setuphold`, an empty SDF configuration file, qualifiers of class items, event controls on handles, a DPI-C function that acknowledges `disable`, `$fread` into a dynamic selection, and `$simtime` of Icarus Verilog | 9 | One to three of them |
+
+### UVM results of 0.7.6
+
+| Simulator | Measured | Matches | Share |
+| --- | --- | ---: | ---: |
+| kirimasim `60bc8211` | 2026-12-31 | 2,376 | 84.0% |
+| Lyra `3bdf49ae` | 2026-12-31 | 2,367 | 83.7% |
+| Verilator 5.054 | 2026-12-31 | 2,351 | 83.3% |
+| Xezim 0.12.0 `aeb82d38` | 2026-12-31 | 2,296 | 81.2% |
+| iverilog-uvm `d199cc16` | 2026-12-31 | 2,254 | 79.7% |
+
+The [results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/891c2f16d9dfebe103d3ee8f56681afae3fb5b9d/README.md) use UVM 2020.3.2 without DPI. The suite commits differ, so small differences mean little. None of the [three forms](#uvm) stops a test of kirimasim any more: its 61 unsupported tests all need DPI.
+
+### Tool features of 0.7.6
+
+| Feature | State |
+| --- | --- |
+| Override a top-level parameter | `-GW=5`, since 0.7.3 |
+| Extended VCD | `$dumpports`, since 0.7.4 |
+| Read files under older keywords | `--keywords=1364-2005+*.v`, since 0.7.6 |
+| Stop a run, look at it and go on | In part, since 0.7.6: `--stop=suspend` stops at `$stop` and goes on with `continue`, but shows no values |
+| Save and restore, UPF, SAIF, a standalone executable, SystemC, `$deposit` | Not available |
+
+One CoreMark iteration on Ibex took 1.44 s with native two-state kirimasim 0.7.5 and 0.11 s with Verilator 5.054 ([results](../BENCHMARKS.md#ibex-0-7-5)).
 
 ## Summary
 
