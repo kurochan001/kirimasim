@@ -13,6 +13,7 @@
  *             whether its full name leads to it, and the first port that takes the same one
  * $port_names the full name of each port and whether both relations give its instance
  * $owners     the owner of each argument, its matching declaration and the ports below it
+ * $indexed    whether the actual of a ref formal is the element found by its indices
  * $bindings   the references in a call, their actuals and their declarations
  * $argument   its argument, before and after it writes 9 to it
  * $watch      the element 1 of the port `a` of an instance, a value written to the port `r`, and
@@ -221,6 +222,30 @@ static PLI_INT32 directions(PLI_BYTE8* data) {
     }
     return 0;
 }
+static PLI_INT32 indexed(PLI_BYTE8* data) {
+    vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL)), one;
+    vpiHandle arg = vpi_scan(args), actual = vpi_handle(vpiActual, arg), expected;
+    s_vpi_value value = {vpiStringVal, {0}};
+    (void)data;
+    vpi_get_value(vpi_scan(args), &value);
+    expected = vpi_handle_by_name(value.value.str, NULL);
+    while ((one = vpi_scan(args))) {
+        value.format = vpiIntVal;
+        vpi_get_value(one, &value);
+        expected = vpi_handle_by_index(expected, value.value.integer);
+    }
+    put(vpi_get_str(vpiType, arg));
+    full_name(actual);
+    vpi_printf("%s same %d\n", line, actual && expected && vpi_compare_objects(actual, expected));
+    line[0] = 0;
+    if (actual) {
+        value.format = vpiIntVal;
+        vpi_get_value(actual, &value);
+        ++value.value.integer;
+        vpi_put_value(actual, &value, NULL, vpiNoDelay);
+    }
+    return 0;
+}
 static PLI_INT32 bindings(PLI_BYTE8* data) {
     vpiHandle args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL)), arg;
     (void)data;
@@ -339,6 +364,7 @@ static void start(void) {
     task("$argument", argument, NULL);
     task("$owners", owners, NULL);
     task("$bindings", bindings, NULL);
+    task("$indexed", indexed, NULL);
     task("$directions", directions, NULL);
 }
 void (*vlog_startup_routines[])(void) = {start, 0};

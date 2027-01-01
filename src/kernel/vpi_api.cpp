@@ -16,6 +16,7 @@
 #include <new>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace {
 using Host = kirimasim::kernel::Vpi::Impl;
@@ -1968,18 +1969,45 @@ bool sameStorage(const Binding& a, const Binding& b) {
     if (a.sameActivation) return a.sameActivation(a, b);
     return a.first == b.first && a.second == b.second && a.generation == b.generation;
 }
-// 37.15: a formal has no fixed actual. Only the active call can supply
-// it, and only if the binding identifies the entire declared variable.
+// Invert the element offset in declaration order (37.15, 38.19). Go
+// through the usual selection so the handle has the same name and parent.
+vpiHandle boundElement(vpiHandle whole, const VpiObjectInfo& array, const Binding& binding) {
+    const auto& base = array.binding;
+    if (!base.isSlot || array.overlaid || !array.steps.empty() ||
+        binding.slot.slot != base.slot.slot || binding.slot.elem < base.slot.elem)
+        return nullptr;
+    std::uint64_t offset = binding.slot.elem - base.slot.elem;
+    std::vector<PLI_INT32> indices(array.dimensions.size());
+    for (auto i = indices.size(); i != 0; --i) {
+        const auto [left, right] = array.dimensions[i - 1];
+        if (!std::in_range<PLI_INT32>(left) || !std::in_range<PLI_INT32>(right)) return nullptr;
+        const auto size = static_cast<std::uint64_t>(std::abs(right - left)) + 1;
+        const auto step = static_cast<std::int64_t>(offset % size);
+        indices[i - 1] = static_cast<PLI_INT32>(left <= right ? left + step : left - step);
+        offset /= size;
+    }
+    if (offset != 0) return nullptr;
+    return vpi_handle_by_multi_index(whole, static_cast<PLI_INT32>(indices.size()), indices.data());
+}
+// 37.15: only the active call can supply a formal's actual, and only
+// if the binding identifies a whole variable or a whole array element.
 vpiHandle boundActual(Host& host, const Host::Object& object) {
     const auto* source = host.modelOf(object);
     if (!source || source->type != vpiRefObj) return nullptr;
     const auto* arg = host.argument(object, true);
     if (!arg || !arg->binding.isSlot) return nullptr;
     auto* target = namedObject(host, arg->name);
+    if (!target) return nullptr;
+    auto actual = reinterpret_cast<vpiHandle>(target);
+    if (!target->info.dimensions.empty()) {
+        actual = boundElement(actual, target->info, arg->binding);
+        if (!actual) return nullptr;
+        target = host.get(actual);
+    }
     if (!target || !target->info.dimensions.empty() ||
         !sameStorage(arg->binding, target->info.binding))
         return nullptr;
-    return reinterpret_cast<vpiHandle>(target);
+    return actual;
 }
 bool sameObject(const VpiObjectInfo& a, const VpiObjectInfo& b) {
     if (a.steps != b.steps || a.type != b.type) return false;

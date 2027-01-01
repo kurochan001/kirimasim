@@ -279,6 +279,26 @@ module top; middle u(); endmodule
                   f"declared - value {value}" for name, value in actuals] + ["4 16 42"]
 
 
+def indexed_formals():
+    """37.15, 38.19: use the current binding for ascending and descending ranges."""
+    text = """module top;
+  int n = 10, words[2] = '{20, 30}, grid[5:4][-2:0], i = 1;
+  task automatic bump(ref int x, input int row, input int col);
+    if (row == -1) $indexed(x, "top.n");
+    else if (row == 0) $indexed(x, "top.words", col);
+    else $indexed(x, "top.grid", row, col);
+  endtask
+  initial begin
+    bump(n, -1, 0); bump(words[0], 0, 0); bump(words[i], 0, i); bump(n, -1, 0);
+    bump(grid[5][-2], 5, -2); bump(grid[4][-i], 4, -i); bump(grid[4][-1], 4, -1);
+    $display("%0d %0d %0d %0d %0d", n, words[0], words[1], grid[5][-2], grid[4][-1]);
+  end
+endmodule
+"""
+    names = ["n", "words[0]", "words[1]", "n", "grid[5][-2]", "grid[4][-1]", "grid[4][-1]"]
+    return text, [f"vpiRefObj top.{name} same 1" for name in names] + ["12 21 31 1 2"]
+
+
 def directions(routine, explicit):
     # 37.13, details 1 and 3. The direction of an I/O declaration can
     # differ from the argument passing mode of a virtual interface.
@@ -326,7 +346,7 @@ if __name__ == "__main__":
     sys.exit(vpi_designs.main(__doc__, "references", {
         "ports": ports(), "parts": parts(), "uses": uses(), "interfaces": interfaces(),
         "arrays": arrays(), "port_names": port_names(),
-        "values": values(), "arguments": arguments(),
+        "values": values(), "arguments": arguments(), "indexed_formals": indexed_formals(),
         **{f"directions_{routine}_{explicit}": directions(routine, explicit)
            for routine in ("task", "function") for explicit in (False, True)},
         **{f"signals_{view}": signals(view) for view in ("bus", "interface", "bus.read")},

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- When a task or function receives a fixed-size unpacked array element by `ref`, `vpiActual` on the argument of a running VPI call returns that element (#480).
+
 ### Changed
 
 - Building and testing now require Python 3.12 or later, up from 3.10 (#483).
