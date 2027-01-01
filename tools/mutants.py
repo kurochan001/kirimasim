@@ -13917,6 +13917,28 @@ def descendants(root: int) -> list[tuple[int, int, str]]:
     return found
 
 
+def rss_limit_mib(command: str, default: int) -> int:
+    """Keep the same per-process limits for the baseline and the mutations."""
+    limit = max([default] + [mib for text, mib in LARGE_TESTS_MIB.items() if text in command])
+    # In dev on macOS (2027-01-01) the cross reached 4,598 MiB and the
+    # index limit case 1,554 MiB. Nightly on Linux also stopped ld while
+    # lib-create linked the debug archives. Only these processes need more.
+    args = command.split()
+    if not args:
+        return limit
+    program = os.path.basename(args[0])
+    if program == "kirimasim":
+        if ("--coverage=cross_set_elements.json" in args
+                and args[-1] in ("cross_set_elements.sv", "--load-sir=cross_set_elements.sir")):
+            return max(limit, 6144)
+        if args[-1] == "random_index_limit.sv":
+            return max(limit, 2048)
+    if (program in ("ld", "ld.bfd", "ld.lld") and "/.lib-create-" in command
+            and any(arg.endswith("/libkirimasim_embed.a") for arg in args)):
+        return max(limit, 2048)
+    return limit
+
+
 def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
               output: list[str] | None = None) -> tuple[int, set[str], list[str]]:
     """The exit code of ctest, the names of the tests it skipped, and those
@@ -13935,9 +13957,7 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
         def watch() -> None:
             while not done.wait(0.2):
                 for pid, kib, command in descendants(p.pid):
-                    bounds[pid] = max([bounds.get(pid, max_rss_mib)] +
-                                      [mib for text, mib in LARGE_TESTS_MIB.items()
-                                       if text in command])
+                    bounds[pid] = rss_limit_mib(command, bounds.get(pid, max_rss_mib))
                     if kib > bounds[pid] * 1024 and pid not in stopped:
                         with contextlib.suppress(ProcessLookupError):
                             os.kill(pid, signal.SIGKILL)
@@ -13953,8 +13973,8 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
         finally:
             done.set()
             watcher.join()
-    for line in stopped.values():
-        print(f"stopped above {max_rss_mib} MiB: {line}")
+    for pid, line in stopped.items():
+        print(f"stopped above {bounds[pid]} MiB: {line}")
     if output is not None:
         output.append(out)
     skipped = set(re.findall(r"Test +#\d+: (\S+) \.*\*+Skipped", out))

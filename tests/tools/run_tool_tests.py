@@ -1309,6 +1309,30 @@ def mutant_memory_bound() -> None:
     spec = importlib.util.spec_from_file_location("mutants_memory", TOOLS / "mutants.py")
     runner = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runner)
+    # A generic t.sv or an unrelated link still gets the ordinary bound.
+    driver = "/build/dev/src/driver/kirimasim"
+    archive = "build/dev/src/embed/libkirimasim_embed.a"
+    link = "/usr/bin/ld -shared -o out/.lib-create-xyz/libdut.so"
+    cross = f"{driver} --coverage=cross_set_elements.json"
+    for command, want in [
+            (f"{cross} --tier=vm cross_set_elements.sv", 6144),
+            (f"{cross} --tier=native cross_set_elements.sv", 6144),
+            (f"{cross} --load-sir=cross_set_elements.sir", 6144),
+            (f"{driver} --dump-sir=1 cross_set_elements.sv", 1024),
+            (f"{cross} --tier=vm unrelated.sv", 1024),
+            (f"{driver} --tier=native random_index_limit.sv", 2048),
+            (f"{link} {archive}", 2048),
+            (f"{driver} --tier=vm t.sv", 1024),
+            (f"{driver} --tier=vm not_cross_set_elements.sv", 1024),
+            ("python3 random_index_limit.sv", 1024),
+            (f"{link} libother.a", 1024),
+            (f"/usr/bin/ld {archive}", 1024),
+            ("", 1024)]:
+        got = runner.rss_limit_mib(command, runner.MAX_TEST_RSS_MIB)
+        if got != want:
+            failures.append(f"mutants: {command!r} has bound {got} MiB, expected {want}")
+    if runner.rss_limit_mib("", 6144) != 6144:
+        failures.append("mutants: lost a process's bound when its command line disappeared")
     for name, mib, seconds, want_stopped in [("below", 8, 1, False), ("above", 256, 60, True)]:
         test = [sys.executable, "-c",
                 f"import time; b = b'x' * ({mib} << 20); time.sleep({seconds})"]

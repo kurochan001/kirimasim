@@ -394,9 +394,11 @@ def by_hand(args, case):
     name, text, want, code = case
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        (folder / 't.sv').write_text(text, encoding='utf-8')
+        # Give this large design its own name for the memory guard in mutants.py.
+        source = 'random_index_limit.sv' if name == 'too many elements' else 't.sv'
+        (folder / source).write_text(text, encoding='utf-8')
         for tier in ('vm', 'native'):
-            done = subprocess.run([args.kirimasim, f'--tier={tier}', 't.sv'], cwd=folder,
+            done = subprocess.run([args.kirimasim, f'--tier={tier}', source], cwd=folder,
                                   capture_output=True, text=True, check=False, timeout=240)
             got = done.stdout.splitlines()
             # Each error without its place in the design and its option.
