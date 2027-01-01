@@ -389,6 +389,8 @@ python3 share/kirimasim/tools/merge_coverage.py -o merged.json seed-11.json seed
 [リファレンスマニュアル](REFERENCE_MANUAL.ja.md)、[VPI_SPEC](spec/VPI_SPEC.ja.md)、
 [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)の後回しにした形を参照してください。
 
+プラグインのビルド時に VPI の版を指定しなかった場合は、たとえば `--vpi-default=1364v2001` で IEEE 1364-2001 の互換モードを選べます。省略時は IEEE 1800-2023 です。ビルド時に版を指定したプラグインは、同時に読み込んでもその版で動作します。[指定できる版](spec/CLI.ja.md)を参照してください。
+
 ### VPI プラグインから配列を読む
 
 `vpi_get_value_array` は、静的な変数の配列やネットの配列から、複数の要素を 1 回の呼び出しで読みます。`vpi_put_value_array` は、複数の要素を 1 回で書き換えます。次のプラグインは、`int bank[2:1][0:2]` の要素を 4 つ読み、1 つを書き換えます。

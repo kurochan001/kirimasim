@@ -393,6 +393,8 @@ values, delay modes and callbacks that cocotb uses, and `-sv_lib` loads DPI-C li
 see the [reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports), [VPI_SPEC](spec/VPI_SPEC.md)
 and the forms left for later in the [P5 exit record](notes/p5-exit.md#left-for-later).
 
+For a plugin built without a VPI edition, use e.g. `--vpi-default=1364v2001` to select IEEE 1364-2001 compatibility. The default is IEEE 1800-2023. Plugins built for a specific edition keep that edition even in the same run. See [available editions](spec/CLI.md).
+
 ### Read an array from a VPI plugin
 
 `vpi_get_value_array` reads several elements of a static variable array or a net array in one call. `vpi_put_value_array` writes several elements at once. This plugin reads four elements of `int bank[2:1][0:2]` and then changes one:
