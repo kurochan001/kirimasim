@@ -2,7 +2,7 @@
 
 [English](PROJECT_SIZE.md) · 英語版が正本です。
 
-0.7.4 の直前の `main`（[`26cec9ced4f6`](https://github.com/kurochan001/kirimasim/commit/26cec9ced4f679e2b257c6f194108edd1fb705a6)）を 2026-12-26 に集計しました。[前回の 0.6.2 の後の記録](https://github.com/kurochan001/kirimasim/blob/26cec9ced4f6/docs/PROJECT_SIZE.ja.md)
+0.7.6 のコミット（[`52ed108f77e2`](https://github.com/kurochan001/kirimasim/commit/52ed108f77e2)）を 2027-01-01 に集計しました。[前回の 0.7.4 の直前の記録](https://github.com/kurochan001/kirimasim/blob/52ed108f77e2/docs/PROJECT_SIZE.ja.md)
 
 ## ライブラリごとの C++ のソース
 
@@ -11,39 +11,39 @@
 
 | ライブラリ | ファイル | 行数 | 空行を除く行数 |
 | --- | ---: | ---: | ---: |
-| kernel | 198 | 59,019 | 56,410 |
-| front | 83 | 55,507 | 53,525 |
-| vm | 34 | 22,617 | 22,026 |
-| sir | 57 | 18,100 | 17,357 |
+| kernel | 200 | 60,976 | 58,261 |
+| front | 102 | 63,253 | 60,823 |
+| vm | 46 | 27,517 | 26,688 |
+| sir | 62 | 21,393 | 20,522 |
 | valsem | 22 | 2,259 | 2,015 |
-| driver | 32 | 4,848 | 4,627 |
-| analysis | 13 | 1,592 | 1,497 |
-| codegen | 8 | 4,430 | 4,317 |
-| solver_adapter | 2 | 389 | 357 |
-| embed | 10 | 2,048 | 1,886 |
+| driver | 36 | 5,537 | 5,262 |
+| analysis | 13 | 1,599 | 1,504 |
+| codegen | 8 | 4,432 | 4,319 |
+| solver_adapter | 2 | 415 | 383 |
+| embed | 10 | 2,050 | 1,888 |
 | introspect | 8 | 4,026 | 3,797 |
-| targets | 2 | 756 | 702 |
+| targets | 2 | 872 | 813 |
 | 共用ヘッダー（`src/` 直下） | 2 | 91 | 84 |
-| **合計** | **471** | **175,682** | **168,600** |
+| **合計** | **513** | **194,420** | **186,359** |
 
 ## テスト・道具・文書
 
 | 種類 | ファイル | 行数 |
 | --- | ---: | ---: |
-| 単体テスト（C++、`tests/unit/`） | 147 | 70,315 |
-| スイート（`tests/suite/**/*.sv`） | 26,333 | 1,571,018 |
-| スイートの期待出力 | 25,099 | 263,377 |
-| テストスクリプト（Python、`tests/`） | 228 | 50,331 |
-| ツール（Python、`tools/`） | 566 | 150,401 |
-| 英語文書（`docs/`） | 435 | 68,713 |
-| 日本語文書（`docs/`） | 427 | 60,843 |
-| 仕様書、日英（`docs/spec/`） | 36 | 19,928 |
+| 単体テスト（C++、`tests/unit/`） | 153 | 74,279 |
+| スイート（`tests/suite/**/*.sv`） | 29,694 | 1,822,808 |
+| スイートの期待出力 | 28,272 | 306,679 |
+| テストスクリプト（Python、`tests/`） | 273 | 62,328 |
+| ツール（Python、`tools/`） | 623 | 167,964 |
+| 英語文書（`docs/`） | 442 | 70,421 |
+| 日本語文書（`docs/`） | 434 | 62,502 |
+| 仕様書、日英（`docs/spec/`） | 36 | 20,618 |
 
-テストジェネレータは 508 本、Git の追跡ファイルは 55,902 件です。履歴は 3,531 コミットで、最初は 2026-10-14 です。
+テストジェネレータは 564 本、Git の追跡ファイルは 62,684 件です。履歴は 3,817 コミットで、最初は 2026-10-14 です。
 
 ## このコミットでの状態
 
-P0 から P7、P15、P16 が完了しています（[状態](../README.ja.md#現在の状態)）。macOS で dev の 29,050 本と release の 29,051 本に全部合格しました。[テストの本数](VALIDATION_COUNTS.ja.md)
+P0 から P7、P15、P16 が完了しています（[状態](../README.ja.md#現在の状態)）。macOS で dev の 32,596 本と release の 32,597 本に全部合格しました。[テストの本数](VALIDATION_COUNTS.ja.md)
 
 ## 数えないもの
 
@@ -58,10 +58,10 @@ Git が追跡していないファイル、ビルド時に取得する依存の�
 python3 tools/project_size.py
 ```
 
-表を再現するには更新後の集計ツールを記録時の版に対して使います。その版のツールは `targets` を認識できません。リポジトリ直下で、未使用の作業ツリーのパスを選んで実行します。
+表を再現するには、記録時の版の集計ツールを使います。リポジトリ直下で、未使用の作業ツリーのパスを選んで実行します。
 
 ```sh
-git worktree add --detach ../kirimasim-size-26cec9ce 26cec9ced4f6
-(cd ../kirimasim-size-26cec9ce/tools && python3 -) < tools/project_size.py
-git worktree remove ../kirimasim-size-26cec9ce
+git worktree add --detach ../kirimasim-size-52ed108f 52ed108f77e2
+(cd ../kirimasim-size-52ed108f && python3 -B tools/project_size.py)
+git worktree remove ../kirimasim-size-52ed108f
 ```
