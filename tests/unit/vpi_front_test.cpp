@@ -1495,9 +1495,9 @@ TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
         if (name == "top.w")
             EXPECT_TRUE(errors.empty()) << name;
         else
-            EXPECT_TRUE(std::ranges::contains(errors, "only a net takes its value through a port",
-                                              &s::VerifyError::message))
-                << name;
+            EXPECT_TRUE(std::ranges::any_of(errors, [](const auto& error) {
+                return error.message == "only a net takes its value through a port";
+            })) << name;
     }
 }
 
