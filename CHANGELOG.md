@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Fork branches now reuse process frames with less setup and skip cleanup for inactive monitors (#241).
 - Building and testing now require Python 3.12 or later, up from 3.10 (#483).
 - Updated libffi for DPI-C from 3.8.2 to 3.8.3 (#484).
 
