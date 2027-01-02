@@ -11,7 +11,7 @@ renderer, external fonts or scripts.
   of the phase in progress, at the top of the [README](../../README.md).
 - [Time of five test benches](p18-m0-shares.svg): the parts of the run on the
   interpreter tier, in the [P18 M0 measurements](../notes/native-testbench-m0-measurements.md).
-- [Related repositories](related-repositories.svg): the 21 repositories that
+- [Related repositories](related-repositories.svg): the 22 repositories that
   kirima-meta manages and how they connect, in the [README](../../README.md#related-repositories).
   It is taken from kirima-meta.
 - [Debugging stages](debugging-stages.svg): the checks and diagnostic branches

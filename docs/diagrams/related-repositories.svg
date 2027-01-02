@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1028" viewBox="0 0 1240 1028" role="img" aria-labelledby="title description" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
-  <!-- Taken from kirima-meta docs/diagrams/related-repositories.en.svg at 4bb1ab3, which adapted this file at 2fc029a5 and redrew it for the 21 repositories of its manifest.toml. -->
+  <!-- Taken from kirima-meta docs/diagrams/related-repositories.en.svg at b591180, which adapted this file at 2fc029a5 and redrew it for the 22 repositories of its manifest.toml. -->
   <title id="title">kirima suite overview</title>
-  <desc id="description">kirima-meta manages revisions, base clones, builds and cross-repository reviews for the 21 repositories inside the teal outline. At the upper left, kirima-lint uses slang to check RTL and testbenches. kirimasim, in the center, uses kurochan001/slang as its front end. The four test, example and benchmark repositories on the left and kirimasim-regress run kirimasim. kirima-uvm is compared with the official library through kirimasim-uvm-tests. In the formal verification group on the right, kirimasim-formal-native uses the same slang fork, and kirimasim-formal-tests checks both checkers against shared expected results and replays counterexamples in kirimasim. kirimasim-unr asks both checkers for witnesses and proofs and reads the result and coverage files of kirimasim. kirima-db make reads a single kirimasim run. kirima-db regress reads kirimasim-regress results and creates one database per attempt. kirima-db formal imports saved results from the formal checkers and kirimasim-unr. Below, kirimasim loads kirimasim-ams through VPI, and kirimasim-ams calls the C API of kirimaspice. Integration with kirimasim-fmi is planned. kirimasim-uvm-template and kirimasim-vscode use the tools above together. kirimasim-vscode and kirimasim-uvm-builder, which builds UVM project kits in the browser, create projects from kirimasim-uvm-template. At the bottom, kirimasim-uvm-ddr is a UVM project created from the template. It verifies a DDR4 memory controller with an AXI4 port to assess the kirimasim tools in practice and uncover bugs, missing features and performance issues. Upstream slang and InFormal are outside the managed scope.</desc>
+  <desc id="description">kirima-meta manages revisions, base clones, builds and cross-repository reviews for the 22 repositories inside the teal outline. At the upper left, kirima-lint uses slang to check RTL and testbenches. kirimasim, in the center, uses kurochan001/slang as its front end. The four test, example and benchmark repositories on the left and kirimasim-regress run kirimasim. kirima-uvm is compared with the official library through kirimasim-uvm-tests. In the formal verification group on the right, kirimasim-formal-native uses the same slang fork, and kirimasim-formal-tests checks both checkers against shared expected results and replays counterexamples in kirimasim. kirimasim-unr asks both checkers for witnesses and proofs and reads the result and coverage files of kirimasim. kirima-db make reads a single kirimasim run. kirima-db regress reads kirimasim-regress results and creates one database per attempt. kirima-db formal imports saved results from the formal checkers and kirimasim-unr. Below, kirimasim loads kirimasim-ams through VPI, and kirimasim-ams calls the C API of kirimaspice. Integration with kirimasim-fmi is planned. kirimasim-uvm-template and kirimasim-vscode use the tools above together. kirimasim-vscode and kirimasim-uvm-builder, which builds UVM project kits in the browser, create projects from kirimasim-uvm-template. At the bottom, kirimasim-uvm-ddr is a UVM project created from the template. It verifies a DDR4 memory controller with an AXI4 port to assess the kirimasim tools in practice and uncover bugs, missing features and performance issues. To its right, kirimasim-riscv-soc is another practical evaluation example. It runs FreeRTOS, xv6 and Linux on Ibex and CVA6 SoCs in kirimasim and does not use the template. Upstream slang and InFormal are outside the managed scope.</desc>
   <style>
     text { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", sans-serif; fill: #152a37; }
     .heading { font-size: 26px; font-weight: 700; }
@@ -38,7 +38,7 @@
   <text x="35" y="70" class="note">Arrows point from a user or runner to what it uses. The teal outline shows the repositories managed by kirima-meta.</text>
 
   <rect x="16" y="196" width="1208" height="816" rx="16" fill="#f6fbfa" stroke="#6aa398" stroke-width="1.8"/>
-  <text x="35" y="221" class="group-label management">21 managed repositories</text>
+  <text x="35" y="221" class="group-label management">22 managed repositories</text>
   <rect x="35" y="90" width="320" height="78" rx="12" fill="#e1f2ee" stroke="#388475" stroke-width="1.8"/>
   <text x="195" y="117" class="label mid management">kirima-meta</text>
   <text x="195" y="137" class="detail mid">Revisions, sync and builds,</text>
@@ -69,7 +69,7 @@
   <rect x="885" y="582" width="320" height="190" rx="12" class="group"/>
   <text x="897" y="603" class="group-label">Coverage and run databases</text>
   <rect x="35" y="794" width="1170" height="202" rx="12" class="group"/>
-  <text x="47" y="815" class="group-label">Verification environment, editor and example project (use the tools above together)</text>
+  <text x="47" y="815" class="group-label">Verification environment, editor and example projects (use the tools above)</text>
 
   <path class="link fork" d="M620 240 L620 170"/>
   <path class="head" d="M615 170 H625 L620 161 Z"/>
@@ -189,7 +189,10 @@
   <rect x="877" y="826" width="316" height="60" rx="12" class="env"/>
   <text x="1035" y="852.98" class="label mid">kirimasim-vscode</text>
   <text x="1035" y="870.7" class="detail mid">VS Code extension to run and compare</text>
-  <rect x="180" y="924" width="880" height="60" rx="12" class="tests"/>
+  <rect x="457" y="924" width="326" height="60" rx="12" class="tests"/>
   <text x="620" y="950.98" class="label mid">kirimasim-uvm-ddr</text>
-  <text x="620" y="968.7" class="detail mid">UVM verification of a DDR4 controller with an AXI4 port reveals gaps and performance issues in the kirimasim tools</text>
+  <text x="620" y="968.7" class="detail mid">UVM verification of a DDR4 controller</text>
+  <rect x="877" y="924" width="316" height="60" rx="12" class="tests"/>
+  <text x="1035" y="950.98" class="label mid">kirimasim-riscv-soc</text>
+  <text x="1035" y="968.7" class="detail mid">FreeRTOS, xv6 and Linux on RISC-V</text>
 </svg>

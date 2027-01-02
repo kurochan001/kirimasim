@@ -82,15 +82,15 @@ describes the motivation and approach to AI-assisted development.
 
 ## Related repositories
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across 21 repositories, including kirimasim.
+[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across 22 repositories, including kirimasim.
 To use kirimasim on its own, follow the [build instructions](#building) in this repository.
 
-To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync --locked` from the root of kirima-meta.
-[Baseline `2027.01.0`](https://github.com/kurochan001/kirima-meta/blob/4bb1ab3535e875f4c36bc4b27648167046c77111/manifest.lock.json) records all 21 and awaits integration testing.
+To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync --locked --ref kirimasim-riscv-soc=origin/main` from the root of kirima-meta.
+[Baseline `2027.01.0`](https://github.com/kurochan001/kirima-meta/blob/4bb1ab3535e875f4c36bc4b27648167046c77111/manifest.lock.json) records 21 of them and awaits integration testing. kirimasim-riscv-soc, added on 2027-01-02, will join the next baseline, so `--ref` fetches its latest `main`.
 The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/docs/repositories.en.md) lists the stage of each repository and the file formats they exchange.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![The teal outline contains the 21 repositories managed by kirima-meta. kirimasim, in the center, uses the slang fork as its front end, and kirima-lint checks RTL and testbenches with the same fork. The tests, RTL examples and benchmarks, and kirimasim-regress, run kirimasim, and kirima-uvm is compared with the official library through kirimasim-uvm-tests. On the right, kirimasim-formal-tests checks the two formal checkers against shared expectations and replays counterexamples in kirimasim, and kirimasim-unr uses both checkers and reads the result and coverage files of kirimasim. kirima-db stores the results of runs, regressions, formal checks and kirimasim-unr. Below, kirimasim loads kirimasim-ams through VPI, which calls the C API of kirimaspice; FMI integration is planned. kirimasim-vscode and kirimasim-uvm-builder create projects from kirimasim-uvm-template, and kirimasim-uvm-ddr was made from it. Upstream slang and InFormal are outside the outline.](docs/diagrams/related-repositories.svg)
+![The teal outline contains the 22 repositories managed by kirima-meta. kirimasim, in the center, uses the slang fork as its front end, and kirima-lint checks RTL and testbenches with the same fork. The tests, RTL examples and benchmarks, and kirimasim-regress, run kirimasim, and kirima-uvm is compared with the official library through kirimasim-uvm-tests. On the right, kirimasim-formal-tests checks the two formal checkers against shared expectations and replays counterexamples in kirimasim, and kirimasim-unr uses both checkers and reads the result and coverage files of kirimasim. kirima-db stores the results of runs, regressions, formal checks and kirimasim-unr. Below, kirimasim loads kirimasim-ams through VPI, which calls the C API of kirimaspice; FMI integration is planned. kirimasim-vscode and kirimasim-uvm-builder create projects from kirimasim-uvm-template, and kirimasim-uvm-ddr was made from it. Beside it, kirimasim-riscv-soc runs FreeRTOS, xv6 and Linux on RISC-V SoCs in kirimasim, without the template. Upstream slang and InFormal are outside the outline.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Measures simulator speed and memory use on the same designs | In Ubuntu CI, kirimasim, Icarus Verilog and Verilator produced matching Ibex output. See [performance measurements](docs/BENCHMARKS.md) for existing speed comparisons |
 
-`kirima-meta` also manages these ten repositories for static checks, formal verification, stored results, VS Code and UVM.
+`kirima-meta` also manages these eleven repositories for static checks, formal verification, stored results, VS Code, UVM and RISC-V SoCs.
 
 | Repository | Role |
 | --- | --- |
@@ -119,6 +119,7 @@ The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/
 | [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | A template of a UVM verification environment for blocks of an SoC, from the verification plan to sign-off, using kirimasim and the tools around it. The environment of its example design, a small DMA engine, runs on the pinned kirimasim 0.7.4. The current version is the 0.0.0 prerelease. |
 | [kirimasim-uvm-builder](https://github.com/kurochan001/kirimasim-uvm-builder) | An offline page that builds a UVM project kit in the browser alone: a ZIP with example RTL, a self-checking UVM test, VS Code tasks and a run guide. It creates projects from kirimasim-uvm-template, and its CI uses the kirimasim 0.7.1 release. |
 | [kirimasim-uvm-ddr](https://github.com/kurochan001/kirimasim-uvm-ddr) | A UVM environment for a DDR4 memory controller with an AXI4 port. It was made from kirimasim-uvm-template to find what the kirimasim tools lack in realistic work, and is in progress on the pinned kirimasim 0.7.5. |
+| [kirimasim-riscv-soc](https://github.com/kurochan001/kirimasim-riscv-soc) | An example that runs operating systems on RISC-V SoCs in kirimasim, to exercise the tools at CPU and OS scale: FreeRTOS on Ibex (RV32), and xv6 and Linux on CVA6 (RV64). FreeRTOS runs its tasks, the xv6 kernel prints its boot banner, and Linux has reached its first kernel instruction. The shells of xv6 and Linux are not yet confirmed. |
 | [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | A SystemVerilog UVM library based on Accellera UVM 2020.3.2 that aims to improve IEEE 1800.2-2020 conformance and simulation speed. A compatible mode behaves like the official library, and a fix mode follows the standard more closely. Fixes are in progress, and there is no release yet. |
 
 ## Phases
