@@ -1025,9 +1025,13 @@ void Scheduler::recordIterationChange(SlotId slot) {
         history.time = time_;
         history.previous.clear();
         history.last.clear();
+        history.changedTwice = false;
     }
     auto& changed = activeRound_ < limits_.maxSccIter ? history.previous : history.last;
-    if (std::ranges::find(changed, slot) == changed.end()) changed.push_back(slot);
+    if (std::ranges::find(changed, slot) == changed.end())
+        changed.push_back(slot);
+    else
+        history.changedTwice = true;
 }
 bool Scheduler::enterIteration(std::uint32_t component, const DirtyMember& member) {
     if (limits_.maxSccIter && member.iteration > limits_.maxSccIter) {
@@ -1045,7 +1049,11 @@ bool Scheduler::enterIteration(std::uint32_t component, const DirtyMember& membe
         const auto& history = iterationHistory_[component];
         setEndNote("kirima-comb-not-converged: component=" + std::to_string(component) +
                    " --max-scc-iter=" + std::to_string(limits_.maxSccIter) +
-                   " previous=" + names(history.previous) + " last=" + names(history.last));
+                   " previous=" + names(history.previous) + " last=" + names(history.last) +
+                   (history.changedTwice
+                        ? ". If final values repeat, check for a default assignment followed by "
+                          "an override. A single if/else assignment may avoid retriggering."
+                        : ""));
         requestEnd(EndReason::ZeroTimeLimit, 1);
         return false;
     }

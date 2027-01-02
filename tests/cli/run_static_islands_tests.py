@@ -839,6 +839,38 @@ endmodule
         assert "--max-scc-iter=65536 previous=top.a,top.b last=top.a,top.b" in default_limit.stderr
 
 
+def scc_transient_changes(exe, work):
+    source = work / "transient.sv"
+    # Both processes read a value from their peer. The first process uses
+    # a default and an override. A second such write can keep both awake.
+    for second, limit in (("y = 0; if (x) y = 7;", True),
+                          ("if (x) y = 7; else y = 0;", False)):
+        source.write_text(f"""module top;
+  logic enable, x;
+  logic [3:0] y, copy;
+  always_comb begin
+    x = 0; if (enable) x = 1;
+    copy = y;
+  end
+  always_comb begin {second} end
+  initial begin
+    enable = 0; #1 enable = 1; #1 $display("%d", copy); $finish;
+  end
+endmodule
+""")
+        for tier in ("--tier=vm", "--tier=native", "--tier-check"):
+            for state in ("--state=2", "--state=4"):
+                result = run(exe, work, tier, state, "--max-scc-iter=8",
+                             f"--cache-dir={work / 'ring-cache'}", source, code=5 if limit else 0)
+                if limit:
+                    assert "kirima-comb-not-converged" in result.stderr, result
+                    assert "previous=top.x,top.y last=top.x,top.y" in result.stderr, result
+                    assert "if/else assignment" in result.stderr, result
+                else:
+                    assert result.stdout.strip() == "7", result
+                    assert "if/else assignment" not in result.stderr, result
+
+
 def scc_equal_writes(exe, work):
     source = work / "scc-equal.sv"
     cache = f"--cache-dir={work / 'ring-cache'}"
@@ -858,6 +890,7 @@ endmodule
             result = run(exe, work, "--enable-pass=islands", tier, cache, "--max-scc-iter=4",
                          "--stats=json", source, code=5)
             assert f"previous={slots} last={slots}" in result.stderr, result.stderr
+            assert "if/else assignment" not in result.stderr, result.stderr
             stats = json.loads(result.stdout.splitlines()[-1])
             assert stats["island.member_evals"] == 8, stats
             assert stats["slot.writes"] == (12 if store else 8), stats
@@ -2126,6 +2159,7 @@ def main():
             combinational_group(exe, work)
             counts(exe, work)
             scc_iterations(exe, work)
+            scc_transient_changes(exe, work)
             scc_equal_writes(exe, work)
             mixed_wait_order(exe, work)
             blocking_race_lint(exe, work)

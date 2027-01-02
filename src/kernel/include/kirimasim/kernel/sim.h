@@ -2703,6 +2703,7 @@ private:
     struct IterationHistory {
         std::uint64_t time = UINT64_MAX;
         std::vector<SlotId> previous, last;
+        bool changedTwice = false;  ///< One slot changed twice within either round.
     };
     std::vector<IterationHistory> iterationHistory_;
     std::vector<std::string> iterationNames_;
