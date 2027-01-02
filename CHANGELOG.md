@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--no-concurrent-assertions` skips concurrent checks and reports how many sites were omitted, including on a run from saved SIR (#488).
 - `--compat=vcs` and `--compat=all` now warn about implicit static initializers and accept a message literal as the first argument to a run-time `$fatal` (#490, #491).
 - `--vpi-default` selects the compatibility mode for VPI calls whose edition was left open at compile time (#272).
 - When a task or function receives a fixed-size unpacked array element by `ref`, `vpiActual` on the argument of a running VPI call returns that element (#480).
