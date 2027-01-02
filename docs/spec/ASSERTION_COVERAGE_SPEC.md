@@ -68,6 +68,16 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 **Testing.** tools/gen_sva_operator_matrix.py generates the operator matrix, checked against tools/sva_oracle.py, an evaluator written from Annex F independently of the engine (TEST_SUITE, "Sampling by people", rules of generators). tools/gen_sva_local_matrix.py generates the matrix of slice 2 (where a local is assigned × how it is written and read × the declaration that holds the clock), against the same oracle with locals, calls and detectors. tools/gen_sva_multiclock_matrix.py generates that of several clocks: the operator between the clocks × the form of the clocks × clocks that tick apart or together. The oracle takes the instants as its clock events, after the rewriting of F.5.1.
 
 
+### Omitting concurrent checks
+
+With `--no-concurrent-assertions` the front end still parses and elaborates the
+source. It omits `assert property`, `assume property`, `cover property` and
+`cover sequence`, including their actions, from executable processes, assertion
+sites, coverage points and the VPI statement model. Count each omitted site
+at lowering, including each instance, regardless of clock ticks. Assertion
+control cannot enable these sites. Keep immediate and deferred immediate
+assertions, blocking `expect` statements and independent sampled-value calls.
+
 ### Assertion control (P5.4, approved 2026-12-05)
 
 The system tasks of 20.11, slice 3 of the [P5.4 proposal](../notes/p5-sva-proposal.md).

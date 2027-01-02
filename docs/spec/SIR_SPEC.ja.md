@@ -1411,6 +1411,10 @@ Design の `assertionSites` の後に三つの任意フィールドを追加す�
 
 `assertion` を選んだときは `codeKinds` の最後に置く。Design の `codeFsms` の後に任意のリスト `codeAssertions` を加える。空なら省略する。各 `codeAssertion` は、`assertionSites` の添字 `site` と、その文の連続する 6 行の最初を指す `codePoints` の添字 `first` を持つ。行の順は ASSERTION_COVERAGE_SPEC「アサーションの計測点」に従う。リストは `site` の厳密な昇順とし、複数の場所が同じ `first` を持てる。一度も lowering されない文の行には場所がない。`assertion` を選んだとき、`front` は `foreignReflection` がなくても、即時アサーションごとに `$assert.result` を書く。行、添字、順序を検証し、これらの行を指す `code.hit` は拒否する。
 
+`coverageDefinitions` の後に Design の任意の符号なし 64 ビット整数
+`omittedConcurrentAssertions` を置く。フロントが省いた並行検査の箇所数を記録する。
+既定値は 0 で、0 のときは形式 1 に出力しない。
+
 カバレッジ関数（IEEE 1800-2023 40.3）を呼ぶ設計は、`codeAssertions` の後に任意のリスト `coverageDefinitions` を持つ。モジュール、インターフェース、プログラム、パッケージごとの `coverageDefinition` を `name` の昇順に並べ、`instances` にそのインスタンスの行を昇順に置く。パッケージと、どこにもインスタンスのない定義では、空のリストとする。関数は、結果が `s2<32>` のシステムタスクである。
 
 | タスク | オペランド |

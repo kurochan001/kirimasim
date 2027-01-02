@@ -1622,6 +1622,10 @@ that is never lowered has rows without a site. With `assertion`, `front` writes
 Verify the rows, the indices and the order, and reject any `code.hit` targeting
 such a row.
 
+The optional unsigned 64-bit Design field `omittedConcurrentAssertions` follows
+`coverageDefinitions`. It records the number of concurrent sites omitted by
+the front end. Zero is the default and is omitted from format 1.
+
 A design that calls a coverage function (IEEE 1800-2023 40.3) has the optional
 Design list `coverageDefinitions` after `codeAssertions`: a
 `coverageDefinition` for each module, interface, program and package, in
