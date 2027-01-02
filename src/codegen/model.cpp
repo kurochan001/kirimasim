@@ -1832,9 +1832,12 @@ private:
         const auto it = siteIndices_.find(&in);
         const bool witness = checkSites_ && it != siteIndices_.end();
         if (it != siteIndices_.end()) {
-            out_ << (witness ? "const bool skipped=" : "if (!") << "equal_site<" << it->second
-                 << ',' << target.lsb << ',' << width << ',' << sir::isFourState(slot.type) << ','
-                 << approximateTwo_ << ">(binding,v)" << (witness ? "; const int receipt=" : ") ");
+            // The site chooses an element of the binding at runtime. Sites
+            // with the same slice and state can share a specialization.
+            out_ << (witness ? "const bool skipped=" : "if (!") << "equal_site<" << target.lsb
+                 << ',' << width << ',' << sir::isFourState(slot.type) << ',' << approximateTwo_
+                 << ">(binding," << it->second << ",v)"
+                 << (witness ? "; const int receipt=" : ") ");
         }
         out_ << kernel << "->" << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << where
              << "," << target.lsb << "," << target.width << ",words" << (nba ? ",0" : "") << ")";
@@ -3613,10 +3616,10 @@ kirima_status run_counted(kirima_context* ctx, void* raw, Args... args) {
 }
 )";
     if (!result.variableSites.empty()) {
-        out << R"(template<unsigned Site, unsigned Lsb, unsigned Width, bool Four, bool Two>
-bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
+        out << R"(template<unsigned Lsb, unsigned Width, bool Four, bool Two>
+bool equal_site(const kirima_site_binding_v1* binding, unsigned site, W4 v) {
     if (!binding || !binding->generation || binding->generation != binding->bound_generation) return false;
-    const auto* words = binding->elements[Site];
+    const auto* words = binding->elements[site];
     if (!words) return false;
     const auto bits = mask(Width);
     if constexpr (Four && Two) v = to2(v);

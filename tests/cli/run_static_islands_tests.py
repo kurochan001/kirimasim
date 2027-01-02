@@ -231,6 +231,16 @@ endmodule
                     stats.pop("vm.instrs")
                     vm_stats.pop("vm.instrs")
                 assert output == expected and stats == vm_stats
+    # The two writes of q[7:4] keep distinct binding indices but should
+    # share a single equality test specialization within each model.
+    shared = False
+    for model in (work / "site-cache").rglob("model.cpp"):
+        sites = {}
+        for shape, index in re.findall(r"equal_site<([0-9,]+)>\(binding,(\d+),v\)", model.read_text()):
+            sites.setdefault(shape, set()).add(index)
+        if any(len(indices) > 1 for indices in sites.values()):
+            shared = True
+    assert shared, "no shared equality check across distinct variable sites"
     heap = Path(__file__).resolve().parents[1] / "context/designs/variable_site_heap.sv"
     expected = run(exe, work, "--tier=vm", "--state=2", "--stats=json", heap)
     checked = run(exe, work, "--tier-check", "--state=2", "--stats=json",
