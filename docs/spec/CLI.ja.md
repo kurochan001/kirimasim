@@ -110,7 +110,11 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 `-Wedge-path-no-data-source` で元に戻せる（2026-12-15 に追加、承認済み）。
 
 既存の互換モードの転送を、固定版slangのプロファイルで実装します。省略/`default`は厳格な既定、
-`vcs`・`all`はその版のcompilation/analysisフラグと診断の基準値を選びます。
+`vcs`・`all` はその版のコンパイル・解析のフラグと診断の基準値を選びます。
+この 2 モードでは `explicit-static`（6.21）を警告とし、実行時の `$fatal` の第 1 引数に
+文字列リテラルを認めます（SYSTEM_TASKS.md 10.1）。`-Werror=explicit-static` や
+`-Werror=finish-num` など明示した警告オプションが優先します。
+引数ファイルを展開した後の最後のモードを両方の拡張に使います。
 [現行pinの一覧](../measurements/2026-12-18/compatibility-93c005b9-profiles.json)には、
 `vcs`・`all`の動的配列writer緩和も含みます。実行用driverの再解析では、既存の
 ソースwriter制約を保つため、この緩和も解除します。固定版 `ee345d42` から、`vcs`・`all` は、

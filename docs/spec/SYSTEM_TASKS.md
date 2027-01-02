@@ -459,6 +459,13 @@ kirimasim's form (rule of this document), one line on standard error:
 - With no user's message, what follows `<severity>:` is empty.
 - Elaboration-time severity tasks (20.10.1) write no time: `<file>:<line>: <fatal|error|warning|info>: <user's message> [<hierarchical name>]`, the name being that of the scope of the call, a generate block included. `$warning` and `$info` there do not stop the run; `$error` and `$fatal` keep it from starting (exit code 2, CLI.md 5). slang reports a call once where several scopes give the same message (instances with the same parameters share one elaboration), naming the first of them; where it gives the number of instances, `, in <n> instances` follows the name (added 2026-12-15, approved; #170).
 
+As a compatibility extension to 20.10, `--compat=vcs` and `--compat=all`
+treat a run-time call `$fatal("format", args...)` as `$fatal(1, "format", args...)`.
+The first argument must be a string literal for this extension. Keep the
+frontend's `finish-num` diagnostic. A call that runs reports the message
+once and exits with code 1. The default mode, numeric finish arguments and
+elaboration-time calls keep their existing rules.
+
 ### 10.2 Reports of `$finish` and `$stop`
 
 - Argument 0 prints nothing. 1 (the default) prints the time and the place of the call; 2 also prints memory and CPU time (checked: 20.2; SCHEDULER_SPEC.md 16).

@@ -125,7 +125,12 @@ on again (added 2026-12-15, approved).
 
 The existing compatibility delegation is implemented through the pinned slang
 profiles. Omitted/`default` preserves strict defaults; `vcs` and `all` select
-exactly that revision's compilation/analysis flags and diagnostic baselines.
+that revision's compilation and analysis flags and diagnostic baselines.
+With either profile, kirimasim leaves `explicit-static` (6.21) at warning
+severity and accepts a string literal as the first argument of a run-time
+`$fatal` (SYSTEM_TASKS.md 10.1). Explicit warning options take precedence,
+including `-Werror=explicit-static` and `-Werror=finish-num`. The final
+profile after command-file expansion controls both extensions.
 The [current pin inventory](../measurements/2026-12-18/compatibility-93c005b9-profiles.json)
 includes dynamic-array writer relaxation in `vcs` and `all`; executable driver
 reanalysis clears it under the existing source-writer restrictions. Since the pin
