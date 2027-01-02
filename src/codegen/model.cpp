@@ -442,6 +442,16 @@ bool nonblocking(const sir::Instr& in) {
     return in.op == Op::Nba || in.op == Op::NbaElem || in.op == Op::NbaBits;
 }
 
+std::uint64_t lowBits(std::uint32_t width) {
+    return width >= 64 ? UINT64_MAX : (std::uint64_t{1} << width) - 1;
+}
+
+struct LevelMark {
+    std::uint64_t bits;
+    std::string targets;
+};
+using LevelMarks = std::vector<std::vector<LevelMark>>;
+
 class Body {
 public:
     Body(const sir::Design& design, const auto& body, const std::vector<std::uint32_t>& slots,
@@ -739,8 +749,8 @@ public:
     // One member of a level function, with its branches. False from the
     // generated function reports that a write through the kernel ended the run.
     std::string emitLevel(sir::ProcessId id, const std::vector<std::uint32_t>& words,
-                          const std::vector<std::string>& marks,
-                          std::span<const sir::ProcessId> slotOwners, bool looped) {
+                          const LevelMarks& marks, std::span<const sir::ProcessId> slotOwners,
+                          bool looped) {
         std::optional<BoundedLoops> loops;
         const auto& frame = d_.process(id).frame;
         if (!frame.empty()) {
@@ -810,9 +820,9 @@ public:
 private:
     std::uint64_t nbas_ = 0, nbaWords_ = 0;
     std::vector<const FunctionCode*> calls_;
-    bool reports_ = false;  ///< The emitted body reports violations.
-    KnownValues folded_;    ///< Temporaries that need no code.
-    const std::vector<std::string>* levelMarks_ = nullptr;  ///< By kernel slot.
+    bool reports_ = false;                    ///< The emitted body reports violations.
+    KnownValues folded_;                      ///< Temporaries that need no code.
+    const LevelMarks* levelMarks_ = nullptr;  ///< By kernel slot.
     // How a statement of the body gives up: the run has ended or failed.
     std::string leave(std::string_view status) const {
         if (levelMarks_) return "return false;";
@@ -830,7 +840,7 @@ private:
                (slot.kind == sir::SlotKind::Var || slot.kind == sir::SlotKind::Wire);
     }
     void levelStore(const Operand& target, std::string_view lsb, std::string_view width,
-                    std::string_view v) {
+                    std::string_view v, std::uint64_t written = UINT64_MAX) {
         const auto index = fusedWords_->at(target.id);
         const auto& marks = (*levelMarks_)[index];
         // A part keeps its position; the marks depend only on the bits that
@@ -838,8 +848,18 @@ private:
         out_ << "  {\n    uint64_t changed=0;\n    if (!level_store<"
              << sir::isFourState(d_.slot(target.asSlot()).type) << ',' << approximateTwo_
              << ">(batch," << index << ',' << lsb << ',' << width << ',' << v
-             << ",changed)) return false;\n"
-             << (marks.empty() ? "" : "    if (changed) {" + marks + "}\n") << "  }\n";
+             << ",changed)) return false;\n";
+        // A fixed part select cannot change bits outside its range. Keep
+        // the full table for kernel writes and for variable part selects.
+        bool any = false;
+        for (const auto& mark : marks) {
+            if (!(mark.bits & written)) continue;
+            if (!any) out_ << "    if (changed) {";
+            any = true;
+            out_ << "if (changed&" << mark.bits << "ULL) {" << mark.targets << "}";
+        }
+        if (any) out_ << "}\n";
+        out_ << "  }\n";
     }
     std::vector<bool> emitted_;        ///< By block; empty emits every block.
     std::vector<bool> tokens_;         ///< By token; the entries that a shared body serves.
@@ -1693,7 +1713,7 @@ private:
         if (!sir::isIntegral(slot.type)) return false;
         if (levelMarks_ && in.op == Op::Store && levelTarget(target)) {
             levelStore(target, std::to_string(target.lsb), std::to_string(width),
-                       value(in.operands.back()));
+                       value(in.operands.back()), lowBits(width) << target.lsb);
             return true;
         }
         if (fusedWords_ && !levelMarks_) {
@@ -2715,10 +2735,6 @@ void fused_store(kirima_fusion_batch& batch, unsigned slot, unsigned member, W4 
     return out.str();
 }
 
-std::uint64_t lowBits(std::uint32_t width) {
-    return width >= 64 ? UINT64_MAX : (std::uint64_t{1} << width) - 1;
-}
-
 // kirima_level_kind: the order in which one level runs its functions.
 enum class LevelKind : std::uint8_t { Plain, Clocked, Cyclic };
 
@@ -2803,7 +2819,7 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         std::vector<sir::Trigger> triggers;
     };
     const auto slotCount = slots.empty() ? 0 : *std::ranges::max_element(slots) + 1;
-    const std::vector<std::string> unmarked(slotCount);
+    const LevelMarks unmarked(slotCount);
     // A member without an entry of its own stays outside, in the VM.
     std::vector<bool> entered(d.processes.size());
     for (const auto id : generated)
@@ -2879,7 +2895,7 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         for (const auto& [slot, changed] : bits)
             wakes[slot][changed][levels.size() - 1] |= member;
     }
-    std::vector<std::string> marks(slotCount);
+    LevelMarks marks(slotCount);
     std::ostringstream first, rows;
     std::size_t count = 0;
     for (std::uint32_t s = 0; s < slotCount; ++s) {
@@ -2892,7 +2908,7 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
                 set += "batch.ready[" + std::to_string(function) + "]|=" + std::to_string(woken) +
                        "ULL;";
             }
-            marks[s] += "if (changed&" + std::to_string(bits) + "ULL) {" + set + "}";
+            marks[s].push_back({bits, std::move(set)});
         }
     }
     first << count;

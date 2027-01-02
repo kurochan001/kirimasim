@@ -13,6 +13,7 @@ in both state modes, with the same output and logical counters. CODEGEN_SPEC
 import argparse
 import itertools
 import random
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -127,6 +128,45 @@ ARRAYS = (
     ("logic [7:0]", "[2]", "[1]"),
     ("logic [7:0]", "[1][3]", "[0][2]"),
 )
+
+
+def split_marks(exe, root):
+    """Each bit store needs only its own and its nibble's change test."""
+    for state in (2, 4):
+        work = root / f"split-{state}"
+        work.mkdir()
+        source = work / "split.sv"
+        source.write_text("""module top;
+  logic [63:0] a = 0, bus;
+  wire [63:0] x, y;
+  for (genvar i = 0; i < 64; i++) begin
+    always_comb bus[i] = a[i];
+    assign x[i] = bus[i];
+    assign y[i] = ^bus[i / 4 * 4 +: 4];
+  end
+  initial begin
+    for (int j = 0; j < 64; j++) begin
+      #1 a[j] = 1;
+      #1 $display("%h %h", x, y);
+    end
+    $finish;
+  end
+endmodule
+""")
+        lines, rows = tiers(exe, work, source, state)
+        assert lines == [f"{(1 << n) - 1:016x} {((15 << ((n - 1) // 4 * 4)) if n % 2 else 0):016x}"
+                         for n in range(1, 65)], lines
+        assert any(row["fused_evals"] for row in rows.values()), rows
+        # A correct run can still emit all 80 tests at each of 64 stores.
+        # Check the masks in the level functions as well as the results.
+        pairs = set()
+        for model in (work / "cache").rglob("model.cpp"):
+            for line in model.read_text().splitlines():
+                if "if (changed) {" in line:
+                    masks = re.findall(r"changed&(\d+)ULL", line)
+                    assert len(masks) == 2, (state, masks)
+                    pairs.add(tuple(sorted(map(int, masks))))
+        assert pairs == {(1 << i, 15 << (i // 4 * 4)) for i in range(64)}, (state, pairs)
 
 
 def array_marks(exe, root):
@@ -344,6 +384,7 @@ def main():
         with tempfile.TemporaryDirectory() as directory:
             if group == "nothing":
                 array_marks(exe, Path(directory))
+                split_marks(exe, Path(directory))
             if group in LOOKS:
                 return f"{group}: {matrix(exe, Path(directory), group)} cells"
             return f"{group}: {designs(exe, Path(directory), int(group.rsplit('-', 1)[1]))} modules"
