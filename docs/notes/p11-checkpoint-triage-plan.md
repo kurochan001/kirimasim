@@ -43,6 +43,44 @@ The triage workflows that use these features (grouping failures, rerunning with 
 | VPI plugins | The callbacks `cbStartOfSave`, `cbEndOfSave`, `cbStartOfRestart` and `cbEndOfRestart`, and `vpi_put_data` and `vpi_get_data`, let a plugin save and restore its own data. They are defined in the IEEE `vpi_user.h` (checked in the copy that slang ships); kirimasim does not have them yet (M5) |
 | DPI-C | C-side memory is invisible to kirimasim. The P5 proposal for DPI-C decides whether a checkpoint is refused while foreign state could exist (for example a non-null `chandle`), or the user declares it safe |
 
+## Resuming a long run after an interruption (#489)
+
+A CPU boot can span several days even in tier 2. Save periodically during
+the run and, when possible, once more before stopping. The following
+options are proposals. None is available yet.
+
+- `--save-every=6h` uses elapsed wall time. `--save-every-sim=1ms` uses
+  simulation time. Choose at most one interval and require a positive
+  value. A deadline requests a save at the next completed time slot.
+  If several deadlines pass before then, write one checkpoint and advance
+  the deadline past that slot. Track the next simulation deadline across
+  restores. Start the wall timer again on resume.
+- `--save-on-stop` requests a final checkpoint when `--max-wall-time` is
+  reached or on SIGTERM. The signal handler only records the request.
+  Finish the current slot, save once even if a periodic save is due,
+  and report the original stop reason. A hard kill, a power loss or a
+  slot that never completes can leave only the earlier checkpoint.
+- Write a temporary file under `--save-dir`. Flush and sync its contents,
+  rename it to a new generation on the same filesystem and sync the
+  directory. Publish `latest` by replacing a small manifest in the same
+  way. Only then prune old generations according to `--save-keep` (at
+  least one). On failure report the error and retain earlier generations.
+  Restore checks the manifest, completeness and model identity before
+  modifying external files.
+- M2 must resume a native run with open instruction and event logs. Flush
+  them before saving and record their positions and lengths without copying
+  the logs. Refuse a missing, replaced or shortened log. Truncate only
+  the validated logs of this run to their saved lengths on resume.
+  Include the restore count, simulation time range and elapsed wall time
+  of each segment in `--result`. VPI checkpoint data in M5 is independent.
+
+For M2, compare uninterrupted and resumed runs in both tiers, including
+a save near a nonblocking update. Require identical outputs, log bytes
+and per-slot digests. Interrupt writes before and after each rename,
+exhaust the disk and send SIGTERM at a periodic deadline. Verify that
+`latest` always selects a complete generation and failed restores leave
+logs intact.
+
 ## Branches
 
 A branch starts from a snapshot or a checkpoint and may change only what is listed here, each through a documented interface:
@@ -99,7 +137,7 @@ These are added to the items of [Preparing P4–P7 for P8](p8-preparation.md) an
 ## Approvals this plan needs
 
 1. This plan and the P11 row of the README's phase table.
-2. The options `--save-at`, `--restore`, `--state-digest`, `--state-digest-scope` and the digest interval in CLI.md.
+2. The options `--save-at`, `--save-every`, `--save-every-sim`, `--save-keep`, `--save-dir`, `--save-on-stop`, `--restore`, `--state-digest`, `--state-digest-scope` and the digest interval in CLI.md.
 3. A new specification of the checkpoint (`docs/spec/CHECKPOINT_SPEC.md` with its Japanese version): what is saved, the file's schema, the identity check, and the rules for external state and branches.
 4. The reseeding rule in SYSTEM_TASKS 13 (M4).
 5. The VPI save and restart callbacks and `vpi_put_data` and `vpi_get_data` in VPI_SPEC (M5).
