@@ -8,6 +8,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      cxx26_only:
+        description: "Run only the four C++26 minimum compiler candidates"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +23,7 @@ concurrency:
 
 jobs:
   build-test:
+    if: ${{ !inputs.cxx26_only }}
     name: build-test (linux, ${{ matrix.preset }})
     strategy:
       fail-fast: false
@@ -98,7 +104,7 @@ jobs:
 
   # Focused tests and clang-tidy for the Z3 backend.
   solver-z3:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && !inputs.cxx26_only
     name: solver-z3 (linux, dev)
     runs-on: ubuntu-24.04
     env:
@@ -143,13 +149,13 @@ jobs:
           git ls-files 'src/solver_adapter/z3_*.cpp' 'tests/unit/solver_adapter_*test.cpp' \
             | xargs clang-tidy-23 --experimental-custom-checks -p build/dev --quiet
 
-  # These jobs use the runner's own compiler (GCC).
+  # Use GCC 14, as in the Linux sanitizer jobs in Nightly.
   # GCC evaluates function arguments in another order than clang, which is
   # how the nightly asan job found a reference into a table that lowering
   # had moved (2026-10-17). The nightly workflow runs them on macOS too.
   sanitizers:
-    if: github.event_name != 'push'
-    name: sanitizers (linux, gcc, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
+    if: github.event_name != 'push' && !inputs.cxx26_only
+    name: sanitizers (linux, gcc-14, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
     strategy:
       fail-fast: false
       matrix:
@@ -158,6 +164,9 @@ jobs:
         # hours that a job may take.
         part: [1, 2]
     runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -166,7 +175,7 @@ jobs:
 
       - name: Show tool versions
         run: |
-          c++ --version
+          "$CXX" --version
           cmake --version
 
       - name: Cache FetchContent downloads
@@ -194,7 +203,7 @@ jobs:
   # process-wide colour flags when it is made, so two fronts at once are
   # clean (RUNTIME_ABI.md 9.7, #32).
   tsan:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && !inputs.cxx26_only
     name: tsan (linux, clang-23)
     runs-on: ubuntu-24.04
     env:
@@ -236,9 +245,9 @@ jobs:
         run: ctest --preset tsan --output-on-failure
 
   # Before a push to main, tools/local_ci.py runs these presets on macOS.
-  # Pull requests and manual runs also test the full matrix on GitHub.
+  # Pull requests and full manual runs also check these presets on GitHub.
   macos:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && !inputs.cxx26_only
     name: macos (${{ matrix.preset }}${{ matrix.part && format(', {0} of 2', matrix.part) }})
     strategy:
       fail-fast: false
@@ -321,19 +330,21 @@ jobs:
   # them, and libc++ 17 lacks std::views::join. The Linux runner has GCC 13
   # and Clang 18; Clang 19 comes from apt.llvm.org, and libc++ 18 from
   # Ubuntu's packages. Only the GCC 13 build treats warnings as errors here.
+  # The full manual check keeps GCC 13. The C++26 run substitutes GCC 14.
   min-compilers:
-    if: github.event_name != 'push'
-    name: min-compilers (${{ matrix.name }})
+    if: github.event_name == 'workflow_dispatch'
+    name: min-compilers (${{ matrix.name }}, C++${{ inputs.cxx26_only && '26' || '23' }})
     strategy:
+      max-parallel: 2
       fail-fast: false
       matrix:
         include:
-          - name: gcc-13
-            id: gcc13
+          - name: ${{ inputs.cxx26_only && 'gcc-14' || 'gcc-13' }}
+            id: ${{ inputs.cxx26_only && 'gcc14' || 'gcc13' }}
             os: ubuntu-24.04
-            cc: gcc-13
-            cxx: g++-13
-            werror: -DKIRIMASIM_WERROR=ON
+            cc: ${{ inputs.cxx26_only && 'gcc-14' || 'gcc-13' }}
+            cxx: ${{ inputs.cxx26_only && 'g++-14' || 'g++-13' }}
+            werror: ${{ inputs.cxx26_only && '-DKIRIMASIM_WERROR=OFF' || '-DKIRIMASIM_WERROR=ON' }}
           - name: clang-18, libc++ 18
             id: clang18-libcxx18
             os: ubuntu-24.04
@@ -397,7 +408,9 @@ jobs:
           key: fetchcontent-${{ matrix.os }}-min-${{ matrix.id }}-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
 
       - name: Configure
-        run: cmake --preset dev ${{ matrix.werror }}
+        run: >
+          cmake --preset dev ${{ matrix.werror }}
+          -DCMAKE_CXX_STANDARD=${{ inputs.cxx26_only && '26' || '23' }}
 
       - name: Build
         run: cmake --build --preset dev
@@ -406,7 +419,7 @@ jobs:
         run: ctest --preset dev --output-on-failure
 
   lint:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && !inputs.cxx26_only
     runs-on: ubuntu-24.04
     steps:
       # The full history is needed by the PR history checks below. The default

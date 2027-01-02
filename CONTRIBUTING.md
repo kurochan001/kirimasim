@@ -210,10 +210,11 @@ python3 tools/local_ci.py
 
 Run `tools/local_ci.py` on macOS at the commit you push to `main`.
 GitHub checks each commit and runs the dev suite on Ubuntu 24.04 with
-Clang 23 in one job. Pull requests and manual runs also cover macOS and
-the oldest supported compilers. Before publishing a release, run the
-full CI workflow manually on the release candidate. The nightly run
-also builds and tests kirimasim as C++26.
+Clang 23 in one job. Pull requests also cover macOS. Before a release,
+run the full CI workflow manually on the release candidate. It checks
+the oldest supported compilers too. Nightly tests C++26 with GCC 16 and
+Clang 23. Select `cxx26_only` in CI to check just the four proposed
+minimum compilers for C++26.
 
 The counts in the READMEs (this repository's tests, sv-tests and the own
 suite's P1 population) come from `docs/counts.json`, which

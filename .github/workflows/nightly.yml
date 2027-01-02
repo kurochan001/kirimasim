@@ -35,6 +35,9 @@ jobs:
         # asan tests took 5 h 46 min of the six hours of a job (2026-12-26).
         part: [1, 2]
     runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.os == 'macos-26' && 'clang' || 'gcc-14' }}
+      CXX: ${{ matrix.os == 'macos-26' && 'clang++' || 'g++-14' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -43,7 +46,7 @@ jobs:
 
       - name: Show tool versions
         run: |
-          c++ --version
+          "$CXX" --version
           cmake --version
 
       - name: Cache FetchContent downloads
@@ -82,6 +85,9 @@ jobs:
         os: [macos-26, ubuntu-24.04]
         preset: [asan, ubsan]
     runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.os == 'macos-26' && 'clang' || 'gcc-14' }}
+      CXX: ${{ matrix.os == 'macos-26' && 'clang++' || 'g++-14' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -90,7 +96,7 @@ jobs:
 
       - name: Show tool versions
         run: |
-          c++ --version
+          "$CXX" --version
           cmake --version
 
       - name: Cache FetchContent downloads
@@ -166,6 +172,9 @@ jobs:
     # ubuntu-24.04-arm is a standard GitHub-hosted arm64 runner for public
     # repositories.
     runs-on: ubuntu-24.04-arm
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -174,7 +183,7 @@ jobs:
 
       - name: Show tool versions
         run: |
-          c++ --version
+          "$CXX" --version
           cmake --version
 
       - name: Cache FetchContent downloads
@@ -217,13 +226,9 @@ jobs:
       - run: cmake --build --preset dev
       - run: ctest --preset dev --output-on-failure
 
-  # C++26. kirimasim is C++23 and uses no C++26 feature (CLAUDE.md); it moves
-  # once the compilers it supports all have C++26. Until then this job builds
-  # and tests it as C++26, to show what the move would meet: with GCC 16 and
-  # with clang 23, the compiler of ci.yml, and with the oldest compilers that
-  # it could support after the move (#482). Those are the ones of
-  # min-compilers in ci.yml, with GCC 14 in place of GCC 13, which has no
-  # -std=c++26. A failure here does not fail the nightly run.
+  # Nightly checks C++26 with GCC and Clang. Run the four compiler
+  # candidates for the new minimum (#482) on request in ci.yml.
+  # A failure here does not fail the nightly run.
   cxx26:
     name: cxx26 (${{ matrix.compiler }})
     continue-on-error: true
@@ -242,40 +247,17 @@ jobs:
             llvm: 23
             cc: clang-23
             cxx: clang++-23
-          - compiler: gcc-14
-            os: ubuntu-24.04
-            cc: gcc-14
-            cxx: g++-14
-            packages: g++-14
-          - compiler: clang-18, libc++ 18
-            os: ubuntu-24.04
-            cc: clang-18
-            cxx: clang++-18
-            cxxflags: -stdlib=libc++
-            packages: libc++-18-dev libc++abi-18-dev
-          - compiler: clang-19, libstdc++ 13
-            os: ubuntu-24.04
-            llvm: 19
-            cc: clang-19
-            cxx: clang++-19
-            cxxflags: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13
-          - compiler: apple-clang-17, Xcode 26.0.1
-            os: macos-26
-            cc: clang
-            cxx: clang++
-            developer_dir: /Applications/Xcode_26.0.1.app/Contents/Developer
     runs-on: ${{ matrix.os }}
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
-      CXXFLAGS: ${{ matrix.cxxflags }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare FST compression dependencies
         uses: ./.github/actions/fst-dependencies
 
-      - name: Install the compiler or the standard library (Ubuntu packages)
+      - name: Install GCC (Ubuntu packages)
         if: matrix.packages
         uses: ./.github/actions/apt-install
         with:
@@ -286,10 +268,6 @@ jobs:
         uses: ./.github/actions/install-llvm
         with:
           version: ${{ matrix.llvm }}
-
-      - name: Use the Xcode named
-        if: matrix.developer_dir
-        run: echo "DEVELOPER_DIR=${{ matrix.developer_dir }}" >> "$GITHUB_ENV"
 
       - name: Show tool versions
         run: |
@@ -305,6 +283,9 @@ jobs:
   # do not fail the job; the decision is made at the end of P1 (M8).
   p1-gates:
     runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -708,6 +689,9 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -781,6 +765,9 @@ jobs:
     outputs:
       artifact: ${{ steps.baseline.outputs.artifact-id }}
     runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -827,7 +814,7 @@ jobs:
             !build/dev/_deps/z3-build/libz3.a
             build/dev/.ninja_log
             build/dev/.ninja_deps
-          key: z3-build-${{ steps.image.outputs.name }}-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in', 'CMakeLists.txt', 'CMakePresets.json') }}
+          key: z3-build-gcc14-${{ steps.image.outputs.name }}-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in', 'CMakeLists.txt', 'CMakePresets.json') }}
 
       - run: cmake --preset dev
       - run: cmake --build --preset dev
@@ -886,6 +873,9 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
                 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -930,7 +920,7 @@ jobs:
             !build/dev/_deps/z3-build/libz3.a
             build/dev/.ninja_log
             build/dev/.ninja_deps
-          key: z3-build-${{ steps.image.outputs.name }}-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in', 'CMakeLists.txt', 'CMakePresets.json') }}
+          key: z3-build-gcc14-${{ steps.image.outputs.name }}-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in', 'CMakeLists.txt', 'CMakePresets.json') }}
 
       - run: cmake --preset dev
       - run: cmake --build --preset dev
@@ -1016,6 +1006,9 @@ jobs:
     # (cmake/Dependencies.cmake). A failure here holds nothing back.
     runs-on: ubuntu-24.04
     continue-on-error: true
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -1024,7 +1017,7 @@ jobs:
 
       - name: Show tool versions
         run: |
-          c++ --version
+          "$CXX" --version
           cmake --version
 
       - name: Fetch slang's main branch

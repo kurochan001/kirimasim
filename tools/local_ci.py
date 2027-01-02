@@ -6,8 +6,8 @@
 
 Run this script on macOS before pushing to main. On each push, one GitHub
 Actions job checks each commit and runs the dev suite on Ubuntu 24.04
-with Clang 23. Pull requests and manual runs cover the full Linux and
-macOS matrix. This script runs, in order:
+with Clang 23. Pull requests also cover macOS. The full manual run adds
+the oldest supported compilers. This script runs, in order:
 
 1. configure, build and ctest for each preset (default: dev, release,
    asan, ubsan),

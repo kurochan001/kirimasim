@@ -105,7 +105,7 @@ CI が実行する検査（4 つのプリセット、release のフラグの検�
 python3 tools/local_ci.py
 ```
 
-`main` に push するコミットで、事前に macOS 上で `tools/local_ci.py` を実行してください。GitHub では Ubuntu 24.04 と Clang 23 の 1 ジョブで、各コミットを検査し、dev の全試験を実行します。プルリクエストと手動実行では macOS とサポートする最古のコンパイラも検査します。リリースの公開前には公開候補で CI の全検査を手動実行してください。夜間の実行は、kirimasim を C++26 としてもビルドしてテストします。
+`main` に push するコミットで、事前に macOS 上で `tools/local_ci.py` を実行してください。GitHub では Ubuntu 24.04 と Clang 23 の 1 ジョブで、各コミットを検査し、dev の全試験を実行します。プルリクエストでは macOS も検査します。リリースの公開前には公開候補で CI の全検査を手動実行してください。対応する最古のコンパイラもここで確認します。夜間は GCC 16 と Clang 23 で C++26 を検査します。C++26 の下限候補 4 構成だけを検査する場合は、CI の `cxx26_only` を選択してください。
 
 README の件数（このリポジトリのテスト、sv-tests、自前のテストスイートの P1 の母集団）は `docs/counts.json` から来ていて、`tools/readme_counts.py` がリポジトリの現在のテスト件数を各 README に、日時付きの測定全体を [VALIDATION_COUNTS](docs/VALIDATION_COUNTS.ja.md) の両言語版に書きます。テストを足したり消したりしたら、dev のテストを `--output-junit` を付けて実行し、`python3 tools/readme_counts.py update --build build/dev --junit <ファイル>` を実行してください。sv-tests や母集団を測ったときは、`--svtests` や `--population` も付けます。sv-tests は CI が走る OS ごとに数えるので、`--svtests` には、測った OS を `--os linux` か `--os macos` で添えます。件数が古いと CI が失敗し、nightly の実行も自分の測った値と違えば失敗します。
 
