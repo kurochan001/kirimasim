@@ -26,6 +26,7 @@ SIGNALS = {
     "two-state": ("bit [7:0] s;", "s", 8, "s[5:2]"),
     "wide": ("logic [135:0] s;", "s", 136, "s[66:63]"),
     "array": ("logic [7:0] s [3];", "s[1]", 8, "s[1][5:2]"),
+    "one-element array": ("logic [7:0] s [1];", "s[0]", 8, "s[0][5:2]"),
     "wide array": ("logic [69:0] s [2];", "s[1]", 70, "s[1][66:63]"),
 }
 # What writes it. V and U are the two values of a step, and D its delay. `go`
@@ -111,10 +112,57 @@ def fewest_rounds(exe, work, state):
     raise AssertionError((work, state))
 
 
+# Width and element count determine which waits need marks (RUNTIME_ABI,
+# "Level functions of a static island"). Include both sides of each limit.
+ARRAYS = (
+    ("logic [7:0]", "[1]", "[0]"),
+    ("logic [7:0]", "[0:0]", "[0]"),
+    ("logic [7:0]", "[3:3]", "[3]"),
+    ("logic [7:0]", "[1][1]", "[0][0]"),
+    ("bit [7:0]", "[1]", "[0]"),
+    ("logic", "[1]", "[0]"),
+    ("logic [63:0]", "[1]", "[0]"),
+    ("struct packed {logic [3:0] hi, lo;}", "[1]", "[0]"),
+    ("logic [64:0]", "[1]", "[0]"),
+    ("logic [7:0]", "[2]", "[1]"),
+    ("logic [7:0]", "[1][3]", "[0][2]"),
+)
+
+
+def array_marks(exe, root):
+    """Each set of readers should run together, including behind an input port."""
+    work = root / "arrays"
+    work.mkdir()
+    modules, instances = [], []
+    for i, (kind, dims, index) in enumerate(ARRAYS):
+        modules.append(f"""module bank{i}(input logic [7:0] value);
+  {kind} s {dims};
+  always_comb s{index} = value;
+  wire [7:0] y [8];
+  for (genvar k = 0; k < 8; k++) assign y[k] = 8'(s{index}) + 8'(k);
+  final $display("settled {i} %h %h", y[0], y[7]);
+endmodule""")
+        instances.append(f"  bank{i} b{i}(value);")
+    modules.append("""module reader #(parameter int N = 2)(input logic [7:0] s [N-1:0]);
+  wire [7:0] y [8];
+  for (genvar k = 0; k < 8; k++) assign y[k] = s[0] + 8'(k);
+  final $display("settled port %h %h", y[0], y[7]);
+endmodule""")
+    modules += ["module top;", "  logic [7:0] value = 0, bus [0:0];", *instances,
+                "  always_comb bus[0] = value;", "  reader #(.N(1)) port_read(bus);",
+                "  initial begin repeat (16) #1 value += 1; #1 $finish; end", "endmodule", ""]
+    (work / "model.sv").write_text("\n".join(modules))
+    for state in (2, 4):
+        rows = judge(exe, work, state)
+        for name in [*(f"b{i}" for i in range(len(ARRAYS))), "port_read"]:
+            assert any(row["fused_evals"] for path, row in rows.items()
+                       if path.startswith(f"top.{name}.")), (state, name)
+
+
 def matrix(exe, root, look):
     cells = [*itertools.product(WRITERS, SIGNALS, SHAPES)]
     for n in range(3):
-        part = cells[45 * n:45 * n + 45]
+        part = cells[len(cells) * n // 3:len(cells) * (n + 1) // 3]
         work = root / f"{look}-{n}"
         work.mkdir()
         names = [f"cell{i}" for i in range(len(part))]
@@ -294,6 +342,8 @@ def main():
 
     def one(group):
         with tempfile.TemporaryDirectory() as directory:
+            if group == "nothing":
+                array_marks(exe, Path(directory))
             if group in LOOKS:
                 return f"{group}: {matrix(exe, Path(directory), group)} cells"
             return f"{group}: {designs(exe, Path(directory), int(group.rsplit('-', 1)[1]))} modules"

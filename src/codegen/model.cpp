@@ -2871,7 +2871,8 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         for (const auto& trigger : m.triggers) {
             const auto range = sir::physicalRange(d, trigger.range);
             const auto& slot = d.slot(range.slot);
-            if (!scalar(slot.type) || !slot.dims.empty()) continue;  // No level function writes it.
+            // Match the kernel's compareMarks, including one-element arrays.
+            if (!scalar(slot.type) || sir::elementCount(slot) != 1) continue;
             const auto width = range.width ? range.width : slot.type.width;
             bits[slots[range.slot.index()]] |= lowBits(width) << range.lsb;
         }
