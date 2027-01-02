@@ -144,7 +144,10 @@ implemented language-version switch. Source `timeunit`, `timeprecision` and
 ### Frontend compatibility modes
 
 `default` (also omission) retains strict IEEE 1800-2023 defaults. `vcs` and `all`
-forward the pinned slang profiles without introducing a project-specific mode.
+use the pinned slang profiles. Both also warn about an implicit static
+initializer (6.21) and accept `$fatal("message")` at run time as
+`$fatal(1, "message")` (20.10). Use `-Werror=explicit-static` or
+`-Werror=finish-num` to reject the corresponding form.
 They change frontend acceptance and diagnostics, not the language version or
 runtime value/scheduler contract. `vcs` searches explicit include directories
 before the source directory; `all` retains source-directory-first lookup.
