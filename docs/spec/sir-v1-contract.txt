@@ -217,7 +217,7 @@ op CodeExpr code.expr None Next Custom Other Local
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars ?dumpPorts foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms ?codeAssertions ?coverageDefinitions
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars ?dumpPorts foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms ?codeAssertions ?coverageDefinitions ?omittedConcurrentAssertions
 record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
