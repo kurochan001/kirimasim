@@ -6,6 +6,16 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+## Peak memory on Linux
+
+For a run with `--tier=native`, measure the simulator's own peak by sampling
+`VmHWM` in `/proc/<pid>/status`, as [bench.py](../tools/bench.py) does.
+A short run can end between samples. GNU `time -f %M` can include the peak of
+a child that the simulator waited for. Even on a cache hit, kirimasim queries
+the C++ compiler with `--version` to identify the cached model. Time that
+command separately when comparing small designs with `--tier=vm`. The two
+peaks do not add up to the total memory in use at any one time.
+
 ## Host instructions and parallel work · December 23, 2026
 
 [Ibex and CVA6 counts, Xezim comparison and interactive report](measurements/2026-12-23/native-parallel/README.md)
