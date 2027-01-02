@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A static island can now use level functions when it reads a one-element unpacked array of up to 64 bits. This fixes an internal error in `--tier-check` (#486).
 - VPI now returns the enclosing instance for `vpiParent` and the full port name for `vpiFullName` on interface, modport and `ref` ports (#481).
 
 ## [0.7.6] - 2027-01-01
