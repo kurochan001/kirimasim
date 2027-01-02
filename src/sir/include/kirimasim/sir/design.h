@@ -1941,6 +1941,8 @@ struct Design {
     std::vector<CodeAssertion> codeAssertions;
     /// Every definition, in a design that calls the functions of clause 40.
     std::vector<CoverageDefinition> coverageDefinitions;
+    /// Number of concurrent checks left out at lowering (CLI.md 2.2).
+    std::uint64_t omittedConcurrentAssertions = 0;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

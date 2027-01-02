@@ -338,7 +338,10 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             --properties;
             return;
         }
-        if constexpr (std::is_base_of_v<ast::Statement, T>) statement(node);
+        if constexpr (std::is_base_of_v<ast::Statement, T>) {
+            if (omitAssertion(node)) return;
+            statement(node);
+        }
         if (expressionCoverage_ && properties == 0) {
             if constexpr (std::is_same_v<T, ast::WaitStatement>) {
                 const auto outer = timing;

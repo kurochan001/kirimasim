@@ -62,6 +62,7 @@ KIRIMASIM_SIR_FIELD(Design, codeExpressions, optional)
 KIRIMASIM_SIR_FIELD(Design, codeFsms, optional)
 KIRIMASIM_SIR_FIELD(Design, codeAssertions, optional)
 KIRIMASIM_SIR_FIELD(Design, coverageDefinitions, optional)
+KIRIMASIM_SIR_FIELD(Design, omittedConcurrentAssertions, optional)
 
 KIRIMASIM_SIR_RECORD(CodePoint, "codePoint")
 KIRIMASIM_SIR_FIELD(CodePoint, kind, value)

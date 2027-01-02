@@ -83,6 +83,10 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         b_.classPrologueDeclarations.end())
         return;
     if (b_.dead) return;  // unreachable code is dropped
+    if (omitAssertion(s)) {
+        ++design_.omittedConcurrentAssertions;
+        return;
+    }
     // A list is no statement of the source, and a declaration belongs to its block.
     const bool executes =
         s.kind != ast::StatementKind::List && s.kind != ast::StatementKind::VariableDeclaration;

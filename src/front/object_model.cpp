@@ -2859,6 +2859,7 @@ private:
         if (s != nullptr) each(*s, scope, [&](Row part) { link(row, relation, part); });
     }
     Row statement(const ast::Statement& s, Row scope) {
+        if (l_.omitAssertion(s)) return kNoRow;
         const auto row = statementRow(s, scope);
         if (s.kind != ast::StatementKind::Block) label(row, s);
         // A block that slang made has the row of the statement in it, which

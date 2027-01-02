@@ -449,6 +449,7 @@ public:
             int precision, const CompileOptions& options, bool compatibility)
         : sm_(sm), analysis_(analysis), precision_(precision), codeKinds_(options.codeKinds),
           codeScopes_(options.codeScopes), condX_(options.condX), initValues_(options.initValues),
+          omitConcurrentAssertions_(options.omitConcurrentAssertions),
           timingChecks_(options.timingChecks), negativeTimingChecks_(options.negativeTimingChecks),
           vpiDelays_(options.vpiDelays), pulses_(options.pulses), implicitFinish_(compatibility),
           isPublic_(options.isPublic) {}
@@ -1303,6 +1304,7 @@ public:
     const ast::Expression* inferredDisable(const ast::Expression& call);
     /// The assertion that is a module item, under its label.
     static const ast::Statement* moduleAssertion(const ast::Statement& body);
+    bool omitAssertion(const ast::Statement& s) const;
     bool lowerConcurrentModule(const ast::Statement& body);
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
@@ -3630,6 +3632,7 @@ private:
     void hitFixedControl(const ast::Statement& s);
     bool condX_;
     bool initValues_;
+    bool omitConcurrentAssertions_;
     /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.
     bool timingChecks_;
     bool negativeTimingChecks_;  ///< --negative-timing-checks=on (31.9, P6 M4)

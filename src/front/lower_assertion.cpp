@@ -290,6 +290,18 @@ const ast::Statement* Lowerer::moduleAssertion(const ast::Statement& body) {
     return block ? &block->body : &body;
 }
 
+// A blocking expect and a sequence used as an event are still executable.
+// Only drop checks written as statements (CLI.md 2.2).
+bool Lowerer::omitAssertion(const ast::Statement& s) const {
+    if (!omitConcurrentAssertions_) return false;
+    const auto* assertion = s.as_if<ast::ConcurrentAssertionStatement>();
+    if (!assertion) return false;
+    using A = ast::AssertionKind;
+    const auto kind = assertion->assertionKind;
+    return kind == A::Assert || kind == A::Assume || kind == A::CoverProperty ||
+           kind == A::CoverSequence;
+}
+
 bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     const auto* stmt = moduleAssertion(body);
     const auto* block = body.as_if<ast::BlockStatement>();
@@ -2190,20 +2202,22 @@ namespace {
 
 // The label of an assertion names the assertion (20.11): the block that
 // slang makes for a labeled assertion statement.
-bool assertionLabel(const ast::Symbol& s) {
-    if (s.kind != ast::SymbolKind::StatementBlock || s.getSyntax() == nullptr) return false;
+enum class AssertionLabel { None, Concurrent, Other };
+AssertionLabel assertionLabel(const ast::Symbol& s) {
+    if (s.kind != ast::SymbolKind::StatementBlock || s.getSyntax() == nullptr)
+        return AssertionLabel::None;
     using slang::syntax::SyntaxKind;
     switch (s.getSyntax()->kind) {
-        case SyntaxKind::ImmediateAssertStatement:
-        case SyntaxKind::ImmediateAssumeStatement:
-        case SyntaxKind::ImmediateCoverStatement:
         case SyntaxKind::AssertPropertyStatement:
         case SyntaxKind::AssumePropertyStatement:
         case SyntaxKind::CoverPropertyStatement:
-        case SyntaxKind::CoverSequenceStatement:
+        case SyntaxKind::CoverSequenceStatement: return AssertionLabel::Concurrent;
+        case SyntaxKind::ImmediateAssertStatement:
+        case SyntaxKind::ImmediateAssumeStatement:
+        case SyntaxKind::ImmediateCoverStatement:
         case SyntaxKind::RestrictPropertyStatement:
-        case SyntaxKind::ExpectPropertyStatement: return true;
-        default: return false;
+        case SyntaxKind::ExpectPropertyStatement: return AssertionLabel::Other;
+        default: return AssertionLabel::None;
     }
 }
 
@@ -2248,6 +2262,7 @@ bool Lowerer::lowerAssertControl(const std::string& name,
         ops.push_back(value(3, 0));
         list = 4;
     }
+    const auto header = ops.size();
     for (std::size_t i = list; i < args.size(); ++i) {
         const ast::Expression& e = *args[i];
         const slang::SourceLocation at = e.sourceRange.start();
@@ -2255,8 +2270,10 @@ bool Lowerer::lowerAssertControl(const std::string& name,
                                    ? e.as<ast::ArbitrarySymbolExpression>().symbol.get()
                                    : namedSymbol(e);
         if (s == nullptr) unsupported(at, name + " of this argument");
+        const auto label = assertionLabel(*s);
+        if (omitConcurrentAssertions_ && label == AssertionLabel::Concurrent) continue;
         const Val row = constant(sir::u2(32), sir::kNone);
-        if (assertionLabel(*s)) {
+        if (label != AssertionLabel::None) {
             siteRefs_.emplace_back(row.op.asConst(), s);
             ops.push_back(sir::Operand::str("site"));
         } else if (s->kind == ast::SymbolKind::Instance ||
@@ -2269,6 +2286,9 @@ bool Lowerer::lowerAssertControl(const std::string& name,
         }
         ops.push_back(row.op);
     }
+    // An empty list normally means all assertions. If all named targets
+    // were omitted, keep the evaluation of the arguments but touch no site.
+    if (args.size() > list && ops.size() == header) return true;
     emitVoid(sir::Op::Syscall, std::move(ops), sl);
     return true;
 }

@@ -75,7 +75,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", required=True)
     parser.add_argument("--counts", default="sva_operator_counts.json")
+    parser.add_argument("--check-omissions", action="store_true",
+                        help="also check counts when concurrent assertions are omitted")
     args = parser.parse_args()
+    if args.check_omissions:
+        import run_omit_concurrent_tests
+        with tempfile.TemporaryDirectory() as work:
+            run_omit_concurrent_tests.check(Path(args.kirimasim).resolve(), Path(work))
     expected = json.loads((COUNTS / args.counts).read_text())
     failures = 0
     with tempfile.TemporaryDirectory() as work:

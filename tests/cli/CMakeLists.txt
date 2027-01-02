@@ -16,7 +16,7 @@ endif()
 # The counters of the concurrent assertion operator matrix (P5.4).
 add_test(NAME cli/sva_operator_counts
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sva_operator_counts.py
-        --kirimasim $<TARGET_FILE:kirimasim>)
+        --kirimasim $<TARGET_FILE:kirimasim> --check-omissions)
 set_tests_properties(cli/sva_operator_counts PROPERTIES LABELS Cli TIMEOUT 600)
 add_test(NAME cli/sva_multiclock_counts
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sva_operator_counts.py

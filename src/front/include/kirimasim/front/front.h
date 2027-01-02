@@ -160,6 +160,8 @@ struct CompileOptions {
     /// Mark source-default storage and declarations for --init-values.
     bool initValues = false;
     bool preservePorts = false;
+    /// Omit concurrent checks and their action blocks at lowering.
+    bool omitConcurrentAssertions = false;
     /// --timing-checks (CLI.md 2.2). Off: no timing check is evaluated, and
     /// the delayed signals are copies (31.9.4). On: the checks are evaluated
     /// (P6 M3).

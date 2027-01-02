@@ -198,6 +198,8 @@ Coverage
   Use the same kinds and scopes when saving and loading SIR.
 
 Reports
+  --no-concurrent-assertions   Omit concurrent checks at compile time and
+  report their count. Keep immediate assertions and blocking expect statements.
   --stats=json   Append counters to stdout as the last line.
   --result=<file>   Write the run result as JSON.
   --report-islands=<file>   --report-state-opt
@@ -275,6 +277,7 @@ struct Options {
     std::vector<std::string> codeKinds;
     std::vector<std::string> codeScopes;
     bool statsJson = false;
+    bool omitConcurrentAssertions = false;
     std::optional<DumpFormat> dumpSir;
     std::string sirFile;
     std::string maxTime;  // as given; converted once the time precision is known
@@ -567,6 +570,8 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 report.path.clear();
                 return kExitInputError;
             }
+        } else if (arg == "--no-concurrent-assertions") {
+            o.omitConcurrentAssertions = true;
         } else if (arg == "--stats=json") {
             o.statsJson = true;
         } else if (arg == "--fail-on-error") {
@@ -1011,6 +1016,10 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         report.error("--pulse-error needs a percentage no smaller than --pulse-reject");
         return kExitInputError;
     }
+    if (o.omitConcurrentAssertions && (!o.sirFile.empty() || !o.command.empty())) {
+        report.error("--no-concurrent-assertions requires a source run or SIR dump");
+        return kExitInputError;
+    }
     if (!o.sirFile.empty() && (!o.slangArgs.empty() || !o.command.empty())) {
         report.error("--load-sir cannot take source files, frontend options or parse");
         return kExitInputError;
@@ -1385,6 +1394,7 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
          .codeScopes = o.codeScopes,
          .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
          .preservePorts = o.preserve == Options::Preserve::Ports,
+         .omitConcurrentAssertions = o.omitConcurrentAssertions,
          .timingChecks = o.timingChecks,
          .negativeTimingChecks = o.negativeTimingChecks,
          .vpiDelays = o.vpiDelays,
@@ -1552,6 +1562,14 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     counters.set(counters.add("sir.subroutines"), d.subroutines.size());
     counters.set(counters.add("sir.blocks"), blocks);
     counters.set(counters.add("sir.instrs"), instrs);
+    if (o.omitConcurrentAssertions || d.omittedConcurrentAssertions != 0) {
+        const auto count = d.omittedConcurrentAssertions;
+        counters.set(counters.add("assertion.concurrent_omitted"), count);
+        std::fprintf(stderr,
+                     "kirimasim: note: --no-concurrent-assertions: omitted %llu "
+                     "concurrent assertion sites\n",
+                     static_cast<unsigned long long>(count));
+    }
 
     configureVpi(context, o, d.timePrecision, d.foreignReflection);
     std::optional<kirimasim::analysis::TableData> table;

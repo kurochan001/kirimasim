@@ -4532,6 +4532,10 @@ void Lowerer::lowerStaticInit(const ast::ValueSymbol& v, sir::SlotId slot, slang
 
 void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::string& prefix) {
     const ast::Statement& bodyStmt = pb.getBody();
+    if (pb.isFromAssertion && omitAssertion(*moduleAssertion(bodyStmt))) {
+        ++design_.omittedConcurrentAssertions;
+        return;
+    }
     // A deferred assertion that no procedure holds is in an always_comb
     // (16.4.3). slang gives it an always, as it does a concurrent one.
     const bool deferred = pb.isFromAssertion &&
