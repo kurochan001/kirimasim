@@ -27,6 +27,11 @@
 
 namespace kirimasim::front {
 
+bool compatibilityExtensions(const slang::driver::Driver& driver) {
+    using slang::driver::CompatMode;
+    return driver.options.compat == CompatMode::Vcs || driver.options.compat == CompatMode::All;
+}
+
 bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> args) {
     driver.addStandardArgs();
     // CLI.md 2.1 uses the last --compat even inside an argument file. Slang
@@ -64,7 +69,6 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     argv.push_back("-Wisunbounded-param-arg");           // 20.6.3
     argv.push_back("-Werror=isunbounded-param-arg");     // 20.6.3
     argv.push_back("-Werror=format-multibit-strength");  // 21.2.1.4
-    argv.push_back("-Werror=explicit-static");           // 6.21
     argv.push_back("-Werror=nonstandard-randomize");     // 18.12
     argv.push_back("-Wunused-result");                   // 13.4.1
     // kirimasim gives its own warnings for the bin values of 19.5.7, with
@@ -81,6 +85,11 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     for (const auto& a : args)
         argv.push_back(a.c_str());
     if (!driver.parseCommandLine(static_cast<int>(argv.size()), argv.data())) return false;
+    // Select the 6.21 default after expanding argument files, but before
+    // applying the user's warning overrides (CLI.md 2.1).
+    auto& warnings = driver.options.warningOptions;
+    warnings.insert(warnings.begin(),
+                    compatibilityExtensions(driver) ? "explicit-static" : "error=explicit-static");
     // The threads of slang's pool have the system's default stack, too
     // small for statements nested about 1000 deep on macOS (#35).
     driver.options.numThreads = 1;

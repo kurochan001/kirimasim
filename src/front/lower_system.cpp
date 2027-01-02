@@ -677,7 +677,10 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         std::span<const ast::Expression* const> message = args;
         if (name == "$fatal") {
             std::uint64_t n = 1;
-            if (!args.empty()) {
+            // In compatibility mode a leading string literal starts the
+            // message, even if its packed bits also fit a finish number.
+            if (!args.empty() &&
+                !(implicitFinish_ && args[0]->kind == ast::ExpressionKind::StringLiteral)) {
                 const std::optional<std::int64_t> v = constInt(*args[0]);
                 if (!v || *v < 0 || *v > 2) unsupported(sl, name + " with this first argument");
                 observeRuntimeConstant(*args[0]);

@@ -90,9 +90,36 @@ def main():
                     print(detail)
                     raise SystemExit(1)
 
+        if args.section == 'modes':
+            (root / 'implicit.sv').write_text(
+                'module top; initial begin byte letter = "Z"; $display("%0d", letter); end endmodule\n')
+            (root / 'message.sv').write_text(
+                'module top; initial begin if ($test$plusargs("trip")) $fatal("bad %0d", 17); '
+                '$display("ready"); end endmodule\n')
+            (root / 'level.sv').write_text('module top; initial $fatal(3, "bad level"); endmodule\n')
+            (root / 'profile.f').write_text('--compat=default\n--compat=all\n')
+
         for mode in (MODES[name] for name in (args.mode or list(MODES))):
             if args.section == 'modes':
+                # 6.21 and 20.10. Apply the final expanded mode before user warning options.
                 for transport in ('command', 'file'):
+                    for profile, relaxed in (([], False), (['--compat=default'], False),
+                                             (['--compat=vcs'], True), (['--compat=all'], True),
+                                             (['-f', 'profile.f'], True),
+                                             (['-f', 'profile.f', '--compat=default'], False)):
+                        check('implicit static', 'implicit.sv', profile, mode, transport,
+                              0 if relaxed else 2, '90\n', source_error=not relaxed,
+                              diagnostic='[-Wexplicit-static]')
+                        check('leading message', 'message.sv', profile, mode, transport,
+                              0 if relaxed or mode == ['parse'] else 2, 'ready\n')
+                    for option in ('-Werror=explicit-static', '-Werror=finish-num'):
+                        source = 'implicit.sv' if option.endswith('static') else 'message.sv'
+                        for flags in ([option, '--compat=all'], ['--compat=vcs', option]):
+                            check('explicit warning', source, flags, mode, transport, 2,
+                                  source_error=True, diagnostic='[-W' + option.split('=')[1] + ']')
+                    if mode != ['parse']:
+                        check('invalid numeric level', 'level.sv', ['--compat=all'], mode, transport,
+                              2, source_error=True)
                     for after in (False, True):
                         for case in cases['behaviors']:
                             for selected in (None, 'default', 'vcs', 'all'):
@@ -143,6 +170,19 @@ def main():
                             own_error = rejected and policy != 'default' and mode != ['parse']
                             check(case['source'] + ' ' + policy, case['source'], flags, mode, transport,
                                   2 if rejected else 0, source_error=rejected, strict_error=own_error)
+        if args.section == 'modes' and (not args.mode or 'run' in args.mode):
+            # Exercise the taken branch as well as the idle branch above.
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                for profile in ('vcs', 'all'):
+                    for literal, message in [('"missing"', 'missing'), ('"bad %0d", 17', 'bad 17')]:
+                        checked += 1
+                        (root / 'taken.sv').write_text(
+                            f'module top; initial begin #1 $fatal({literal}); $display("later"); end endmodule\n')
+                        result = bounded_run.run([exe, tier, '--cache-dir=cache', '--compat=' + profile,
+                                                  'taken.sv'], cwd=tmp, timeout=60)
+                        if (result.returncode != 1 or result.stdout or
+                                result.stderr.count(': fatal: ' + message + ' [') != 1):
+                            failures.append(f'FAIL: {tier} {profile} {literal}: {result}')
         if args.section == 'modes':
             checked += 1
             help_run = bounded_run.run([exe, '--help'], cwd=tmp, timeout=20)

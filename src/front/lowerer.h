@@ -121,6 +121,9 @@ std::size_t checkInputOptions(const slang::driver::Driver& driver,
                               slang::ast::Compilation& compilation, std::string& diagnostics,
                               std::optional<InputError>& firstError);
 
+/// The final profile after nested argument files have been parsed (CLI.md 2.1).
+bool compatibilityExtensions(const slang::driver::Driver& driver);
+
 /// Gives slang its command line: the files and options in `args`, always
 /// with the IEEE 1800-2023 version (CLI.md 2.1), and all of slang's work
 /// on the calling thread, whose stack the driver sizes, not on slang's
@@ -443,11 +446,12 @@ class Lowerer {
 
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
-            int precision, const CompileOptions& options)
+            int precision, const CompileOptions& options, bool compatibility)
         : sm_(sm), analysis_(analysis), precision_(precision), codeKinds_(options.codeKinds),
           codeScopes_(options.codeScopes), condX_(options.condX), initValues_(options.initValues),
           timingChecks_(options.timingChecks), negativeTimingChecks_(options.negativeTimingChecks),
-          vpiDelays_(options.vpiDelays), pulses_(options.pulses), isPublic_(options.isPublic) {}
+          vpiDelays_(options.vpiDelays), pulses_(options.pulses), implicitFinish_(compatibility),
+          isPublic_(options.isPublic) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -3631,6 +3635,7 @@ private:
     bool negativeTimingChecks_;  ///< --negative-timing-checks=on (31.9, P6 M4)
     bool vpiDelays_;             ///< --vpi-delays (37.13, 37.35, 37.37, 38.32)
     PulseOptions pulses_;        ///< The pulse options (30.7, P6 M2)
+    bool implicitFinish_;        ///< A run-time $fatal may start with a message (CLI.md 2.1).
     /// The stack of the thread front runs on, read when front starts;
     /// each step of the recursion over the syntax checks what is left
     /// (RUNTIME_ABI.md 5; checkStack).

@@ -4823,7 +4823,7 @@ CompileResult compileWithStartup(std::span<const std::string> args, CompileOptio
     if (visit) visit(*compilation);
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
-                    options);
+                    options, compatibilityExtensions(driver));
     lowerer.setForeignRoutines(routines, options.foreignEnabled);
     try {
         lowerer.lower(compilation->getRoot());
