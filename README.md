@@ -314,9 +314,10 @@ See the [December 21 checks on `main`](docs/VALIDATION.md#main-2026-12-21) and [
 
 Release has one additional default event-limit test. `tools/local_ci.py`
 runs dev/release/ASan/UBSan plus static rules, formatting and clang-tidy (LLVM 23)
-on macOS before a push to `main`. GitHub runs the dev suite on Ubuntu 24.04
-with Clang 23 on each push. Pull requests also cover macOS. The full manual run
-adds the oldest supported compilers. [Recorded validation counts](docs/VALIDATION_COUNTS.md) keeps
+on macOS before a push to `main`. GitHub checks pushes and pull requests in one
+Ubuntu 24.04 job. It runs the dev suite with Clang 23 unless only the
+documentation paths in `ci.yml` change. Full manual CI adds macOS and
+the oldest supported compilers. [Recorded validation counts](docs/VALIDATION_COUNTS.md) keeps
 dated runs on each machine. The suite has no skip entries.
 These results are distinct from dated external
 comparisons. [Validation](docs/VALIDATION.md) explains reproduction and limits;

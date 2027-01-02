@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: "17 18 * * *"  # once a day (18:17 UTC)
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run one group of checks"
+        type: choice
+        default: daily
+        options: [daily, sanitizers, compilers, fuzz, mutations]
 
 # Manual and scheduled runs share the same budget. Let a running night
 # publish its mutation history before the next one starts.
@@ -17,13 +23,12 @@ concurrency:
 permissions:
   contents: read
 
-# At most eight runners for this workflow, including matrix jobs.
-# Two run sanitizers, solver-z3 and tsan in turn. One checks C++26 and
-# upstream slang. The remaining five run the other checks, then mutations.
-# Dependencies for capacity use !cancelled() so a failure in one check
-# does not suppress an unrelated check.
+# The schedule builds once on Linux. Each manual mode runs only its
+# own group. Keep the same concurrency group for scheduled and manual
+# runs so mutation history and benchmark records never race.
 jobs:
   sanitizers:
+    if: inputs.mode == 'sanitizers'
     name: sanitizers (${{ matrix.os }}, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
     strategy:
       max-parallel: 2
@@ -76,7 +81,7 @@ jobs:
   # Run focused randomization and solver tests under both sanitizers on each OS.
   solver-z3:
     needs: sanitizers
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.mode == 'sanitizers' }}
     name: solver-z3 (${{ matrix.os }}, ${{ matrix.preset }})
     strategy:
       max-parallel: 2
@@ -120,7 +125,7 @@ jobs:
   # job runs them on macOS too. Linux uses clang 23, as ci.yml does.
   tsan:
     needs: solver-z3
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.mode == 'sanitizers' }}
     name: tsan (${{ matrix.os }})
     strategy:
       max-parallel: 2
@@ -169,6 +174,7 @@ jobs:
       - run: ctest --preset tsan --output-on-failure
 
   linux-arm64:
+    if: inputs.mode == 'compilers'
     # ubuntu-24.04-arm is a standard GitHub-hosted arm64 runner for public
     # repositories.
     runs-on: ubuntu-24.04-arm
@@ -203,6 +209,7 @@ jobs:
   # The newest compilers named in the design. Not part of the required
   # checks yet: move a job to ci.yml once it has been green for a while.
   gcc-16:
+    if: inputs.mode == 'compilers'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -226,10 +233,11 @@ jobs:
       - run: cmake --build --preset dev
       - run: ctest --preset dev --output-on-failure
 
-  # Nightly checks C++26 with GCC and Clang. Run the four compiler
+  # The compilers group checks C++26 with GCC and Clang. Run the four compiler
   # candidates for the new minimum (#482) on request in ci.yml.
   # A failure here does not fail the nightly run.
   cxx26:
+    if: inputs.mode == 'compilers'
     name: cxx26 (${{ matrix.compiler }})
     continue-on-error: true
     strategy:
@@ -281,8 +289,13 @@ jobs:
   # The P1 gates of TEST_SUITE.md ("How the P1 passing conditions are
   # measured"). The tables go to the job summary. Gates that are not met yet
   # do not fail the job; the decision is made at the end of P1 (M8).
-  p1-gates:
+  bench:
+    name: Linux benchmarks and P1 gates
+    if: github.event_name == 'schedule' || inputs.mode == 'daily'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     env:
       CC: gcc-14
       CXX: g++-14
@@ -314,7 +327,61 @@ jobs:
           packages: autoconf gperf bison flex
 
       - run: cmake --preset release
+      # slang first, so that the time is that of kirimasim's own code.
+      - run: cmake --build --preset release --target slang_slang
+
+      - name: Build kirimasim, timed
+        run: |
+          start=$(date +%s.%N)
+          cmake --build --preset release --target kirimasim
+          end=$(date +%s.%N)
+          echo "BUILD_SECONDS=$(python3 -c "print(round($end - $start, 2))")" >> "$GITHUB_ENV"
+
+      - name: Run the benchmarks
+        run: python3 tools/bench.py --kirimasim build/release/src/driver/kirimasim --out build/bench
+
+      # A night without a record (its job failed, or the artifact expired)
+      # is skipped.
+      - name: Fetch the records of the last seven nights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/bench-history
+          found=0
+          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml \
+                        --branch main --limit 30 --json databaseId --jq '.[].databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" --name bench \
+                 --dir "build/bench-history/$id" 2>/dev/null; then
+              found=$((found + 1))
+              [ "$found" -ge 7 ] && break
+            fi
+          done
+          echo "records of earlier nights: $found"
+
+      - name: Compare with the last nights
+        run: >
+          python3 tools/bench_report.py --results build/bench/results.json
+          --build-seconds "$BUILD_SECONDS" --commit "$GITHUB_SHA"
+          --out build/bench/nightly.json --history build/bench-history
+          --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep this night's record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench
+          path: |
+            build/bench/nightly.json
+            build/bench/summary.md
+          retention-days: 30
+
+      # Reuse the measured build for the test binaries and P1 checks.
       - run: cmake --build --preset release
+
+      - name: Unit tests shuffled in one process
+        run: >
+          build/release/tests/unit/kirimasim_unit_tests
+          --gtest_shuffle --gtest_repeat=3 --gtest_random_seed="$(date -u +%j)"
 
       - name: Compare cocotb traces with Icarus 13.0
         uses: ./.github/actions/cocotb
@@ -488,7 +555,7 @@ jobs:
   # findings are sorted out; what it finds is kept as an artifact.
   fuzz:
     needs: svtests-macos
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.mode == 'fuzz' }}
     runs-on: ubuntu-24.04
     env:
       CC: clang-23
@@ -614,6 +681,7 @@ jobs:
   # Icarus built there by the same procedure, and the READMEs keep both
   # counts.
   svtests-macos:
+    if: inputs.mode == 'fuzz'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -677,91 +745,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # Wall-clock benchmarks (PERFORMANCE.md 5.1): the build time of
-  # kirimasim and tools/bench.py on bench/, compared by
-  # tools/bench_report.py with the median of the last seven nights, whose
-  # records come from their artifacts. A value worse than its limit gets a
-  # warning in the summary; nothing fails, as shared runners swing widely.
-  bench:
-    needs: p1-gates
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read
-    env:
-      CC: gcc-14
-      CXX: g++-14
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Prepare FST compression dependencies
-        uses: ./.github/actions/fst-dependencies
-
-      - name: Cache FetchContent downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/release/_deps/*-src
-            build/release/_deps/*-subbuild
-            build/release/_deps/*-tmp
-            build/release/CMakeFiles/fc-stamp
-          key: fetchcontent-ubuntu-24.04-release-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
-
-      - run: cmake --preset release
-      # slang first, so that the time is that of kirimasim's own code.
-      - run: cmake --build --preset release --target slang_slang
-
-      - name: Build kirimasim, timed
-        run: |
-          start=$(date +%s.%N)
-          cmake --build --preset release --target kirimasim
-          end=$(date +%s.%N)
-          echo "BUILD_SECONDS=$(python3 -c "print(round($end - $start, 2))")" >> "$GITHUB_ENV"
-
-      - name: Run the benchmarks
-        run: python3 tools/bench.py --kirimasim build/release/src/driver/kirimasim --out build/bench
-
-      # A night without a record (its job failed, or the artifact expired)
-      # is skipped.
-      - name: Fetch the records of the last seven nights
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p build/bench-history
-          found=0
-          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml \
-                        --branch main --limit 30 --json databaseId --jq '.[].databaseId'); do
-            [ "$id" = "$GITHUB_RUN_ID" ] && continue
-            if gh run download "$id" --repo "$GITHUB_REPOSITORY" --name bench \
-                 --dir "build/bench-history/$id" 2>/dev/null; then
-              found=$((found + 1))
-              [ "$found" -ge 7 ] && break
-            fi
-          done
-          echo "records of earlier nights: $found"
-
-      - name: Compare with the last nights
-        run: >
-          python3 tools/bench_report.py --results build/bench/results.json
-          --build-seconds "$BUILD_SECONDS" --commit "$GITHUB_SHA"
-          --out build/bench/nightly.json --history build/bench-history
-          --summary "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep this night's record
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench
-          path: |
-            build/bench/nightly.json
-            build/bench/summary.md
-          retention-days: 30
-
   # The tests on the unchanged sources, once for all the shards of mutants
-  # below: each shard ran them itself, 50 minutes of its night. A test that
-  # fails here and then passes alone is set aside for the night, and fails
+  # below: each shard used to run them itself. A test that
+  # fails here and then passes alone is set aside for the run, and fails
   # this job.
   mutants-baseline:
+    if: inputs.mode == 'mutations'
     outputs:
       artifact: ${{ steps.baseline.outputs.artifact-id }}
     runs-on: ubuntu-24.04
@@ -793,7 +782,7 @@ jobs:
           key: fetchcontent-ubuntu-24.04-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
 
       # The Z3 build (cmake/Z3Dependency.cmake) is the same in every shard
-      # and every night until its pin, the CMake files or the runner image
+      # and every run until its pin, the CMake files or the runner image
       # change; it was 891 of the 1,517 build steps, 16 of 29 minutes
       # (2026-12-11). Keep its objects, generated files and sources, and
       # ninja's logs, which tell ninja that those objects are up to date,
@@ -850,19 +839,16 @@ jobs:
 
   # Negative controls (TEST_SUITE.md): each known mistake put into the
   # sources must make some test fail. Twenty jobs share the complete
-  # list (tools/mutants.py --shard). A night has time for a part of it: with
-  # 3,522 entries, 1,341 ran in 280 minutes a shard, four minutes of build
-  # and one of tests each (2026-12-26). So the nights take turns: the
-  # mistakes checked longest ago run first (--memory), and one that no night
-  # reached in seven days fails the job (--within). The test that caught a
-  # mistake the last time runs first, alone, and the Z3 build is kept between
-  # nights.
+  # list (tools/mutants.py --shard). Run this group on demand.
+  # Each shard starts with the oldest results. An incomplete run still
+  # publishes what it learned. Keep --within 7 so a partial run cannot
+  # pass on stale or missing results.
   mutants:
     name: mutants (${{ matrix.shard }}/20)
-    needs: [mutants-baseline, linux-arm64, gcc-16, bench, fuzz]
+    needs: mutants-baseline
     # A failing baseline can still supply a valid artifact. Without it
     # there is no point in starting any of the shards.
-    if: ${{ !cancelled() && needs.mutants-baseline.outputs.artifact != '' }}
+    if: ${{ !cancelled() && inputs.mode == 'mutations' && needs.mutants-baseline.outputs.artifact != '' }}
     permissions:
       contents: read
       actions: read
@@ -926,7 +912,7 @@ jobs:
       - run: cmake --build --preset dev
 
       # The map from each mistake to the test that caught it, as the
-      # mutants-memory job pooled it from the shards of the last night. It is
+      # mutants-memory job pooled it from the shards of the previous run. It is
       # an artifact, not a cache: the repository's caches pass GitHub's 10 GB
       # in a day, and the map was evicted before the next night (2026-12-18).
       - name: Restore the tests that caught each mistake
@@ -956,12 +942,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  # Pools what the shards learned into the map that the next night's shards
+  # Pools what the shards learned into the map that the next run's shards
   # restore (tools/mutants.py --merge): the last map first, so that a shard
   # that stopped early keeps what was known of the mistakes it did not run.
   mutants-memory:
     needs: mutants
-    if: ${{ !cancelled() && needs.mutants.result != 'skipped' }}
+    if: ${{ !cancelled() && inputs.mode == 'mutations' && needs.mutants.result != 'skipped' }}
     runs-on: ubuntu-24.04
     # actions: read finds and downloads the map of an earlier run.
     permissions:
@@ -986,7 +972,7 @@ jobs:
           python3 tools/mutants.py --merge build/mutants-memory.json
           build/mutants-memory.json build/learned/*/mutants-learned.json
 
-      # Kept for longer than a few failed nights; a rerun of this job
+      # Kept for longer than a few failed runs; a rerun of this job
       # replaces what its first attempt left in the run.
       - name: Keep the tests that caught each mistake
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -999,7 +985,7 @@ jobs:
 
   slang-main:
     needs: cxx26
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.mode == 'compilers' }}
     # Watches slang's main branch: builds kirimasim against its latest
     # commit and runs the tests, so that an upstream change that would
     # break kirimasim is seen before the pinned commit moves

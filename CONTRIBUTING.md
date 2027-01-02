@@ -209,12 +209,17 @@ python3 tools/local_ci.py
 ```
 
 Run `tools/local_ci.py` on macOS at the commit you push to `main`.
-GitHub checks each commit and runs the dev suite on Ubuntu 24.04 with
-Clang 23 in one job. Pull requests also cover macOS. Before a release,
-run the full CI workflow manually on the release candidate. It checks
-the oldest supported compilers too. Nightly tests C++26 with GCC 16 and
-Clang 23. Select `cxx26_only` in CI to check just the four proposed
-minimum compilers for C++26.
+GitHub checks policy and the commit range in one Ubuntu 24.04 job per
+push or pull request. It runs the dev suite with Clang 23 unless only
+the documentation paths listed in `ci.yml` change. Before a release,
+run the full CI workflow manually on the release candidate. This also
+checks macOS and the oldest supported compilers. Select `cxx26_only`
+only for a separate check of the four proposed minimum compilers for C++26.
+
+Nightly runs the Linux benchmarks and P1 checks each night. For other
+checks, start Nightly manually and choose `sanitizers`, `compilers`
+(including C++26), `fuzz` (including macOS sv-tests) or `mutations`.
+The seven-day mutation coverage check runs only in `mutations`.
 
 The counts in the READMEs (this repository's tests, sv-tests and the own
 suite's P1 population) come from `docs/counts.json`, which

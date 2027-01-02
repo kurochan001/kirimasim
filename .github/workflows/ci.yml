@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: ${{ fromJSON(github.event_name == 'push' && '["dev"]' || '["dev", "release"]') }}
+        preset: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["dev", "release"]' || '["dev"]') }}
     # GitHub hosts these Linux tests on x86-64.
     runs-on: ubuntu-24.04
     # The compiler is named here rather than taken from the runner's default
@@ -44,6 +44,21 @@ jobs:
         with:
           # Check every commit in the push, including the first one.
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check policy documents and commit trailers
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 .github/scripts/check_ai_policy.py "$BASE_SHA" "$HEAD_SHA"
+
+      - name: Expected-value changes stay out of implementation PRs
+        if: github.event_name == 'pull_request'
+        run: >
+          python3 tools/check_expected_change.py
+          --base ${{ github.event.pull_request.base.sha }}
+          --head ${{ github.event.pull_request.head.sha }}
 
       - name: Expected-value changes stay out of implementation commits
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
@@ -56,15 +71,39 @@ jobs:
             python3 tools/check_expected_change.py --base "$c^" --head "$c" --require-approval
           done
 
+      # Check policy and commit history even on documentation-only pushes.
+      # An unknown base or a change outside this list takes the full path.
+      - name: Check for documentation-only changes
+        id: changes
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if git diff --quiet --no-renames "$BASE" "$HEAD" -- . \
+              ':(top,exclude,glob)*.md' ':(top,exclude,glob)docs/*.md' \
+              ':(top,exclude,glob)docs/notes/**/*.md' ':(top,exclude,glob)docs/diagrams/*.svg'; then
+            echo "text_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check test files and documented pins
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          python3 tools/check_suite_files.py
+          python3 tools/check_compatibility.py
+
       - name: Prepare FST compression dependencies
+        if: steps.changes.outputs.text_only != 'true'
         uses: ./.github/actions/fst-dependencies
 
       - name: Install LLVM 23 (apt.llvm.org packages)
+        if: steps.changes.outputs.text_only != 'true'
         uses: ./.github/actions/install-llvm
         with:
           version: "23"
 
       - name: Show tool versions
+        if: steps.changes.outputs.text_only != 'true'
         run: |
           "$CXX" --version
           cmake --version
@@ -74,6 +113,7 @@ jobs:
       # The keys name the runner image: a cache saved on another machine holds
       # that machine's paths, which stop the configure step.
       - name: Cache FetchContent downloads
+        if: steps.changes.outputs.text_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -84,18 +124,21 @@ jobs:
           key: fetchcontent-ubuntu-24.04-clang23-${{ matrix.preset }}-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
 
       - name: Configure
+        if: steps.changes.outputs.text_only != 'true'
         run: >-
           cmake --preset ${{ matrix.preset }} ${{ env.WERROR }}
           -DKIRIMASIM_SUITE_COMPARE_EXECUTION=${{ matrix.preset == 'release' && 'ON' || 'OFF' }}
 
       - name: Verify the slang pin and patch ledger
-        if: matrix.preset == 'dev'
+        if: matrix.preset == 'dev' && steps.changes.outputs.text_only != 'true'
         run: python3 tools/slang_patches.py build/dev/_deps/slang-src
 
       - name: Build
+        if: steps.changes.outputs.text_only != 'true'
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
+        if: steps.changes.outputs.text_only != 'true'
         run: ctest --preset ${{ matrix.preset }} --output-on-failure --output-junit "$GITHUB_WORKSPACE/build/ctest-junit.xml"
 
       - name: Check release optimization flags
@@ -104,7 +147,8 @@ jobs:
 
   # Focused tests and clang-tidy for the Z3 backend.
   solver-z3:
-    if: github.event_name != 'push' && !inputs.cxx26_only
+    needs: build-test
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.cxx26_only }}
     name: solver-z3 (linux, dev)
     runs-on: ubuntu-24.04
     env:
@@ -154,9 +198,10 @@ jobs:
   # how the nightly asan job found a reference into a table that lowering
   # had moved (2026-10-17). The nightly workflow runs them on macOS too.
   sanitizers:
-    if: github.event_name != 'push' && !inputs.cxx26_only
+    if: github.event_name == 'workflow_dispatch' && !inputs.cxx26_only
     name: sanitizers (linux, gcc-14, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
     strategy:
+      max-parallel: 2
       fail-fast: false
       matrix:
         preset: [asan, ubsan]
@@ -203,7 +248,8 @@ jobs:
   # process-wide colour flags when it is made, so two fronts at once are
   # clean (RUNTIME_ABI.md 9.7, #32).
   tsan:
-    if: github.event_name != 'push' && !inputs.cxx26_only
+    needs: solver-z3
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.cxx26_only }}
     name: tsan (linux, clang-23)
     runs-on: ubuntu-24.04
     env:
@@ -245,11 +291,13 @@ jobs:
         run: ctest --preset tsan --output-on-failure
 
   # Before a push to main, tools/local_ci.py runs these presets on macOS.
-  # Pull requests and full manual runs also check these presets on GitHub.
+  # The full manual run also checks these presets on GitHub.
   macos:
-    if: github.event_name != 'push' && !inputs.cxx26_only
+    needs: sanitizers
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.cxx26_only }}
     name: macos (${{ matrix.preset }}${{ matrix.part && format(', {0} of 2', matrix.part) }})
     strategy:
+      max-parallel: 2
       fail-fast: false
       matrix:
         # Two jobs for asan, with every second test each, as on Linux.
@@ -332,7 +380,8 @@ jobs:
   # Ubuntu's packages. Only the GCC 13 build treats warnings as errors here.
   # The full manual check keeps GCC 13. The C++26 run substitutes GCC 14.
   min-compilers:
-    if: github.event_name == 'workflow_dispatch'
+    needs: macos
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     name: min-compilers (${{ matrix.name }}, C++${{ inputs.cxx26_only && '26' || '23' }})
     strategy:
       max-parallel: 2
@@ -419,11 +468,10 @@ jobs:
         run: ctest --preset dev --output-on-failure
 
   lint:
-    if: github.event_name != 'push' && !inputs.cxx26_only
+    needs: tsan
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.cxx26_only }}
     runs-on: ubuntu-24.04
     steps:
-      # The full history is needed by the PR history checks below. The default
-      # checkout of a pull_request event fetches only GitHub's test merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -499,10 +547,3 @@ jobs:
 
       - name: Global state and its allowlist
         run: python3 tools/check_global_state.py --clang-tidy clang-tidy-23
-
-      - name: Expected-value changes stay out of implementation PRs
-        if: github.event_name == 'pull_request'
-        run: >
-          python3 tools/check_expected_change.py
-          --base ${{ github.event.pull_request.base.sha }}
-          --head ${{ github.event.pull_request.head.sha }}

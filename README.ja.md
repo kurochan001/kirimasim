@@ -295,8 +295,9 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 
 releaseは既定のイベント上限の検査が1件多くなります。`tools/local_ci.py` は、
 dev・release・ASan・UBSan、静的規則、format、clang-tidy（LLVM 23）を `main` への push 前に手元の Mac で検査します。
-GitHub では push のたびに Ubuntu 24.04 と Clang 23 で dev の全試験を実行します。
-プルリクエストでは macOS も検査し、手動の全検査では対応する最古のコンパイラも確認します。
+GitHub では push とプルリクエストを Ubuntu 24.04 の 1 ジョブで検査し、
+変更が `ci.yml` に列挙した文書に限られる場合を除き、Clang 23 で dev の全試験を実行します。
+手動の全検査では macOS と対応する最古のコンパイラも確認します。
 マシンごとの日付付きの実行は[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)にあります。
 suiteにスキップはありません。これらは日付付きの外部比較とは別の結果です。
 元seedと混合後seedの区別、corpusの引継ぎと現在のバイナリによる再評価も検証ガイドに記載しています。

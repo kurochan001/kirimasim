@@ -10,7 +10,7 @@ if((APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$") OR
     set(KIRIMASIM_DPI_FIBER ON)
 endif()
 
-# kirimasim is written in C++23 and uses no C++26 feature. The nightly job
+# kirimasim is written in C++23 and uses no C++26 feature. The manual Nightly job
 # cxx26 also builds it with -DCMAKE_CXX_STANDARD=26, to see when it can move
 # to C++26; no other standard is accepted. The kernel-header and FST-interface
 # checks use C++20 (tests/).

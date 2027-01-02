@@ -34,7 +34,7 @@ kirimasim は、オープンソースの SystemVerilog シミュレータです�
 
 ## C++ の版と禁止事項
 
-- 本体は C++23 で、C++26 の機能は使わない。対応するコンパイラ（README の「ビルド」）がすべて C++26 に対応したら C++26 に移る。それまでは、nightly の `cxx26` のジョブが C++26 でビルドとテストをする。
+- 本体は C++23 で、C++26 の機能は使わない。対応するコンパイラ（README の「ビルド」）がすべて C++26 に対応したら C++26 に移る。それまでは、Nightly の手動の `compilers` グループが C++26 でビルドとテストをする。
 - `kernel` の公開ヘッダと生成コードは C++20。生成コードは例外と RTTI を使わない。
 - kirimasim 自身のコード（`src/`、`tests/`）と将来の生成コードは、実数の計算がどの OS と層でも同じビットになるように、`-ffp-contract=off` を付け、`-ffast-math`、`-Ofast`、`-funsafe-math-optimizations` を付けずにビルドする。依存（slang など）には課さない。`CMakeLists.txt` がフラグを付け、`tools/check_release_flags.py` がリリースビルドでこれを検査する。根拠と測定は CODEGEN_SPEC.md の「浮動小数点」（Floating point）にある（2026-10-19 に承認）。
 - `src/kernel/` と `src/vm/`（と将来の生成コード）で禁止：`std::shared_ptr`、`dynamic_cast`、`std::function`、`getenv`、`typeid`。`tools/check_banned.py` が検査する。コメントの中のワードも検出されるので、説明文では別の書き方をする。
@@ -58,7 +58,7 @@ ctest --preset dev -L PerfCount           # 回数の回帰だけ
 python3 tools/local_ci.py                 # 上の全部と clang-format・clang-tidy・まだ push していないコミットの check_expected_change をまとめて
 ```
 
-- push の前に `python3 tools/local_ci.py` を実行し、要約を報告に添える。`main` へは、push するコミットで macOS 上の全検査を実行する。`main` への push 時は、GitHub で Ubuntu 24.04 と Clang 23 の 1 ジョブを実行する。各コミットを検査し、dev の全試験を実行する。プルリクエストでは macOS も検査する。手動の全検査では対応する最古のコンパイラも確認する。リリースの公開前に、公開候補でこの全検査を手動実行する。C++26 の下限候補 4 構成だけを別に調べる場合に限り、`cxx26_only` を選択する。CI（`ci.yml`）は GitHub の標準のランナー、Linux（x86-64、`ubuntu-24.04`）と macOS（`macos-26`）で動かす。公開のリポジトリなので無料で使える。ワークフローにセルフホストのランナーは使わない。ジョブの公開のログに、動かした機械の名前が出るため。
+- push の前に `python3 tools/local_ci.py` を実行し、要約を報告に添える。`main` へは、push するコミットで macOS 上の全検査を実行する。`main` への push とプルリクエストでは Ubuntu 24.04 の 1 ジョブで方針とコミット範囲を検査する。変更が `ci.yml` に列挙した文書のパスに限られる場合を除き、Clang 23 で dev の全試験も実行する。手動の全検査では macOS と対応する最古のコンパイラも確認する。リリースの公開前に、公開候補でこの全検査を手動実行する。C++26 の下限候補 4 構成だけを別に調べる場合に限り、`cxx26_only` を選択する。CI（`ci.yml`）は GitHub の標準のランナー、Linux（x86-64、`ubuntu-24.04`）と macOS（`macos-26`）で動かす。公開のリポジトリなので無料で使える。ワークフローにセルフホストのランナーは使わない。ジョブの公開のログに、動かした機械の名前が出るため。
 
 - テストスイート（`tests/suite/`）は sv-tests 互換のヘッダを持つ。どのテストもまず `kirimasim parse` にかけ、`simulation` のテストは続けて実行して、標準出力、終了コード、標準エラーを比べる（`tools/run_suite_test.py`。TEST_SUITE.md の「今の判定の範囲」）。失敗を期待するテストは `:should_fail_because:` と `:expected_error:`（`<行>:<列>: error: <文>`）を書き、終了コード 2 と、その位置の診断の両方を確かめる。
 - PerfCount の期待値は `tests/perf_counts/expected.json`。更新の手順は `tests/perf_counts/README.md`。
